@@ -1,0 +1,215 @@
+{
+  "recordedAt": "2026-11-24T10:27:16.026474+00:00",
+  "branch": "feature/sdk-fast-mode",
+  "implementationCommit": "0aee100a6bb5e18602c046fc965a20a10ce1925c",
+  "request": "SDK native Fast tier and Codex screenshot model picker styling",
+  "upstreamMigration": {
+    "kind": "independent Codex maintenance",
+    "closesNoB0Item": true,
+    "nextPackage": "B13",
+    "baseline": "d3c1f7f"
+  },
+  "nativeCapability": {
+    "id": "priority",
+    "name": "Fast",
+    "description": "2x speed, increased usage"
+  },
+  "scope": "current SDK workspace future turns; no global config writes",
+  "tests": {
+    "targetedBackend": 10,
+    "targetedWeb": 5,
+    "full": {
+      "passed": 2873,
+      "groups": [
+        9,
+        7,
+        28,
+        820,
+        1763,
+        246
+      ],
+      "fail": 0,
+      "skip": 0
+    },
+    "build": "success",
+    "boundaries": 536,
+    "publishedSources": 605,
+    "stableTarballFiles": 630,
+    "diffCheck": "pass",
+    "latestFullThenCssOnly": true
+  },
+  "native": {
+    "root": "/var/folders/zp/vk_f0h8548b7tsnvgl258fdc0000gn/T/cxv-sdk-fast-native-hHUTWq",
+    "version": "codex-cli 0.169.0",
+    "actualNativeCodex": true,
+    "externalModel": false,
+    "copiedAuth": false,
+    "globalConfigChanged": false,
+    "results": [
+      {
+        "transport": "appserver",
+        "model": "gpt-6.1-sol",
+        "tier": {
+          "id": "priority",
+          "name": "Fast",
+          "description": "2x speed, increased usage"
+        },
+        "wireFast": "priority",
+        "wireOff": null,
+        "sameThread": true,
+        "preservedHistory": true,
+        "requests": 2
+      },
+      {
+        "transport": "exec",
+        "model": "gpt-6.1-sol",
+        "tier": {
+          "id": "priority",
+          "name": "Fast",
+          "description": "2x speed, increased usage"
+        },
+        "wireFast": "priority",
+        "wireOff": null,
+        "sameThread": true,
+        "preservedHistory": true,
+        "requests": 2
+      }
+    ]
+  },
+  "gui": {
+    "root": "/var/folders/zp/vk_f0h8548b7tsnvgl258fdc0000gn/T/cxv-sdk-fast-gui-TAgLVf",
+    "port": 60671,
+    "modelTurns": 0,
+    "results": [
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "desktop",
+        "emulated": false,
+        "nativeScreenshotLayout": true,
+        "fullPopoverRestyled": true,
+        "fastToggle": true,
+        "offColor": "rgb(102, 102, 102)",
+        "onColor": "rgb(9, 105, 218)",
+        "bounds": {
+          "x": 1021,
+          "y": 839,
+          "width": 256,
+          "height": 72
+        },
+        "keyboardEffortKeepsFast": true,
+        "reloadKeepsSelection": true,
+        "unsupportedHidden": true,
+        "siblingIsolated": true,
+        "pageErrors": []
+      },
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "mode": "pad",
+        "emulated": true,
+        "nativeScreenshotLayout": true,
+        "fullPopoverRestyled": true,
+        "fastToggle": true,
+        "offColor": "rgb(102, 102, 102)",
+        "onColor": "rgb(9, 105, 218)",
+        "bounds": {
+          "x": 698,
+          "y": 625,
+          "width": 256,
+          "height": 72
+        },
+        "keyboardEffortKeepsFast": true,
+        "reloadKeepsSelection": true,
+        "unsupportedHidden": true,
+        "siblingIsolated": true,
+        "pageErrors": []
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "mode": "desktop",
+        "emulated": false,
+        "nativeScreenshotLayout": true,
+        "fullPopoverRestyled": true,
+        "fastToggle": true,
+        "offColor": "rgb(102, 102, 102)",
+        "onColor": "rgb(9, 105, 218)",
+        "bounds": {
+          "x": 1021,
+          "y": 839,
+          "width": 256,
+          "height": 72
+        },
+        "keyboardEffortKeepsFast": true,
+        "reloadKeepsSelection": true,
+        "unsupportedHidden": true,
+        "siblingIsolated": true,
+        "pageErrors": []
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "mode": "pad",
+        "emulated": true,
+        "nativeScreenshotLayout": true,
+        "fullPopoverRestyled": true,
+        "fastToggle": true,
+        "offColor": "rgb(102, 102, 102)",
+        "onColor": "rgb(9, 105, 218)",
+        "bounds": {
+          "x": 698,
+          "y": 625,
+          "width": 256,
+          "height": 72
+        },
+        "keyboardEffortKeepsFast": true,
+        "reloadKeepsSelection": true,
+        "unsupportedHidden": true,
+        "siblingIsolated": true,
+        "pageErrors": []
+      }
+    ]
+  },
+  "guiFinalScreenshots": 12,
+  "guiReference": "user supplied native Codex screenshot",
+  "guiDebugScreenshot": "initial-pad-focus-debug.png (before fix; excluded from passes)",
+  "lifecycle": {
+    "guiPort": 60671,
+    "guiPortClosed": true,
+    "probeProcessesRemaining": false,
+    "externalModelRequests": 0,
+    "copiedAuth": false,
+    "restartedUserInstances": false,
+    "globalCodexConfigChanged": false,
+    "oldArchivesChanged": false
+  },
+  "delivery": {
+    "localCommitted": true,
+    "newPullRequest": false,
+    "pushed": false,
+    "npmPublished": false,
+    "versionRun": false,
+    "patchChangeset": ".changeset/sdk-native-fast-mode.md"
+  },
+  "notValidated": [
+    "active user GUI",
+    "physical iPad/mobile",
+    "Electron",
+    "Windows"
+  ],
+  "logs": {
+    "full": "/tmp/cxv-sdk-fast-full.log",
+    "build": "/tmp/cxv-sdk-fast-build.log",
+    "tarball": "/tmp/cxv-sdk-fast-tarball.log",
+    "gui": "/tmp/cxv-sdk-fast-gui.log"
+  },
+  "initialFailures": [
+    "exec resume retained priority with config-only off; fixed using native thread/settings/update before input",
+    "Escape lost after disabled saving removed focus; fixed document capture and bounded focus restore",
+    "Antd focus changed white handle geometry; fixed CSS specificity",
+    "GUI fixture selected hidden iPad settings slider; scoped to picker dialog",
+    "phone picker hidden by existing product rule; verified existing desktop/iPad entry instead",
+    "tarball rejected stale build after source changes; rebuilt then passed"
+  ]
+}

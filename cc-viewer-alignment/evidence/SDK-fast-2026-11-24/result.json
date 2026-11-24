@@ -1,0 +1,95 @@
+{
+  "root": "/var/folders/zp/vk_f0h8548b7tsnvgl258fdc0000gn/T/cxv-sdk-fast-gui-TAgLVf",
+  "port": 60671,
+  "modelTurns": 0,
+  "results": [
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "desktop",
+      "emulated": false,
+      "nativeScreenshotLayout": true,
+      "fullPopoverRestyled": true,
+      "fastToggle": true,
+      "offColor": "rgb(102, 102, 102)",
+      "onColor": "rgb(9, 105, 218)",
+      "bounds": {
+        "x": 1021,
+        "y": 839,
+        "width": 256,
+        "height": 72
+      },
+      "keyboardEffortKeepsFast": true,
+      "reloadKeepsSelection": true,
+      "unsupportedHidden": true,
+      "siblingIsolated": true,
+      "pageErrors": []
+    },
+    {
+      "engine": "chromium",
+      "version": "159.0.8154.6",
+      "mode": "pad",
+      "emulated": true,
+      "nativeScreenshotLayout": true,
+      "fullPopoverRestyled": true,
+      "fastToggle": true,
+      "offColor": "rgb(102, 102, 102)",
+      "onColor": "rgb(9, 105, 218)",
+      "bounds": {
+        "x": 698,
+        "y": 625,
+        "width": 256,
+        "height": 72
+      },
+      "keyboardEffortKeepsFast": true,
+      "reloadKeepsSelection": true,
+      "unsupportedHidden": true,
+      "siblingIsolated": true,
+      "pageErrors": []
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "desktop",
+      "emulated": false,
+      "nativeScreenshotLayout": true,
+      "fullPopoverRestyled": true,
+      "fastToggle": true,
+      "offColor": "rgb(102, 102, 102)",
+      "onColor": "rgb(9, 105, 218)",
+      "bounds": {
+        "x": 1021,
+        "y": 839,
+        "width": 256,
+        "height": 72
+      },
+      "keyboardEffortKeepsFast": true,
+      "reloadKeepsSelection": true,
+      "unsupportedHidden": true,
+      "siblingIsolated": true,
+      "pageErrors": []
+    },
+    {
+      "engine": "webkit",
+      "version": "27.2",
+      "mode": "pad",
+      "emulated": true,
+      "nativeScreenshotLayout": true,
+      "fullPopoverRestyled": true,
+      "fastToggle": true,
+      "offColor": "rgb(102, 102, 102)",
+      "onColor": "rgb(9, 105, 218)",
+      "bounds": {
+        "x": 698,
+        "y": 625,
+        "width": 256,
+        "height": 72
+      },
+      "keyboardEffortKeepsFast": true,
+      "reloadKeepsSelection": true,
+      "unsupportedHidden": true,
+      "siblingIsolated": true,
+      "pageErrors": []
+    }
+  ]
+}
