@@ -1,5 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { createSdkExecContextReader } from './sdk-exec-context.js';
+import { createCodexAppServerClient } from './codex-appserver-client.js';
+import { serializeAppServerConfig } from './sdk-appserver-transport.js';
 
 const SDK_EXEC_LAUNCHER = fileURLToPath(new URL('./sdk-exec-launcher.sh', import.meta.url));
 const SDK_EXEC_RUNNER = fileURLToPath(new URL('./sdk-exec-runner.mjs', import.meta.url));
@@ -23,26 +25,55 @@ export function createSdkExecTransport({ Codex, cwd, instanceKey, codexPath, cod
     },
   };
   let codex = new Codex(options);
+  let activeOptions = options;
   // Use the resolver of our pinned SDK rather than duplicating platform lookup.
   const executable = codexPath || codex.exec?.executablePath;
   if (process.platform !== 'win32' && typeof executable === 'string') {
-    codex = new Codex({ ...options, codexPathOverride: SDK_EXEC_LAUNCHER,
+    activeOptions = { ...options, codexPathOverride: SDK_EXEC_LAUNCHER,
       env: { ...options.env, CXV_SDK_NODE: process.execPath,
         CXV_SDK_RUNNER: SDK_EXEC_RUNNER, CXV_SDK_EXECUTABLE: executable,
         ...(process.versions.electron ? { ELECTRON_RUN_AS_NODE: '1' } : {}),
       },
-    });
+    };
+    codex = new Codex(activeOptions);
   }
   let thread = null;
+  let pendingServiceTier = threadOptions.serviceTier;
   return {
     get threadId() { return thread?.id || null; },
-    setModel(model, reasoningEffort) {
-      threadOptions = { ...threadOptions, model, modelReasoningEffort: reasoningEffort };
+    setModel(model, reasoningEffort, serviceTier) {
+      if (serviceTier !== undefined) {
+        if (serviceTier !== threadOptions.serviceTier) pendingServiceTier = serviceTier;
+        activeOptions = { ...activeOptions, config: { ...activeOptions.config, service_tier: serviceTier ?? 'default' } };
+        codex = new Codex(activeOptions);
+      }
+      threadOptions = { ...threadOptions, model, modelReasoningEffort: reasoningEffort,
+        ...(serviceTier !== undefined ? { serviceTier } : {}) };
       // The public SDK captures options on Thread construction. Resume the same
       // native thread with fresh options; never replay its accumulated messages.
       if (thread) thread = thread.id ? codex.resumeThread(thread.id, threadOptions) : null;
     },
     async runStreamed(text, { signal, threadId }) {
+      const resumeId = thread?.id || threadId;
+      if (resumeId && pendingServiceTier !== undefined) {
+        // Codex 0.169 exec resume restores the saved tier over -c service_tier.
+        // Use its native settings API while this owned turn is already busy,
+        // before submitting input. This control client never starts a turn.
+        const client = createCodexAppServerClient({ codexPath: executable, cwd, env: options.env,
+          args: serializeAppServerConfig(activeOptions.config || {}) });
+        const request = (method, params) => client.request(method, params, { signal, timeoutMs: 15000 });
+        try {
+          await request('initialize', { clientInfo: { name: 'cx_viewer', version: '1.1.20' },
+            capabilities: { experimentalApi: true } });
+          client.notify('initialized');
+          const resumed = await request('thread/resume', { threadId: resumeId, cwd, excludeTurns: true });
+          if (resumed.thread?.id !== resumeId) throw new Error('Service tier control belongs to a different thread');
+          await request('thread/settings/update', { threadId: resumeId,
+            serviceTier: pendingServiceTier === 'default' ? null : pendingServiceTier });
+        } finally { await client.stop(); }
+      }
+      signal?.throwIfAborted();
+      pendingServiceTier = undefined;
       if (!thread) thread = threadId
         ? codex.resumeThread(threadId, threadOptions)
         : codex.startThread(threadOptions);

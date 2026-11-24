@@ -1400,20 +1400,21 @@ test('SDK context cannot oscillate from a live 86% measurement back to a stale 4
 });
 
 test('native model picker handles keyboard opening, busy gating, errors and stale workspace responses', async t => {
+  let picker; t.after(() => picker?.componentWillUnmount());
   const f = fixture(t), { SdkModelPicker } = require(output), sent = [];
   const data = { instanceKey: 'a', revision: '1:0', model: 'alpha', reasoningEffort: 'low', busy: false,
     models: [{ model: 'alpha', displayName: 'Alpha', supportedReasoningEfforts: [{ reasoningEffort: 'low' }, { reasoningEffort: 'ultra' }] },
       { model: 'beta', displayName: 'Beta', supportedReasoningEfforts: [{ reasoningEffort: 'medium' }] }] };
   let respond = async () => ({ ok: true, json: async () => data });
   t.mock.method(globalThis, 'fetch', async (url, options) => { sent.push({ url, options }); return respond(); });
-  const picker = new SdkModelPicker({ sdkModel: 'alpha', reasoningEffort: 'low', busy: false });
+  picker = new SdkModelPicker({ sdkModel: 'alpha', reasoningEffort: 'low', busy: false });
   picker.setState = patch => Object.assign(picker.state, typeof patch === 'function' ? patch(picker.state) : patch);
-  picker.componentDidMount(); t.after(() => picker.componentWillUnmount());
+  picker.componentDidMount();
   const key = f.event(); key.key = 'Enter'; picker.render().props.children.props.onKeyDown(key);
   await f.tick(); assert.equal(picker.state.open, true); assert.equal(picker.state.data.model, 'alpha');
   assert.equal(picker.render().props.children.props.role, 'button');
   const content = picker.render().props.content;
-  const select = content.props.children[0].props.children[0];
+  const select = descendants(content, node => Array.isArray(node.props?.options) && node.props.onChange)[0];
   assert.deepEqual(select.props.options.map(o => o.value), ['alpha', 'beta']);
   picker.props = { ...picker.props, busy: true }; picker.select('beta');
   assert.equal(sent.length, 1, 'busy input cannot submit a switch');
@@ -1436,6 +1437,55 @@ test('model picker reflects model/effort changes received from another client wh
   const previous = picker.props; picker.props = { sdkModel: 'beta', reasoningEffort: 'high' };
   picker.componentDidUpdate(previous);
   assert.equal(picker.state.data.model, 'beta'); assert.equal(picker.state.data.reasoningEffort, 'high');
+});
+
+test('model picker Fast button uses native tier metadata, keeps effort and reflects save/error/busy state', async t => {
+  let picker; t.after(() => picker?.componentWillUnmount());
+  const f = fixture(t), { SdkModelPicker } = require(output), sent = [];
+  let data = { instanceKey: 'a', revision: '1:0', model: 'alpha', reasoningEffort: 'high', serviceTier: 'default',
+    models: [{ model: 'alpha', displayName: 'Alpha', supportedReasoningEfforts: [{ reasoningEffort: 'high' }],
+      serviceTiers: [{ id: 'priority', name: 'Fast', description: 'Native speed and usage description' }] }] };
+  let fail = false;
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    if (options.method === 'POST') {
+      const body = JSON.parse(options.body); sent.push(body);
+      if (!fail) data = { ...data, revision: '1:' + sent.length, serviceTier: body.serviceTier ?? 'default' };
+    }
+    return { ok: !fail, json: async () => fail ? { error: 'native selection rejected' } : data };
+  });
+  picker = new SdkModelPicker({ sdkModel: 'alpha', reasoningEffort: 'high', serviceTier: 'default' });
+  picker.setState = patch => Object.assign(picker.state, typeof patch === 'function' ? patch(picker.state) : patch);
+  picker.componentDidMount(); await picker.load();
+  const button = () => descendants(picker.render().props.content, node => typeof node.props?.['aria-pressed'] === 'boolean')[0];
+  assert.equal(button().props['aria-pressed'], false); button().props.onClick(); await f.tick();
+  assert.equal(button().props['aria-pressed'], true);
+  assert.deepEqual(sent[0], { instanceKey: 'a', model: 'alpha', reasoningEffort: 'high', serviceTier: 'priority', revision: '1:0' });
+  button().props.onClick(); await f.tick(); assert.equal(button().props['aria-pressed'], false);
+  assert.equal(sent[1].serviceTier, null);
+  fail = true; button().props.onClick(); await f.tick();
+  assert.equal(picker.state.error, 'native selection rejected'); assert.equal(button().props['aria-pressed'], false);
+  picker.props = { ...picker.props, busy: true }; const count = sent.length; button().props.onClick(); await f.tick();
+  assert.equal(sent.length, count); assert.equal(button().props.disabled, true);
+  picker.state.data = { ...picker.state.data, models: [{ ...data.models[0], serviceTiers: [] }] };
+  assert.equal(button(), undefined, 'unsupported models do not advertise a fake Fast toggle');
+});
+
+test('Fast snapshots follow the exact SDK instance, survive idle and clear on resume', t => {
+  const f = voiceFixture(t), app = f.app;
+  app.setState = (patch, done) => { Object.assign(app.state, typeof patch === 'function' ? patch(app.state) : patch); done?.(); };
+  t.after(() => clearTimeout(app._streamingOffTimer));
+  f.emit('streaming_status', { active: false, model: 'alpha', instanceKey: 'a', serviceTier: 'priority' });
+  assert.equal(app.state.sdkServiceTier, 'priority');
+  f.emit('streaming_status', { active: false, model: 'alpha', instanceKey: 'b', serviceTier: 'default' });
+  assert.equal(app.state.sdkServiceTier, 'priority');
+  const { SdkModelPicker } = require(output), picker = new SdkModelPicker({ sdkModel: 'alpha', reasoningEffort: 'high', serviceTier: 'priority' });
+  picker.state.data = { model: 'alpha', serviceTier: 'priority' };
+  picker.setState = patch => Object.assign(picker.state, typeof patch === 'function' ? patch(picker.state) : patch);
+  const old = picker.props; picker.props = { ...old, serviceTier: 'default' }; picker.componentDidUpdate(old);
+  assert.equal(picker.state.data.serviceTier, 'default');
+  app._teardownTransientLiveState = () => {}; app._resetV2Communication = () => {};
+  app.handleSdkSessionResumed({ instanceKey: 'a', resumeId: 'resume-fast' });
+  assert.equal(app.state.sdkServiceTier, null);
 });
 
 test('final input-bar chip prefers the active profile, opens the native SDK model picker, and uses existing modal callbacks', t => {

@@ -45,7 +45,29 @@
   color: var(--text-secondary);
   border-color: var(--text-disabled);
 }
-.modelPicker { width: min(280px, calc(100vw - 64px)); }
-.modelSelect { width: 100%; }
-.effortControl { margin: 12px 8px 0; font-size: 12px; }
+.modelPicker { width: min(256px, calc(100vw - 64px)); }
+.modelPopover :global(.ant-popover-inner) { border-radius: 16px; border: 1px solid var(--border-secondary); }
+.modelRow { display: flex; align-items: center; gap: 4px; }
+.modelSelect { flex: 1; min-width: 0; }
+.modelLabel { display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 600; }
+.modelEffort { margin-inline-start: 4px; color: var(--text-tertiary); font-weight: 400; }
+.modelLabel :global(.anticon) { margin-inline-start: 6px; color: var(--text-tertiary); font-size: 10px; }
+.fastToggle { width: 28px; height: 28px; padding: 0; color: var(--text-tertiary); }
+.modelRow .fastToggle[data-active="true"]:not(:disabled), .fastIcon { color: var(--color-primary, #1677ff); }
+.fastIcon { margin-inline-end: 4px; }
+.effortControl {
+  margin: 12px 0 2px;
+  padding: 0 12px;
+  border: 1px solid var(--border-secondary);
+  border-radius: 20px;
+  background: linear-gradient(to right, var(--color-primary, #3b82f6) var(--effort-progress), var(--border-secondary) var(--effort-progress));
+}
+.effortSlider { margin: 0; padding: 0; height: 26px; }
+.effortSlider :global(.ant-slider-rail), .effortSlider :global(.ant-slider-track), .effortSlider:hover :global(.ant-slider-rail), .effortSlider:hover :global(.ant-slider-track) { height: 100%; background: transparent; }
+.effortSlider :global(.ant-slider-handle) { top: 50%; margin-top: -5px; }
+.modelPicker .effortControl .effortSlider :global(.ant-slider-handle)::after { width: 28px; height: 28px; inset: -9px; background: #fff; box-shadow: 0 1px 5px #0002; }
+.effortSlider :global(.ant-slider-handle):focus-visible::after { outline: 2px solid var(--color-primary, #1677ff); }
+.effortSlider :global(.ant-slider-step) { height: 100%; top: 0; }
+.effortSlider :global(.ant-slider-dot) { top: 50%; width: 4px; height: 4px; margin-top: -2px; border: 0; background: #aaa; }
+.effortSlider :global(.ant-slider-dot-active) { background: #ffffff70; }
 .modelHint { margin-top: 8px; color: var(--text-tertiary); font-size: 12px; }

@@ -1,6 +1,7 @@
 // 客户端专用的i18n文件
 
 const i18nData = {
+  "ui.sdkModels.fast": {"zh": "快速模式", "en": "Fast mode", "zh-TW": "快速模式"},
   "ui.sdkModels.select": {"zh": "选择模型", "en": "Select model", "zh-TW": "选择模型"},
   "ui.sdkModels.effort": {"zh": "思考强度", "en": "Reasoning effort", "zh-TW": "思考强度"},
   "ui.sdkModels.busy": {"zh": "当前回复或待发队列结束后可切换", "en": "Available after the current reply and queue finish", "zh-TW": "当前回复或待发队列结束后可切换"},

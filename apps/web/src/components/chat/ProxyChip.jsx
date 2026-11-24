@@ -26,7 +26,7 @@ export default function ProxyChip({
   proxyRoleRouting,
   sdkMode,
   sdkModel,
-  sdkReasoningEffort,
+  sdkReasoningEffort, sdkServiceTier,
   sdkBusy,
   onOpenProxyModal,
 }) {
@@ -38,7 +38,7 @@ export default function ProxyChip({
     // Explicit proxy rewrites retain their editor; native selection fills Default.
     if (!shouldRenderSdkModelChip({ sdkMode, sdkModel, proxyChipVisible })) return null;
     return (
-      <SdkModelPicker sdkModel={sdkModel} reasoningEffort={sdkReasoningEffort} busy={sdkBusy} />
+      <SdkModelPicker sdkModel={sdkModel} reasoningEffort={sdkReasoningEffort} serviceTier={sdkServiceTier} busy={sdkBusy} />
     );
   }
 

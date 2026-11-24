@@ -780,6 +780,7 @@ class ChatView extends React.Component {
       nextProps.sdkResumeId !== this.props.sdkResumeId ||
       nextProps.sdkModel !== this.props.sdkModel ||
       nextProps.sdkReasoningEffort !== this.props.sdkReasoningEffort ||
+      nextProps.sdkServiceTier !== this.props.sdkServiceTier ||
       nextProps.proxyProfiles !== this.props.proxyProfiles ||
       nextProps.activeProxyId !== this.props.activeProxyId ||
       nextProps.proxyRoles !== this.props.proxyRoles ||
@@ -4549,7 +4550,7 @@ class ChatView extends React.Component {
         activeProxyId={this.props.activeProxyId} proxyRoles={this.props.proxyRoles} proxyOfficialDefault={this.props.proxyOfficialDefault} proxyRoleRouting={this.props.proxyRoleRouting}
         sdkMode={this.props.sdkMode}
         sdkModel={this.props.sdkModel}
-        sdkReasoningEffort={this.props.sdkReasoningEffort}
+        sdkReasoningEffort={this.props.sdkReasoningEffort} sdkServiceTier={this.props.sdkServiceTier}
         sdkBusy={this.props.isStreaming || this.state.sdkQueuedInputs.length > 0}
         onOpenProxyModal={() => this.setState({ proxyModalVisible: true })}
       />
