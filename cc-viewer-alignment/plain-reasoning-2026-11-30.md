@@ -18,4 +18,4 @@
 
 初始浏览器尝试发现旧Playwright包与浏览器二进制已被清理，WebKit无法运行；改用现有Playwright和系统Chrome，沙箱首次启动被阻止，获准启动独立临时配置后通过。未把WebKit或真实手机算作通过。退出日志包含stats worker code1提示，页面断言与0pageerror事实独立记录。
 
-当前工作区修改未提交；未推送、发布或重启用户实例。活动GUI、WebKit、真机、Electron、Windows未验。
+GitHub交付：用户要求包括本地代码一起提交；reasoning实现为[`f301fca`](https://github.com/weiesky/cx-viewer/commit/f301fca)，保留本地Fast模式`0aee100`及验收`a6db4c2`，已一起推送[feat/codex-fast-and-reasoning](https://github.com/weiesky/cx-viewer/tree/feat/codex-fast-and-reasoning)。提交前重新检查Web820/820、SDK模型/会话投影/历史41/41，0失败/跳过，536边界/605源码门通过；日志`/tmp/cxv-github-submit-web.log`与`/tmp/cxv-github-submit-target.log`。未合并main、发布或重启用户实例。活动GUI、WebKit、真机、Electron、Windows未验。

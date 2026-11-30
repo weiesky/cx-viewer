@@ -1,5 +1,7 @@
 # cc-viewer 逐提交对齐台账
 
+2026-11-30 GitHub提交：按用户“包括本地代码”要求，本次reasoning独立提交`f301fca`，保留本地Fast模式原提交`0aee100`及验收提交`a6db4c2`，已一并推送[feat/codex-fast-and-reasoning](https://github.com/weiesky/cx-viewer/tree/feat/codex-fast-and-reasoning)。提交前Web820/820、SDK模型/会话投影/历史41/41、536边界/605源码门通过；最新build及样式GUI证据沿用同一代码结果。未合并main、未发布/version或重启用户实例，不核销新增上游项，下一包仍B13。
+
 2026-11-30同项后续：按用户要求用原生`replaceAll('**', '')`仅显示时过滤全部双星号，移除“思考过程”标题，reasoning复用原标签的Text secondary与12px类，不改原始记录与正文；仍为本地独立维护，不新增上游核销。最新重新build与Chrome桌面/手机视口×浅色/深色实时/回答后/完成/刷新验收通过（四场8图，0pageerror、0模型请求），原Web/投影测试数不冒记为本轮重跑。见[最新样式回执](./evidence/plain-reasoning-typography-2026-11-30/result.json)，前一[过滤回执](./evidence/plain-reasoning-asterisks-2026-11-30/result.json)保留。
 
 2026-11-30 reasoning直接展示（用户新要求，独立维护）：已读取SDK/Responses/AppServer到ChatView实时及历史、ChatMessage两个渲染器和CSS的实际调用链，改共用入口为常显React文本节点，多段仅空行连接，复用光标CSS与选中引用标记。用户明确覆盖原折叠/Markdown行为，不新增上游提交核销；B12保持、下一包B13。Web820/820、投影与历史31/31、build/536边界/605源码门通过；隔离SDK到生产UI的Chrome桌面/手机模拟两场4图通过，0模型请求。含patch changeset；工作区修改未提交/推送/发布/version或重启用户实例。WebKit旧二进制缺失，真机/活动GUI/Electron/Windows未验。见[验收](./plain-reasoning-2026-11-30.md)。
