@@ -1,5 +1,7 @@
 # cc-viewer 逐提交对齐台账
 
+2026-11-30 1.2.0发布：按用户要求通过Changesets准备唯一公开包1.2.0（75452ac、de3cc74），保留Fast/纯文本reasoning原提交，经[PR #16](https://github.com/weiesky/cx-viewer/pull/16)在push/PR两轮10项CI成功后合并main 081bc01，tag v1.2.0与合并head tree一致。本地release:check 2873/2873、0skip/build/536边界/605源码/630包门通过；[OIDC发布](https://github.com/weiesky/cx-viewer/actions/runs/46363548066)三Node验证及publish成功，829文件与签名；registry latest和版本均1.2.0，实际隔离安装/CLI版本/私有core解析通过。npm后台处理阶段的metadata/tarball两段404及恢复实测保留，不把接收与可安装混记。见[发布回执](./release-1.2.0-2026-11-30.md)与[JSON](./release-1.2.0-2026-11-30.json)。B12与下一包B13不变；无全局npm更新、用户实例重启或全局Codex配置/旧归档修改。
+
 2026-11-30 GitHub提交：按用户“包括本地代码”要求，本次reasoning独立提交`f301fca`，保留本地Fast模式原提交`0aee100`及验收提交`a6db4c2`，已一并推送[feat/codex-fast-and-reasoning](https://github.com/weiesky/cx-viewer/tree/feat/codex-fast-and-reasoning)。提交前Web820/820、SDK模型/会话投影/历史41/41、536边界/605源码门通过；最新build及样式GUI证据沿用同一代码结果。未合并main、未发布/version或重启用户实例，不核销新增上游项，下一包仍B13。
 
 2026-11-30同项后续：按用户要求用原生`replaceAll('**', '')`仅显示时过滤全部双星号，移除“思考过程”标题，reasoning复用原标签的Text secondary与12px类，不改原始记录与正文；仍为本地独立维护，不新增上游核销。最新重新build与Chrome桌面/手机视口×浅色/深色实时/回答后/完成/刷新验收通过（四场8图，0pageerror、0模型请求），原Web/投影测试数不冒记为本轮重跑。见[最新样式回执](./evidence/plain-reasoning-typography-2026-11-30/result.json)，前一[过滤回执](./evidence/plain-reasoning-asterisks-2026-11-30/result.json)保留。

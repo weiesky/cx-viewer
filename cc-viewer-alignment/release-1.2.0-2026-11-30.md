@@ -10,4 +10,12 @@
 
 日志：`/tmp/cxv-release-1.2.0-version.log`、初轮`/tmp/cxv-release-1.2.0-check.log`、最终`/tmp/cxv-release-1.2.0-check-final.log`、定向修复前后`/tmp/cxv-release-1.2.0-updater-before.log`与`/tmp/cxv-release-1.2.0-updater-after.log`。
 
-交付流程：提交版本准备→GitHub PR到main→CI通过后合并→在同版合并提交上建立v1.2.0标签→既有npm-publish.yml通过三版本Node验证后OIDC发布→核对registry版本/latest及安装产物。当前处于发布准备，尚未推送发布标签或发布npm；结果随后回填。不重启用户实例、不修改全局Codex配置或旧归档。
+交付结果：版本提交75452ac、原生空记录de3cc74，保留Fast与reasoning原始提交。PR #16的push和PR两轮共10项CI全部成功后，于2026-11-30T06:01:30Z合并main 081bc01115309ef8f7cf913dade2819405fe5c51；合并tree与head均为778ee3540128e0510370724acd04efaacf1723fa。本地main已同步，v1.2.0标签指向同一合并提交，包版本1.2.0。
+
+[GitHub Release](https://github.com/weiesky/cx-viewer/releases/tag/v1.2.0)已创建。[发布工作流46363548066](https://github.com/weiesky/cx-viewer/actions/runs/46363548066)的Node20/22/24验证和publish全部成功；release事件重复触发的46363548689已主动取消，避免重复发布。npm于2026-11-30T06:08:07Z返回`+ cx-viewer@1.2.0`，使用latest标签及OIDC，生成[签名透明日志](https://search.sigstore.dev/?logIndex=4186887848)。发布包829文件，shasum为3f69c64b090547423055951f790d585925b369da。
+
+npm接收后进入后台处理，初次registry和后续tarball分别短暂404，未重复发布。2026-11-30T06:18:44.939Z首次观察到registry版本与latest均1.2.0，06:19:40.730Z确认下载地址可用。公开metadata的gitHead与合并提交一致，shasum与发布日志一致，integrity为sha512-dDkme1HwKdgeWGjibH/zkAV57rigBIax4rWQCju0Vq/3OzZk6EDakzgtevDEC2ZOX4ZD7/4yiUrWr7asptogJw==。不把npm已接收与公开可安装混记为同一状态。
+
+从正式registry精确安装cx-viewer@1.2.0到隔离目录，npm校验包完整性；验证manifest版本1.2.0、bin cxv→cli.js、私有core实际解析在安装目录内，实际执行CLI得到`cx-viewer v1.2.0`。安装使用--ignore-scripts，不替代PTY/native addon重建与实际GUI验收。未执行全局npm更新，也未重启用户实例或修改全局Codex配置/旧归档；B12完成、下一包B13保持。
+
+日志：`/tmp/cxv-release-1.2.0-publish-job.log`、`/tmp/cxv-release-1.2.0-registry-wait.log`、`/tmp/cxv-release-1.2.0-tarball-wait.log`、`/tmp/cxv-release-1.2.0-smoke.log`；初始两段处理中404另保留在`/tmp/cxv-release-1.2.0-smoke-registry-pending.log`与`/tmp/cxv-release-1.2.0-smoke-tarball-pending.log`。完整[机器回执](./release-1.2.0-2026-11-30.json)包含CI、registry与隔离安装数据。活动GUI、最新reasoning WebKit、真机、Electron/Windows完整运行仍未验，已有平台合同通过不抵扣这些范围。
