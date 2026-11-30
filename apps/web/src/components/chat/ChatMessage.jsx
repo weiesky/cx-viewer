@@ -36,6 +36,7 @@ import ImageLightbox from '../common/ImageLightbox';
 import defaultAvatarUrl from '../../img/default-avatar.svg';
 import defaultModelAvatarUrl from '../../img/default-model-avatar.svg';
 import styles from './ChatMessage.module.css';
+import markdownStyles from '../viewers/MarkdownBlock.module.css';
 
 // IM-source badge icons/colors come from the platform registry (imPlatforms.js): the id captured
 // from a ⟦im:<id>⟧ marker maps to its brand icon + color. Unknown ids render no icon.
@@ -1114,54 +1115,40 @@ class ChatMessage extends React.Component {
     return this._renderAssistantContentLegacy(content, toolResultMap);
   }
 
-  // legacy 与 in-order 两渲染器共用：thinking 块的 antd Collapse。
-  // 调用方负责算好 tIdx(决定 key)与 isCursorTarget,本方法绝不重算下标——
-  // 保证两渲染器各自 key 与现状逐字一致(zero behavior change)。
-  _renderThinkingEntry(thinkingText, isEmpty, isCursorTarget, tIdx, streamThinkingExpanded) {
-    const showTC = !!this.props.showTrailingCursor;
-    // 流式走 controlled activeKey（稳定 key + 变化 activeKey 触发 antd 高度 transition）。
-    // 非流式走 uncontrolled defaultActiveKey,key 含 e/c 标识让切 expandThinking 时重挂响应新 prop。
-    const collapseProps = showTC
-      ? { key: `think-stream-${tIdx}`, activeKey: streamThinkingExpanded ? ['1'] : [] }
-      : { key: `think-${tIdx}-${this.props.expandThinking ? 'e' : 'c'}`, defaultActiveKey: this.props.expandThinking ? ['1'] : [] };
+  // Codex reasoning is short: both renderers show it directly as plain text.
+  _renderThinkingEntry(thinkingText, isEmpty, isCursorTarget) {
     return (
-      <Collapse
-        {...collapseProps}
-        ghost
-        size="small"
-        items={[{
-          key: '1',
-          label: <Text type="secondary" className={styles.thinkingLabel}>{t('ui.thinking')}</Text>,
-          children: isEmpty ? (
-            <div className={styles.thinkingEmptyHint}>
-              <Text type="secondary" className={styles.thinkingEmptyText}>{t('ui.thinkingEmpty')}</Text>
-              {!this.props.showThinkingSummaries && (
-                <Tooltip title={tc('ui.enableThinkingSummariesTip')}>
-                  <Button
-                    size="small"
-                    type="primary"
-                    ghost
-                    className={styles.enableThinkingBtn}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      this.context.updateCodexSettings({ showThinkingSummaries: true })
-                        .then(data => {
-                          if (data) message.success(tc('ui.enableThinkingSummariesTip'));
-                          else message.error('Failed to save setting');
-                        });
-                    }}
-                  >
-                    {t('ui.enableThinkingSummaries')}
-                  </Button>
-                </Tooltip>
-              )}
-            </div>
-          ) : (
-            <MarkdownBlock text={thinkingText} trailingCursor={isCursorTarget} />
-          ),
-        }]}
-        className={`${styles.collapseMargin}${showTC ? ' ' + styles.collapseStream : ''}`}
-      />
+      <div key="thinking" className={styles.collapseMargin}>
+        {isEmpty ? (
+          <div className={styles.thinkingEmptyHint}>
+            <Text type="secondary" className={styles.thinkingEmptyText}>{t('ui.thinkingEmpty')}</Text>
+            {!this.props.showThinkingSummaries && (
+              <Tooltip title={tc('ui.enableThinkingSummariesTip')}>
+                <Button
+                  size="small"
+                  type="primary"
+                  ghost
+                  className={styles.enableThinkingBtn}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    this.context.updateCodexSettings({ showThinkingSummaries: true })
+                      .then(data => {
+                        if (data) message.success(tc('ui.enableThinkingSummariesTip'));
+                        else message.error('Failed to save setting');
+                      });
+                  }}
+                >
+                  {t('ui.enableThinkingSummaries')}
+                </Button>
+              </Tooltip>
+            )}
+          </div>
+        ) : (
+          <div className={`${styles.thinkingText}${isCursorTarget ? ' ' + markdownStyles.streamingTail : ''}`} data-ccv-quotable="thinking">
+            <Text type="secondary" className={styles.thinkingLabel}>{thinkingText.replaceAll('**', '')}</Text>
+          </div>
+        )}
+      </div>
     );
   }
 
@@ -1210,18 +1197,13 @@ class ChatMessage extends React.Component {
     const lastTextIdxWithContent = showTC && hasTextWithContent
       ? textBlocks.reduce((acc, b, i) => (b.text && b.text.trim() ? i : acc), -1)
       : -1;
-    // 流式 thinking 展开策略：text 未开始则展开让用户看推理；text 开始后按用户偏好（通常折叠）。
-    // 走 antd Collapse controlled 模式（activeKey）+ 稳定 React key，activeKey 变化触发
-    // 内置 height transition 动画，避免流式结束切到正式 entry 时的瞬时高度跳变。
-    const streamThinkingExpanded = !hasTextWithContent || !!this.props.expandThinking;
-
     let innerContent = [];
 
-    // 同一请求内的多个 thinking 块（interleaved thinking）合并为单个「思考过程」，段间用 --- 分隔
+    // 同一请求内的多个 thinking 块合并展示，段间保留空行。
     const mergedThinking = mergeThinkingBlocks(content);
     if (mergedThinking.count > 0) {
       const isCursorTarget = showTC && !hasTextWithContent && !mergedThinking.isEmpty;
-      innerContent.push(this._renderThinkingEntry(mergedThinking.text, mergedThinking.isEmpty, isCursorTarget, 0, streamThinkingExpanded));
+      innerContent.push(this._renderThinkingEntry(mergedThinking.text, mergedThinking.isEmpty, isCursorTarget));
     }
 
     textBlocks.forEach((tb, i) => {
@@ -1290,14 +1272,12 @@ class ChatMessage extends React.Component {
         if (showTC) lastTextGlobalIdx = i;
       }
     }
-    const streamThinkingExpanded = !hasTextWithContent || !!this.props.expandThinking;
-
     // 1. thinking 顶部合并为单个「思考过程」（与 legacy 一致；thinking 永远不在 consumedIndices 里）
-    //    同一请求内的多个 thinking 块（interleaved thinking）合并，段间用 --- 分隔
+    //    同一请求内的多个 thinking 块合并，段间保留空行。
     const mergedThinking = mergeThinkingBlocks(content);
     if (mergedThinking.count > 0) {
       const isCursorTarget = showTC && !hasTextWithContent && !mergedThinking.isEmpty;
-      innerContent.push(this._renderThinkingEntry(mergedThinking.text, mergedThinking.isEmpty, isCursorTarget, 0, streamThinkingExpanded));
+      innerContent.push(this._renderThinkingEntry(mergedThinking.text, mergedThinking.isEmpty, isCursorTarget));
     }
 
     // 2. 工具调用辅助：维护非 consumed 的 tool_use 列表，用于 isFirstPendingTool 判断

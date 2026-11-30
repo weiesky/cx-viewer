@@ -1,0 +1,33 @@
+{
+  "root": "/var/folders/zp/vk_f0h8548b7tsnvgl258fdc0000gn/T/cxv-plain-reasoning-FDnmvl",
+  "port": 59015,
+  "results": [
+    {
+      "engine": "chromium",
+      "version": "158.0.8127.37",
+      "mode": "desktop",
+      "defaultCollapsedPreference": true,
+      "liveCursor": true,
+      "retainedAfterAnswer": true,
+      "canonicalAndReload": true,
+      "plainMarkupEscaped": true,
+      "doubleAsterisksFiltered": true,
+      "lineBreaksAndWrapping": true,
+      "pageErrors": []
+    },
+    {
+      "engine": "chromium",
+      "version": "158.0.8127.37",
+      "mode": "phone",
+      "defaultCollapsedPreference": true,
+      "liveCursor": true,
+      "retainedAfterAnswer": true,
+      "canonicalAndReload": true,
+      "plainMarkupEscaped": true,
+      "doubleAsterisksFiltered": true,
+      "lineBreaksAndWrapping": true,
+      "pageErrors": []
+    }
+  ],
+  "externalModelRequests": 0
+}
