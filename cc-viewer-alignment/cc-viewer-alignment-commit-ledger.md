@@ -1,5 +1,13 @@
 # cc-viewer 逐提交对齐台账
 
+2026-11-30 GitHub提交：按用户“包括本地代码”要求，本次reasoning独立提交`f301fca`，保留本地Fast模式原提交`0aee100`及验收提交`a6db4c2`，已一并推送[feat/codex-fast-and-reasoning](https://github.com/weiesky/cx-viewer/tree/feat/codex-fast-and-reasoning)。提交前Web820/820、SDK模型/会话投影/历史41/41、536边界/605源码门通过；最新build及样式GUI证据沿用同一代码结果。未合并main、未发布/version或重启用户实例，不核销新增上游项，下一包仍B13。
+
+2026-11-30同项后续：按用户要求用原生`replaceAll('**', '')`仅显示时过滤全部双星号，移除“思考过程”标题，reasoning复用原标签的Text secondary与12px类，不改原始记录与正文；仍为本地独立维护，不新增上游核销。最新重新build与Chrome桌面/手机视口×浅色/深色实时/回答后/完成/刷新验收通过（四场8图，0pageerror、0模型请求），原Web/投影测试数不冒记为本轮重跑。见[最新样式回执](./evidence/plain-reasoning-typography-2026-11-30/result.json)，前一[过滤回执](./evidence/plain-reasoning-asterisks-2026-11-30/result.json)保留。
+
+2026-11-30 reasoning直接展示（用户新要求，独立维护）：已读取SDK/Responses/AppServer到ChatView实时及历史、ChatMessage两个渲染器和CSS的实际调用链，改共用入口为常显React文本节点，多段仅空行连接，复用光标CSS与选中引用标记。用户明确覆盖原折叠/Markdown行为，不新增上游提交核销；B12保持、下一包B13。Web820/820、投影与历史31/31、build/536边界/605源码门通过；隔离SDK到生产UI的Chrome桌面/手机模拟两场4图通过，0模型请求。含patch changeset；工作区修改未提交/推送/发布/version或重启用户实例。WebKit旧二进制缺失，真机/活动GUI/Electron/Windows未验。见[验收](./plain-reasoning-2026-11-30.md)。
+
+2026-11-24 SDK Fast及Codex弹层样式（独立维护，非上游迁移）：`0aee100` 读取原生serviceTiers，闪电开启/关闭下一次请求的原生档位，保持同线程/历史/effort；exec resume采用短生命周期settings更新修复原生覆盖。依用户截图对齐完整弹层，无新增手机入口。全量2873/2873、0skip/build/536边界/605源码/630稳定包门，双浏览器桌面/iPad四场12图、真实Codex两路径4个loopback请求通过，0外部模型请求。含patch changeset；未新PR/推送/发布/version或重启用户实例、未改全局配置/旧归档。B12/第二轮冻结线及下一包B13保持；见[实施验收](./SDK-fast-mode-2026-11-24.md)和[回执](./SDK-fast-mode-2026-11-24.json)。
+
 2026-11-24 GitHub交付：用户明确授权PR到main并自行合并。[PR #15](https://github.com/weiesky/cx-viewer/pull/15)已于2026-11-24T07:33:56Z合并main `8a63f94`；13笔提交原样保留，精确head `394b974`，merge父提交/文件树与预期一致。push/PR两轮Node20/22/24全套及macOS/Windows合同10/10 SUCCESS，未admin override；本地main已同步，合并后更新文档。包括SDK模型/上下文/套餐、B12及实时工具/CR修复，原逐笔上游映射保持。未发布/version/tag或重启用户实例，下一包B13；见[交付记录](./PR15-delivery-2026-11-24.md)与[机器回执](./PR15-delivery-2026-11-24.json)。
 
 2026-11-24 SDK实时工具CR两项P2修复（独立维护，非迁移）：`7af2d75` 两个共享字符串池入口增加完整相等校验，防等长签名碰撞导致预览/正式结果错值；`5ab4adc` 仅过程层标记previewTail，完整卡片/简洁弹层保留最新尾部，正式结果默认方式保持。先红后绿回归及全量2868/2868、0skip/build/536边界/605源码/630稳定包门通过，双浏览器4场12图覆盖长输出/等长更新及重连/替换/Stop/隔离。未PR/推送/发布/version或重启用户实例，旧归档及全局配置未改。原817e698/f805768与B12核销保持、下一包B13；见[修复验收](./SDK-live-tools-CR-2026-11-24.md)与[回执](./SDK-live-tools-CR-2026-11-24.json)。

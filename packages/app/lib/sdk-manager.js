@@ -499,6 +499,7 @@ function createSdkSession(instanceKey) {
     const entry = _modelCatalog?.models.find(m => m.model === model);
     return { instanceKey, model, reasoningEffort: _reasoningEffort
       || _modelCatalog?.configuredReasoningEffort || entry?.defaultReasoningEffort || null,
+    serviceTier: _threadOptions.serviceTier ?? _modelCatalog?.configuredServiceTier ?? entry?.defaultServiceTier ?? null,
     busy: _queryBusy || !!_dispatchingQueueItem || _messageQueue.length > 0,
     revision: `${_sessionGeneration}:${_modelSelectionRevision}` };
   }
@@ -558,6 +559,7 @@ function createSdkSession(instanceKey) {
     if (!selection || typeof selection !== 'object' || Array.isArray(selection)
         || typeof selection.model !== 'string' || !selection.model || selection.model.length > 256
         || (selection.reasoningEffort != null && typeof selection.reasoningEffort !== 'string')
+        || (selection.serviceTier != null && typeof selection.serviceTier !== 'string')
         || typeof selection.revision !== 'string') throw Object.assign(new TypeError('Invalid SDK model selection'), { status: 400 });
     if (modelState().busy) throw Object.assign(new Error('Wait for the current reply and queued messages to finish'), { status: 409, code: 'SDK_SESSION_BUSY' });
     const catalog = await listModels();
@@ -571,8 +573,17 @@ function createSdkSession(instanceKey) {
       throw Object.assign(new Error('Reasoning effort is not supported by this model'), { status: 400, code: 'SDK_EFFORT_UNAVAILABLE' });
     }
     const effort = selection.reasoningEffort ?? (supported(catalog.reasoningEffort) ? catalog.reasoningEffort : entry.defaultReasoningEffort);
-    _transport?.setModel(entry.model, effort);
-    _threadOptions = { ..._threadOptions, model: entry.model, modelReasoningEffort: effort };
+    const tierSupported = tier => tier === 'default' || entry.serviceTiers.some(t => t.id === tier);
+    if (selection.serviceTier != null && !tierSupported(selection.serviceTier)) {
+      throw Object.assign(new Error('Service tier is not supported by this model'), { status: 400, code: 'SDK_TIER_UNAVAILABLE' });
+    }
+    const serviceTier = Object.hasOwn(selection, 'serviceTier') ? selection.serviceTier ?? 'default'
+      : (catalog.serviceTier == null || tierSupported(catalog.serviceTier) ? catalog.serviceTier : 'default');
+    const overrideTier = Object.hasOwn(selection, 'serviceTier') || serviceTier != null || Object.hasOwn(_threadOptions, 'serviceTier');
+    _transport?.setModel(entry.model, effort, overrideTier ? serviceTier : undefined);
+    _threadOptions = { ..._threadOptions, model: entry.model, modelReasoningEffort: effort,
+      ...(overrideTier ? { serviceTier } : {}) };
+    if (overrideTier) _codexOptions.config = { ..._codexOptions.config, service_tier: serviceTier ?? 'default' };
     _model = entry.model; _reasoningEffort = effort;
     _modelSelectionRevision++;
     _activityRevision++;
@@ -1355,6 +1366,7 @@ function createSdkSession(instanceKey) {
       instanceKey,
       model: _model,
       reasoningEffort: modelState().reasoningEffort,
+      serviceTier: modelState().serviceTier,
     };
   }
 

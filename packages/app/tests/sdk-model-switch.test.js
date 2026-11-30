@@ -11,10 +11,11 @@ for (const dir of [a, b, join(root, 'codex')]) mkdirSync(dir);
 const model = (name, efforts, isDefault = false) => ({ model: name, displayName: name,
   supportedReasoningEfforts: efforts.map(reasoningEffort => ({ reasoningEffort })), defaultReasoningEffort: efforts[0], isDefault });
 const catalog = [model('alpha', ['low', 'max', 'ultra'], true), model('beta', ['medium', 'high'])];
+catalog[0].serviceTiers = [{ id: 'priority', name: 'Fast', description: 'Faster responses, increased usage' }];
 const script = join(root, 'codex.mjs');
 writeFileSync(script, `#!/usr/bin/env node
 import {createInterface} from 'node:readline';
-import {appendFileSync} from 'node:fs';
+import {appendFileSync,existsSync} from 'node:fs';
 const catalog=${JSON.stringify(catalog)},file=${JSON.stringify(callsFile)};
 const args=process.argv.slice(2),tid='12345678-1234-4234-8234-123456789abc';
 const send=f=>console.log(JSON.stringify(f)),log=f=>appendFileSync(file,JSON.stringify({cwd:process.cwd(),...f})+'\\n');
@@ -25,6 +26,7 @@ if(args.includes('app-server')) {
   if(f.method==='model/list'){send({id:f.id,result:{data:p.cursor?[catalog[1]]:[catalog[0],{...catalog[1],hidden:true}],nextCursor:p.cursor?null:'page2'}});return;}
   if(f.method==='config/read'){send({id:f.id,result:{config:{model:'alpha',model_reasoning_effort:'low'}}});return;}
   if(f.method==='thread/start'||f.method==='thread/resume'){current=p.model||current;send({id:f.id,result:{thread:{id:p.threadId||tid}}});return;}
+  if(f.method==='thread/settings/update'&&existsSync(${JSON.stringify(join(root, 'reject-settings'))})){send({id:f.id,error:{code:-32601,message:'settings unavailable'}});return;}
   if(f.method==='turn/start'){
    current=p.model||current;const id='turn-'+Date.now();send({id:f.id,result:{turn:{id}}});
    send({method:'turn/started',params:{threadId:tid,turn:{id,status:'inProgress'}}});
@@ -60,7 +62,12 @@ before(async () => {
     onEntry: e => entries.push(e), onStreamingStatus: s => { statuses.push(s); server.setSdkStreamingState(s); } }));
   await server.startViewer(); port = server.getPort();
 });
-after(async () => { sdk?.stopSession(); await server?.stopViewer(); rmSync(root, { recursive: true, force: true }); });
+after(async () => {
+  await sdk?.stopSession(); await server?.stopViewer();
+  const interceptor = await import('../interceptor.js');
+  interceptor._stopProxyProfileWatchForTests(); await interceptor.closeLogV2Writes();
+  rmSync(root, { recursive: true, force: true });
+});
 
 test('native catalog paginates, excludes hidden entries and never starts a thread or turn', async () => {
   const { status, data } = await call(views[0], '/api/sdk-models');
@@ -90,6 +97,8 @@ for (const [i, transport] of ['exec', 'appserver'].entries()) test(`${transport}
   const sent = calls().filter(c => c.cwd === view.cwd && c.method === (i ? 'turn/start' : 'exec')).at(-1);
   if (i) { assert.equal(sent.params.model, 'beta'); assert.equal(sent.params.effort, 'high'); assert.equal(sent.params.threadId, originalThread); }
   else { assert.ok(sent.args.includes(originalThread)); assert.equal(sent.args[sent.args.indexOf('--model') + 1], 'beta'); assert.ok(sent.args.includes('model_reasoning_effort="high"')); }
+  if (!i) assert.equal(calls().some(c => c.method === 'thread/settings/update'), false,
+    'ordinary model/effort changes do not require the optional native tier control API');
   data = (await call(view, '/api/sdk-models')).data;
   assert.equal(data.model, 'beta'); assert.equal(data.reasoningEffort, 'high');
 });
@@ -126,14 +135,62 @@ test('concurrent browser selections accept only one write for the same revision'
 });
 
 test('malformed catalog, cursor loops and native failures always close the owned catalog client', async () => {
-  for (const mode of ['cursor', 'invalid', 'failure']) {
+  for (const mode of ['cursor', 'invalid', 'failure', 'tier-type', 'tier-id', 'tier-default']) {
     let stopped = 0;
     const client = { notify() {}, async stop() { stopped++; }, async request(method) {
       if (method === 'initialize') return {};
       if (mode === 'failure') throw new Error('native unavailable');
+      if (mode.startsWith('tier-')) return { data: [{ ...catalog[0],
+        ...(mode === 'tier-type' ? { serviceTiers: {} } : mode === 'tier-id' ? { serviceTiers: [{ id: true }] } : { defaultServiceTier: 'made-up' }) }] };
       return mode === 'invalid' ? { data: [{}] } : { data: [catalog[0]], nextCursor: 'repeat' };
     } };
     await assert.rejects(readSdkModelCatalog({ codexPath: '/fixture', cwd: root, clientFactory: () => client }));
     assert.equal(stopped, 1);
   }
+});
+
+for (const [i, transport] of ['exec', 'appserver'].entries()) test(`${transport} Fast tier toggles on the same thread and clears on unsupported models`, async () => {
+  const view = views[i], thread = sdk.getSessionId(view);
+  let current = (await call(view, '/api/sdk-models')).data;
+  assert.deepEqual(current.models.find(m => m.model === 'alpha').serviceTiers, catalog[0].serviceTiers);
+  let changed = await call(view, '/api/sdk-model', { instanceKey: view.instanceKey, revision: current.revision,
+    model: 'alpha', serviceTier: 'priority' });
+  assert.equal(changed.status, 200); assert.equal(changed.data.serviceTier, 'priority');
+  assert.equal(sdk.getSdkStreamingState(view).serviceTier, 'priority');
+  await sdk.sendUserMessage('fast turn', view);
+  let sent = calls().filter(c => c.cwd === view.cwd && c.method === (i ? 'turn/start' : 'exec')).at(-1);
+  if (i) assert.equal(sent.params.serviceTier, 'priority');
+  else assert.ok(sent.args.includes('service_tier="priority"'));
+  assert.equal(sdk.getSessionId(view), thread);
+  current = (await call(view, '/api/sdk-models')).data;
+  changed = await call(view, '/api/sdk-model', { instanceKey: view.instanceKey, revision: current.revision,
+    model: 'alpha', serviceTier: null });
+  assert.equal(changed.status, 200); assert.equal(changed.data.serviceTier, 'default');
+  await sdk.sendUserMessage('standard turn', view);
+  sent = calls().filter(c => c.cwd === view.cwd && c.method === (i ? 'turn/start' : 'exec')).at(-1);
+  if (i) assert.equal(sent.params.serviceTier, 'default');
+  else assert.ok(sent.args.includes('service_tier="default"'));
+  assert.equal(sdk.getSessionId(view), thread);
+  current = (await call(view, '/api/sdk-models')).data;
+  changed = await call(view, '/api/sdk-model', { instanceKey: view.instanceKey, revision: current.revision,
+    model: 'alpha', serviceTier: 'priority' });
+  current = changed.data;
+  for (const patch of [{ serviceTier: 'made-up' }, { serviceTier: 2 }, { serviceTier: {} }, { model: 'beta', serviceTier: 'priority' }]) {
+    assert.equal((await call(view, '/api/sdk-model', { instanceKey: view.instanceKey, model: 'alpha', revision: current.revision, ...patch })).status, 400);
+  }
+  changed = await call(view, '/api/sdk-model', { instanceKey: view.instanceKey, revision: current.revision, model: 'beta' });
+  assert.equal(changed.status, 200); assert.equal(changed.data.serviceTier, 'default');
+  assert.equal(sdk.getSessionId(view), thread);
+});
+
+test('exec service-tier control failures settle before any model input is submitted', async () => {
+  const view = views[0], current = await sdk.listSdkModels(view);
+  await sdk.setSdkModel({ model: 'alpha', serviceTier: 'priority', revision: current.revision }, view);
+  const before = calls().filter(c => c.method === 'exec').length;
+  writeFileSync(join(root, 'reject-settings'), '1');
+  await sdk.sendUserMessage('must not reach the model', view);
+  assert.equal(calls().filter(c => c.method === 'exec').length, before);
+  assert.equal(entries.at(-1).response.status, 500);
+  assert.match(JSON.stringify(entries.at(-1).response), /settings unavailable/);
+  assert.equal(sdk.getSdkStreamingState(view).active, false);
 });

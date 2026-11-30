@@ -76,6 +76,7 @@ export function appServerThreadParams(cwd, codexOptions = {}, threadOptions = {}
   else if (threadOptions.webSearchEnabled !== undefined) config.web_search = threadOptions.webSearchEnabled ? 'live' : 'disabled';
   if (threadOptions.modelReasoningEffort) config.model_reasoning_effort = threadOptions.modelReasoningEffort;
   return { cwd, config, ...(threadOptions.model ? { model: threadOptions.model } : {}),
+    ...(Object.hasOwn(threadOptions, 'serviceTier') ? { serviceTier: threadOptions.serviceTier } : {}),
     ...(threadOptions.sandboxMode ? { sandbox: threadOptions.sandboxMode } : {}),
     ...(threadOptions.approvalPolicy ? { approvalPolicy: threadOptions.approvalPolicy } : {}) };
 }
@@ -355,9 +356,10 @@ export function createSdkAppServerTransport({ cwd, instanceKey, codexPath, codex
 
   return {
     get threadId() { return nativeThreadId; },
-    setModel(model, reasoningEffort) {
-      modelOverride = { model, effort: reasoningEffort };
+    setModel(model, reasoningEffort, serviceTier) {
+      modelOverride = { model, effort: reasoningEffort, ...(serviceTier !== undefined ? { serviceTier } : {}) };
       threadParams.model = model;
+      if (serviceTier !== undefined) threadParams.serviceTier = serviceTier;
     },
     async ownsThread(threadId) {
       const owned = client, seen = new Set();

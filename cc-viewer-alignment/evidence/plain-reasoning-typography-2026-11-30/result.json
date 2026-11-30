@@ -1,0 +1,71 @@
+{
+  "root": "/var/folders/zp/vk_f0h8548b7tsnvgl258fdc0000gn/T/cxv-plain-reasoning-EhjEHf",
+  "port": 60004,
+  "results": [
+    {
+      "engine": "chromium",
+      "version": "158.0.8127.37",
+      "mode": "desktop",
+      "themeColor": "light",
+      "defaultCollapsedPreference": true,
+      "liveCursor": true,
+      "retainedAfterAnswer": true,
+      "canonicalAndReload": true,
+      "plainMarkupEscaped": true,
+      "doubleAsterisksFiltered": true,
+      "noHeading": true,
+      "formerLabelTypography": true,
+      "lineBreaksAndWrapping": true,
+      "pageErrors": []
+    },
+    {
+      "engine": "chromium",
+      "version": "158.0.8127.37",
+      "mode": "desktop",
+      "themeColor": "dark",
+      "defaultCollapsedPreference": true,
+      "liveCursor": true,
+      "retainedAfterAnswer": true,
+      "canonicalAndReload": true,
+      "plainMarkupEscaped": true,
+      "doubleAsterisksFiltered": true,
+      "noHeading": true,
+      "formerLabelTypography": true,
+      "lineBreaksAndWrapping": true,
+      "pageErrors": []
+    },
+    {
+      "engine": "chromium",
+      "version": "158.0.8127.37",
+      "mode": "phone",
+      "themeColor": "light",
+      "defaultCollapsedPreference": true,
+      "liveCursor": true,
+      "retainedAfterAnswer": true,
+      "canonicalAndReload": true,
+      "plainMarkupEscaped": true,
+      "doubleAsterisksFiltered": true,
+      "noHeading": true,
+      "formerLabelTypography": true,
+      "lineBreaksAndWrapping": true,
+      "pageErrors": []
+    },
+    {
+      "engine": "chromium",
+      "version": "158.0.8127.37",
+      "mode": "phone",
+      "themeColor": "dark",
+      "defaultCollapsedPreference": true,
+      "liveCursor": true,
+      "retainedAfterAnswer": true,
+      "canonicalAndReload": true,
+      "plainMarkupEscaped": true,
+      "doubleAsterisksFiltered": true,
+      "noHeading": true,
+      "formerLabelTypography": true,
+      "lineBreaksAndWrapping": true,
+      "pageErrors": []
+    }
+  ],
+  "externalModelRequests": 0
+}

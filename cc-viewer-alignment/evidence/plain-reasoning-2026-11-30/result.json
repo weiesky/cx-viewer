@@ -1,0 +1,31 @@
+{
+  "root": "/var/folders/zp/vk_f0h8548b7tsnvgl258fdc0000gn/T/cxv-plain-reasoning-o5VtJd",
+  "port": 52394,
+  "results": [
+    {
+      "engine": "chromium",
+      "version": "158.0.8127.37",
+      "mode": "desktop",
+      "defaultCollapsedPreference": true,
+      "liveCursor": true,
+      "retainedAfterAnswer": true,
+      "canonicalAndReload": true,
+      "plainMarkupEscaped": true,
+      "lineBreaksAndWrapping": true,
+      "pageErrors": []
+    },
+    {
+      "engine": "chromium",
+      "version": "158.0.8127.37",
+      "mode": "phone",
+      "defaultCollapsedPreference": true,
+      "liveCursor": true,
+      "retainedAfterAnswer": true,
+      "canonicalAndReload": true,
+      "plainMarkupEscaped": true,
+      "lineBreaksAndWrapping": true,
+      "pageErrors": []
+    }
+  ],
+  "externalModelRequests": 0
+}

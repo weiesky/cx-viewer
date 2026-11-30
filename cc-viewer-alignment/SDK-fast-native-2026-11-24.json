@@ -1,0 +1,38 @@
+{
+  "root": "/var/folders/zp/vk_f0h8548b7tsnvgl258fdc0000gn/T/cxv-sdk-fast-native-hHUTWq",
+  "version": "codex-cli 0.169.0",
+  "actualNativeCodex": true,
+  "externalModel": false,
+  "copiedAuth": false,
+  "globalConfigChanged": false,
+  "results": [
+    {
+      "transport": "appserver",
+      "model": "gpt-6.1-sol",
+      "tier": {
+        "id": "priority",
+        "name": "Fast",
+        "description": "2x speed, increased usage"
+      },
+      "wireFast": "priority",
+      "wireOff": null,
+      "sameThread": true,
+      "preservedHistory": true,
+      "requests": 2
+    },
+    {
+      "transport": "exec",
+      "model": "gpt-6.1-sol",
+      "tier": {
+        "id": "priority",
+        "name": "Fast",
+        "description": "2x speed, increased usage"
+      },
+      "wireFast": "priority",
+      "wireOff": null,
+      "sameThread": true,
+      "preservedHistory": true,
+      "requests": 2
+    }
+  ]
+}

@@ -43,9 +43,20 @@ export async function readSdkModelCatalog({ codexPath, cwd, codexOptions = {}, t
         if (item.defaultReasoningEffort != null && !efforts.some(e => e.reasoningEffort === item.defaultReasoningEffort)) {
           throw new Error('Invalid Codex default reasoning effort');
         }
+        const tiers = item.serviceTiers ?? [];
+        if (!Array.isArray(tiers) || tiers.length > 64) throw new Error('Invalid Codex service tiers');
+        const serviceTiers = tiers.map(tier => {
+          if (typeof tier?.id !== 'string' || !/^[a-z][a-z0-9_-]{0,63}$/.test(tier.id)) throw new Error('Invalid Codex service tier');
+          return { id: tier.id, name: String(tier.name || tier.id).slice(0, 256),
+            description: String(tier.description || '').slice(0, 2048) };
+        });
+        const defaultServiceTier = item.defaultServiceTier ?? null;
+        if (defaultServiceTier !== null && defaultServiceTier !== 'default'
+            && !serviceTiers.some(tier => tier.id === defaultServiceTier)) throw new Error('Invalid Codex default service tier');
         models.push({ model: item.model, displayName: String(item.displayName || item.model).slice(0, 256),
           description: String(item.description || '').slice(0, 2048), isDefault: item.isDefault === true,
-          supportedReasoningEfforts: efforts, defaultReasoningEffort: item.defaultReasoningEffort || null });
+          supportedReasoningEfforts: efforts, defaultReasoningEffort: item.defaultReasoningEffort || null,
+          serviceTiers, defaultServiceTier });
       }
       cursor = page.nextCursor;
       if (cursor != null) {
@@ -56,7 +67,8 @@ export async function readSdkModelCatalog({ codexPath, cwd, codexOptions = {}, t
     if (!models.length) throw new Error('Codex returned no available models');
     const result = await request('config/read', { includeLayers: false });
     return { models, configuredModel: result?.config?.model || null,
-      configuredReasoningEffort: result?.config?.model_reasoning_effort || null };
+      configuredReasoningEffort: result?.config?.model_reasoning_effort || null,
+      configuredServiceTier: typeof result?.config?.service_tier === 'string' ? result.config.service_tier : null };
   } finally {
     clearTimeout(timer); signal?.removeEventListener('abort', abort);
     await client.stop();

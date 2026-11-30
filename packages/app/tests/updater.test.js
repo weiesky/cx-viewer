@@ -1,19 +1,22 @@
 import { before, after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 const root = mkdtempSync('/tmp/cxv-updater-');
 process.env.HOME = root; process.env.CODEX_HOME = join(root, 'codex');
 mkdirSync(process.env.CODEX_HOME);
 const { checkAndUpdate, isNewer, detectHomebrewInstall, detectPnpmGlobalInstall, isAnyCcvBusy } = await import('../lib/updater.js');
 const nativeConfig = join(process.env.CODEX_HOME, 'config.toml');
-const fetchImpl = async () => ({ ok: true, json: async () => ({ version: '1.1.21', dist: { tarball: 'https://registry.npmjs.org/cx-viewer/-/cx-viewer-1.1.21.tgz' } }) });
+const [major, minor, patch] = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version.split('.').map(Number);
+const nextVersion = `${major}.${minor}.${patch + 1}`;
+const nextMajorVersion = `${major + 1}.0.0`;
+const fetchImpl = async () => ({ ok: true, json: async () => ({ version: nextVersion, dist: { tarball: `https://registry.npmjs.org/cx-viewer/-/cx-viewer-${nextVersion}.tgz` } }) });
 after(() => rmSync(root, { recursive: true, force: true }));
 
 test('checking detects an available stable release without ever running an installer', async () => {
   let installed = false;
   const state = await checkAndUpdate({ force: true, fetchImpl, interactive: true, execImpl: () => { installed = true; } });
-  assert.equal(state.status, 'available'); assert.equal(state.remoteVersion, '1.1.21');
+  assert.equal(state.status, 'available'); assert.equal(state.remoteVersion, nextVersion);
   assert.equal(installed, false);
   assert.equal((await checkAndUpdate({ fetchImpl })).status, 'skipped');
 });
@@ -32,7 +35,7 @@ test('managed channels, busy peers and major updates do not auto-install', async
   assert.equal((await checkAndUpdate({ force: true, fetchImpl, brewPrefix: '/opt/homebrew' })).status, 'brew_managed');
   assert.equal((await checkAndUpdate({ force: true, fetchImpl, pnpmRoot: '/owned/global' })).status, 'pnpm_managed');
   assert.equal((await checkAndUpdate({ force: true, fetchImpl, busy: true })).status, 'deferred_busy');
-  assert.equal((await checkAndUpdate({ force: true, fetchImpl: async () => ({ ok: true, json: async () => ({ version: '2.0.0' }) }) })).status, 'major_available');
+  assert.equal((await checkAndUpdate({ force: true, fetchImpl: async () => ({ ok: true, json: async () => ({ version: nextMajorVersion }) }) })).status, 'major_available');
 });
 test('registry failure and malformed versions fail safely; test context never contacts the network implicitly', async () => {
   assert.equal((await checkAndUpdate({ force: true })).status, 'skipped_test_context');
