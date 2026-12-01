@@ -1,0 +1,134 @@
+{
+  "artifactRetention": {
+    "date": "2026-11-30",
+    "screenshotsRetainedInRepository": false,
+    "rawLogsRetainedInRepository": false,
+    "historicalPathsAndSha256Only": true,
+    "note": "Validation images and raw logs introduced by the unpublished branch were removed from its commits at user request. Counts, filenames and hashes describe historical runs, not retained raw files. See branch-artifact-cleanup-2026-11-30.md."
+  },
+  "recordedAt": "2026-11-30T10:48:09.884259+00:00",
+  "status": "B19-E4-ordinary-sidebar-folder-complete",
+  "upstream": [
+    "b8d5924bc016f299dbfa13ef9cffb45e9111348c",
+    "4a5ea59ba68ccc38acded6e064437a91ca1b5c6b"
+  ],
+  "tests": {
+    "targetedPassed": 170,
+    "initialActualOwnershipFailures": 2,
+    "fullGroups": [
+      12,
+      7,
+      28,
+      844,
+      1767,
+      246
+    ],
+    "fullPassed": 2904,
+    "failed": 0,
+    "skipped": 0,
+    "build": true,
+    "boundaryFiles": 540,
+    "publishedSourceFiles": 605,
+    "stableTarballFiles": 630
+  },
+  "gui": [
+    {
+      "path": "cc-viewer-alignment/evidence/B19-folder-launch-2026-11-30/result.json",
+      "configurations": 12,
+      "screenshots": 28,
+      "folderLaunchConfigurations": 8,
+      "phoneEntryGateConfigurations": 4,
+      "retiredPreflightConfigurations": 2,
+      "pageErrors": 0,
+      "externalModelRequests": 0
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B19-folder-launch-installed-2026-11-30/result.json",
+      "configurations": 12,
+      "screenshots": 28,
+      "folderLaunchConfigurations": 8,
+      "phoneEntryGateConfigurations": 4,
+      "retiredPreflightConfigurations": 2,
+      "pageErrors": 0,
+      "externalModelRequests": 0
+    }
+  ],
+  "installation": {
+    "root": "/private/var/folders/zp/vk_f0h8548b7tsnvgl258fdc0000gn/T/cxv-b13-artifact-lTjiPE",
+    "installed": "/private/var/folders/zp/vk_f0h8548b7tsnvgl258fdc0000gn/T/cxv-b13-artifact-lTjiPE/install/node_modules/cx-viewer",
+    "version": "cx-viewer v1.2.0",
+    "filesByteIdentical": 829,
+    "packageVersion": "1.2.0",
+    "sha256": "9795b11bf5a0e17bc0b511ef6107996400ee10f15a49792925f90a416838b435",
+    "globalInstallationChanged": false
+  },
+  "logs": [
+    {
+      "path": "cc-viewer-alignment/evidence/B19-folder-launch-logs-2026-11-30/cxv-b19-e4-owner-red.log",
+      "sha256": "8f7a5e5d90d90c304ff9dfc3810eb81946766a47f658d7303a11c2b45974f1a6"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B19-folder-launch-logs-2026-11-30/cxv-b19-e4-tests-final.log",
+      "sha256": "4d5d22476a9684b772305ededdc0fcc8fd1bf24cbed254869fc8b93499b9af95"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B19-folder-launch-logs-2026-11-30/cxv-b19-e4-build.log",
+      "sha256": "f8a514d70b5aeac810f5abecd928918e58fdaef29b35b5d2661a7e73161ebd82"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B19-folder-launch-logs-2026-11-30/cxv-b19-e4-release-check.log",
+      "sha256": "20d396d86e90c8e713a661b2762a8f0ed5ba7af104fff9f99852e7f24c94d19f"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B19-folder-launch-logs-2026-11-30/cxv-b19-e4-installed-artifact.log",
+      "sha256": "faa3b7d66c525737b32a35de50477ffa9d587e2fb3cf29f1f6dd427e59cbbd81"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B19-folder-launch-logs-2026-11-30/cxv-b19-e4-gui-before-stable.log",
+      "sha256": "b6e86554894454c6aa2a39a6bc3b494b620271ac1431020663fa05b837612c62"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B19-folder-launch-logs-2026-11-30/cxv-b19-e4-installed-gui-before-stable.log",
+      "sha256": "a5d2cc624c60b645017cbbbd6af0b8547352c8eeacf4261bb296890d05b1fc8f"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B19-folder-launch-logs-2026-11-30/cxv-b19-e4-gui.log",
+      "sha256": "300a941cc9576dc3896c754c42ba5acc71afe9f92a07bb5c23a1a84b13afa702"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B19-folder-launch-logs-2026-11-30/cxv-b19-e4-installed-gui.log",
+      "sha256": "64f5b8e22ce7fe902706e4c4d5f7dff10dc4c8a5fcb76240d5de7435823d9287"
+    }
+  ],
+  "scope": {
+    "B19Complete": false,
+    "sidebarChildFolderEnabled": true,
+    "modalEnabled": false,
+    "currentRootEnabled": false,
+    "targetEnabled": false,
+    "forceNewEnabled": false,
+    "D2Unchanged": true,
+    "version": "1.2.0",
+    "pushed": false,
+    "published": false,
+    "userInstancesRestarted": false,
+    "globalCodexConfigChanged": false,
+    "oldArchivesChanged": false
+  },
+  "priorAttempts": {
+    "worktree": "evidence/B19-folder-launch-before-stable-menu-2026-11-30",
+    "installed": "evidence/B19-folder-launch-installed-before-stable-menu-2026-11-30",
+    "reason": "initial measurements/enter animation were not stable; initial worktree functional pass not final visual pass; installed first attempt aborted on WebKit menu-label assertion",
+    "productCodeChangedForProbe": false
+  },
+  "unverified": [
+    "Electron native GUI (missing executable; see E3)",
+    "Windows",
+    "active GUI",
+    "physical devices",
+    "OS clipboard",
+    "ordinary PTY real launch this iteration",
+    "real Codex producer this iteration"
+  ],
+  "implementationCommit": "942d1e1"
+}

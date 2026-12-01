@@ -1,0 +1,64 @@
+{
+  "version": "codex-cli 0.169.0",
+  "stable": "/var/folders/zp/vk_f0h8548b7tsnvgl258fdc0000gn/T/cxv-compact-native-agRFdz/schema-stable",
+  "methods": [
+    "ClientRequest.json",
+    "codex_app_server_protocol.schemas.json",
+    "codex_app_server_protocol.v2.schemas.json"
+  ],
+  "compact": [
+    {
+      "file": "v2/ContextCompactedNotification.json",
+      "sha256": "c9f9a58ef680e09d568cff5f24b45895841e1cf138b650bae64dcf6c85f177af",
+      "schema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "description": "Deprecated: Use `ContextCompaction` item type instead.",
+        "properties": {
+          "threadId": {
+            "type": "string"
+          },
+          "turnId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "threadId",
+          "turnId"
+        ],
+        "title": "ContextCompactedNotification",
+        "type": "object"
+      }
+    },
+    {
+      "file": "v2/ThreadCompactStartParams.json",
+      "sha256": "684b20adf20213a9fcbca31b59108feadcd5a8b693c16431c20d701049df3737",
+      "schema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "threadId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "threadId"
+        ],
+        "title": "ThreadCompactStartParams",
+        "type": "object"
+      }
+    },
+    {
+      "file": "v2/ThreadCompactStartResponse.json",
+      "sha256": "74674e47f33e37d7d97d144eac1789ef0580a1fc12d45a5675bb97caa08d803a",
+      "schema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "title": "ThreadCompactStartResponse",
+        "type": "object"
+      }
+    }
+  ],
+  "recordedAt": "2026-11-30T07:24:55.368Z",
+  "status": "native-protocol-preflight-only",
+  "actualCompactionTriggered": false,
+  "configurationVerified": false,
+  "globalConfigurationChanged": false
+}

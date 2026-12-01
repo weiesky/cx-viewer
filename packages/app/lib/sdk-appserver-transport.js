@@ -113,7 +113,7 @@ export function createSdkAppServerTransport({ cwd, instanceKey, codexPath, codex
   threadOptions = {}, proxyPort, onNotification, onServerRequest, onSessionReady, onDisconnected,
   setTimer = setTimeout, clearTimer = clearTimeout,
   clientFactory = createCodexAppServerClient }) {
-  let client = null, initializing = null, nativeThreadId = null, active = null, stopped = false, suspectClient = null;
+  let client = null, initializing = null, nativeThreadId = null, active = null, starting = false, stopped = false, suspectClient = null;
   const threadMetadata = new Map(), pendingServerRequests = new Set();
   const threadParams = appServerThreadParams(cwd, codexOptions, threadOptions);
   const explicitConfig = appServerThreadParams(cwd, {}, threadOptions).config;
@@ -125,6 +125,7 @@ export function createSdkAppServerTransport({ cwd, instanceKey, codexPath, codex
   function finish(run, error) {
     if (run.done) return;
     run.done = true; run.error = error;
+    clearTimer(run.acceptTimer);
     clearTimer(run.lostResultTimer); run.resultRead?.abort();
     clearTimer(run.activityTimer); run.controlRead?.abort();
     clearTimeout(run.cancelTimer); run.signal?.removeEventListener('abort', run.abort);
@@ -235,7 +236,10 @@ export function createSdkAppServerTransport({ cwd, instanceKey, codexPath, codex
       const raw = { ...run.items.get(p.item.id), ...p.item }; run.items.set(raw.id, raw);
       const item = normalizeAppServerItem(raw);
       if (item) push(run, { type: frame.method === 'item/completed' ? 'item.completed' : 'item.updated', item });
-      if (frame.method === 'item/completed') run.completed.add(raw.id);
+      if (frame.method === 'item/completed') {
+        run.completed.add(raw.id);
+        if (raw.type === 'contextCompaction') run.compacted = true;
+      }
     } else if (frame.method === 'item/agentMessage/delta' || frame.method === 'item/commandExecution/outputDelta'
         || frame.method === 'item/reasoning/summaryTextDelta' || frame.method === 'item/reasoning/textDelta') {
       const raw = run.items.get(p.itemId);
@@ -257,19 +261,24 @@ export function createSdkAppServerTransport({ cwd, instanceKey, codexPath, codex
       run.contextWindow = p.tokenUsage?.modelContextWindow;
     }
     else if (frame.method === 'error') {
+      run.lastError = p.error?.message;
       push(run, { type: 'error', message: p.error?.message || 'App Server error', error: p.error,
         willRetry: p.willRetry, thread_id: nativeThreadId, turn_id: run.turnId });
     } else if (frame.method === 'turn/completed' && p.turn?.id === run.turnId) {
       for (const raw of p.turn.items || []) {
+        // A started compact item can remain in a failed turn's item list.
+        // Only its actual completed notification proves the history changed.
+        if (run.compact && raw.type === 'contextCompaction' && !run.compacted) continue;
         if (!run.completed.has(raw.id)) { const item = normalizeAppServerItem(raw, run.items.get(raw.id));
           if (item) push(run, { type: 'item.completed', item }); }
       }
       if (run.plan) push(run, { type: 'item.completed', item: run.plan });
-      if (p.turn.status === 'completed') push(run, { type: 'turn.completed', usage: run.usage, context_window: run.contextWindow,
+      if (p.turn.status === 'completed' && (!run.compact || run.compacted)) push(run, { type: 'turn.completed', usage: run.usage, context_window: run.contextWindow,
         thread_id: nativeThreadId, turn_id: run.turnId });
       else push(run, { type: 'turn.failed', thread_id: nativeThreadId, turn_id: run.turnId,
         status: p.turn.status, error: { ...p.turn.error, message: p.turn.status === 'interrupted'
-        ? 'Turn interrupted' : p.turn.error?.message || 'Codex turn failed' } });
+        ? 'Turn interrupted' : p.turn.error?.message || (run.compact
+          ? run.lastError || 'Codex compaction did not complete' : 'Codex turn failed') } });
       finish(run);
     }
   }
@@ -303,6 +312,15 @@ export function createSdkAppServerTransport({ cwd, instanceKey, codexPath, codex
     }
     const run = active;
     if (!run || run.done) return;
+    if (!run.turnId && run.compact && frame.method === 'turn/started'
+        && frame.params?.threadId === nativeThreadId && typeof frame.params?.turn?.id === 'string'
+        && frame.params.turn.id) {
+      clearTimer(run.acceptTimer);
+      run.turnId = frame.params.turn.id;
+      if (run.signal?.aborted) run.interrupt?.();
+      for (const pending of run.beforeStart) processFrame(run, pending);
+      run.beforeStart = []; run.beforeBytes = 0;
+    }
     if (!run.turnId) {
       run.beforeBytes += Buffer.byteLength(JSON.stringify(frame));
       if (run.beforeStart.length >= 1024 || run.beforeBytes > 16 * 1024 * 1024) {
@@ -428,12 +446,16 @@ export function createSdkAppServerTransport({ cwd, instanceKey, codexPath, codex
       if (client !== owned || stopped) throw new Error('App Server changed during skills read');
       return normalizeAppServerSkills(result, cwd);
     },
-    async runStreamed(text, { signal, threadId } = {}) {
-      if (active) throw new Error('App Server turn already running');
-      signal?.throwIfAborted(); await initialize(threadId, signal); signal?.throwIfAborted();
+    compactStreamed(options = {}) { return this.runStreamed(undefined, { ...options, compact: true }); },
+    async runStreamed(text, { signal, threadId, compact = false } = {}) {
+      if (active || starting) throw new Error('App Server turn already running');
+      if (compact && !threadId && !nativeThreadId) throw new Error('Compaction requires an existing thread');
+      starting = true;
+      try { signal?.throwIfAborted(); await initialize(threadId, signal); signal?.throwIfAborted(); }
+      finally { starting = false; }
       const owned = client;
       const run = { queue: [], bytes: 0, beforeStart: [], beforeBytes: 0, turnId: null, items: new Map(), completed: new Set(), signal, done: false,
-        activitySeq: 0, started: false, idle: false, probeFailures: 0 };
+        activitySeq: 0, started: false, idle: false, probeFailures: 0, compact, compacted: false };
       active = run;
       const interrupt = () => {
         if (!run.turnId || run.interrupting || run.done) return;
@@ -441,21 +463,40 @@ export function createSdkAppServerTransport({ cwd, instanceKey, codexPath, codex
         void owned.request('turn/interrupt', { threadId: nativeThreadId, turnId: run.turnId })
           .catch(error => { finish(run, error); void owned.stop(error); });
       };
+      run.interrupt = interrupt;
       run.abort = () => { interrupt(); if (run.done) return; run.cancelTimer = setTimeout(() => {
         finish(run, signal.reason); void owned.stop(signal.reason);
       }, 5000); };
       signal?.addEventListener('abort', run.abort, { once: true });
       push(run, { type: 'thread.started', thread_id: nativeThreadId });
-      void owned.request('turn/start', { threadId: nativeThreadId, input: [{ type: 'text', text }],
-        ...(modelOverride || {}) })
-        .then(result => {
-          if (run.done) return;
+      void (async () => {
+        if (compact && modelOverride) await owned.request('thread/settings/update', {
+          threadId: nativeThreadId, ...modelOverride,
+          ...(modelOverride.serviceTier === 'default' ? { serviceTier: null } : {}),
+        }, { signal });
+        signal?.throwIfAborted();
+        const result = await owned.request(compact ? 'thread/compact/start' : 'turn/start', {
+          threadId: nativeThreadId, ...(!compact ? { input: [{ type: 'text', text }], ...(modelOverride || {}) } : {}),
+        });
+        if (run.done) return;
+        // Compact returns {}, not a turn ID. Its turn/started notification
+        // establishes ownership, including when it arrives before this reply.
+        if (!compact) {
           if (!result.turn?.id) throw new Error('App Server did not return a turn id');
           run.turnId = result.turn.id;
           for (const frame of run.beforeStart) processFrame(run, frame);
-          run.beforeStart = []; run.beforeBytes = 0; if (signal?.aborted) interrupt();
-          armActivityProbe(run);
-        }).catch(error => { finish(run, error); void owned.stop(error); });
+          run.beforeStart = []; run.beforeBytes = 0;
+        }
+        if (signal?.aborted) interrupt();
+        if (compact && !run.turnId) {
+          run.acceptTimer = setTimer(() => {
+            finish(run, new Error('Codex did not start the requested compaction'));
+            void owned.stop();
+          }, 15000);
+          run.acceptTimer?.unref?.();
+        }
+        armActivityProbe(run);
+      })().catch(error => { finish(run, error); void owned.stop(error); });
       if (signal?.aborted) run.abort();
       return { events: (async function* () {
         try {

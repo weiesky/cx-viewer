@@ -1,0 +1,292 @@
+{
+  "artifactRetention": {
+    "date": "2026-11-30",
+    "screenshotsRetainedInRepository": false,
+    "rawLogsRetainedInRepository": false,
+    "historicalPathsAndSha256Only": true,
+    "note": "Validation images and raw logs introduced by the unpublished branch were removed from its commits at user request. Counts, filenames and hashes describe historical runs, not retained raw files. See branch-artifact-cleanup-2026-11-30.md."
+  },
+  "recordedAt": "2026-11-30T10:01:42.277Z",
+  "status": "B19-E1-complete-B19-not-complete",
+  "upstream": "b8d5924bc016f299dbfa13ef9cffb45e9111348c",
+  "scope": "typed copy labels and removal of relative-copy action only",
+  "tests": {
+    "passed": 162,
+    "failed": 0,
+    "skipped": 0,
+    "build": true,
+    "boundaryFiles": 539,
+    "publishedSourceFiles": 605,
+    "stableTarballFiles": 630,
+    "newMirrorTestsAdded": false,
+    "fullSuiteNotRepeated": true
+  },
+  "gui": {
+    "root": "/var/folders/zp/vk_f0h8548b7tsnvgl258fdc0000gn/T/cxv-b13-ui-WzsdFQ",
+    "port": 57171,
+    "appRoot": "/Users/sky/.npm-global/lib/node_modules/cx-viewer/packages/app/",
+    "results": [
+      {
+        "engine": "chromium",
+        "version": "158.0.8127.37",
+        "mode": "desktop",
+        "themeColor": "light",
+        "pageErrors": [],
+        "phase": "filemenus",
+        "typedFileCopy": true,
+        "noRelativeCopyMenu": true,
+        "exactNativePath": true,
+        "directoryAndContainerCopy": true,
+        "originalModalCopy": true,
+        "clipboardWriteControlled": true,
+        "workspaceLaunchEnabled": false
+      },
+      {
+        "engine": "chromium",
+        "version": "158.0.8127.37",
+        "mode": "desktop",
+        "themeColor": "dark",
+        "pageErrors": [],
+        "phase": "filemenus",
+        "typedFileCopy": true,
+        "noRelativeCopyMenu": true,
+        "exactNativePath": true,
+        "directoryAndContainerCopy": true,
+        "originalModalCopy": true,
+        "clipboardWriteControlled": true,
+        "workspaceLaunchEnabled": false
+      },
+      {
+        "engine": "chromium",
+        "version": "158.0.8127.37",
+        "mode": "pad",
+        "themeColor": "light",
+        "pageErrors": [],
+        "phase": "filemenus",
+        "typedFileCopy": true,
+        "noRelativeCopyMenu": true,
+        "exactNativePath": true,
+        "directoryAndContainerCopy": false,
+        "originalModalCopy": false,
+        "clipboardWriteControlled": true,
+        "workspaceLaunchEnabled": false
+      },
+      {
+        "engine": "chromium",
+        "version": "158.0.8127.37",
+        "mode": "pad",
+        "themeColor": "dark",
+        "pageErrors": [],
+        "phase": "filemenus",
+        "typedFileCopy": true,
+        "noRelativeCopyMenu": true,
+        "exactNativePath": true,
+        "directoryAndContainerCopy": false,
+        "originalModalCopy": false,
+        "clipboardWriteControlled": true,
+        "workspaceLaunchEnabled": false
+      },
+      {
+        "engine": "chromium",
+        "version": "158.0.8127.37",
+        "mode": "phone",
+        "themeColor": "light",
+        "pageErrors": [],
+        "phase": "filemenus",
+        "phoneEntryUnchanged": true,
+        "typedFileCopy": false,
+        "workspaceLaunchEnabled": false
+      },
+      {
+        "engine": "chromium",
+        "version": "158.0.8127.37",
+        "mode": "phone",
+        "themeColor": "dark",
+        "pageErrors": [],
+        "phase": "filemenus",
+        "phoneEntryUnchanged": true,
+        "typedFileCopy": false,
+        "workspaceLaunchEnabled": false
+      },
+      {
+        "engine": "webkit",
+        "version": "26.6",
+        "mode": "desktop",
+        "themeColor": "light",
+        "pageErrors": [],
+        "phase": "filemenus",
+        "typedFileCopy": true,
+        "noRelativeCopyMenu": true,
+        "exactNativePath": true,
+        "directoryAndContainerCopy": true,
+        "originalModalCopy": true,
+        "clipboardWriteControlled": true,
+        "workspaceLaunchEnabled": false
+      },
+      {
+        "engine": "webkit",
+        "version": "26.6",
+        "mode": "desktop",
+        "themeColor": "dark",
+        "pageErrors": [],
+        "phase": "filemenus",
+        "typedFileCopy": true,
+        "noRelativeCopyMenu": true,
+        "exactNativePath": true,
+        "directoryAndContainerCopy": true,
+        "originalModalCopy": true,
+        "clipboardWriteControlled": true,
+        "workspaceLaunchEnabled": false
+      },
+      {
+        "engine": "webkit",
+        "version": "26.6",
+        "mode": "pad",
+        "themeColor": "light",
+        "pageErrors": [],
+        "phase": "filemenus",
+        "typedFileCopy": true,
+        "noRelativeCopyMenu": true,
+        "exactNativePath": true,
+        "directoryAndContainerCopy": false,
+        "originalModalCopy": false,
+        "clipboardWriteControlled": true,
+        "workspaceLaunchEnabled": false
+      },
+      {
+        "engine": "webkit",
+        "version": "26.6",
+        "mode": "pad",
+        "themeColor": "dark",
+        "pageErrors": [],
+        "phase": "filemenus",
+        "typedFileCopy": true,
+        "noRelativeCopyMenu": true,
+        "exactNativePath": true,
+        "directoryAndContainerCopy": false,
+        "originalModalCopy": false,
+        "clipboardWriteControlled": true,
+        "workspaceLaunchEnabled": false
+      },
+      {
+        "engine": "webkit",
+        "version": "26.6",
+        "mode": "phone",
+        "themeColor": "light",
+        "pageErrors": [],
+        "phase": "filemenus",
+        "phoneEntryUnchanged": true,
+        "typedFileCopy": false,
+        "workspaceLaunchEnabled": false
+      },
+      {
+        "engine": "webkit",
+        "version": "26.6",
+        "mode": "phone",
+        "themeColor": "dark",
+        "pageErrors": [],
+        "phase": "filemenus",
+        "phoneEntryUnchanged": true,
+        "typedFileCopy": false,
+        "workspaceLaunchEnabled": false
+      }
+    ],
+    "externalModelRequests": 0,
+    "path": "cc-viewer-alignment/evidence/B19-copy-path-2026-11-30",
+    "passedConfigurations": 12,
+    "passedScreenshots": 40,
+    "actualCopyConfigurations": 8,
+    "phoneGateConfigurations": 4,
+    "clipboardWriteControlled": true,
+    "osClipboardVerified": false,
+    "targetGuiRepeated": false,
+    "debugNotCounted": [
+      {
+        "path": "cc-viewer-alignment/evidence/B19-copy-path-probe-initial-2026-11-30",
+        "screenshots": 2
+      },
+      {
+        "path": "cc-viewer-alignment/evidence/B19-copy-path-probe-phone-entry-2026-11-30",
+        "screenshots": 19
+      },
+      {
+        "path": "cc-viewer-alignment/evidence/B19-copy-path-pre-visual-2026-11-30",
+        "screenshots": 40,
+        "reason": "functional assertions passed but animation-disabled screenshots did not retain popup; not visual pass"
+      }
+    ],
+    "initialProbeErrors": [
+      "closed Dropdown zero-width screenshot",
+      "wrong assumed Browse project files title",
+      "hidden desktop Git entry on phone; corrected to verify existing gate"
+    ],
+    "menuCaptureWaitsForNativeAnimation": true
+  },
+  "source": {
+    "localeBlocksExactlyFrozenUpstream": true,
+    "localesPerBlock": 18,
+    "cssChanged": false,
+    "oldTranslationReferencesRemaining": false
+  },
+  "archivedLogs": [
+    {
+      "path": "cc-viewer-alignment/evidence/B19-copy-path-logs-2026-11-30/cxv-b19-e1-tests.log",
+      "sha256": "2eb78c4149dbbfe47191ef15adfa8bc62c593d4009569f2926b0eb64d902e2d6"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B19-copy-path-logs-2026-11-30/cxv-b19-e1-build.log",
+      "sha256": "267a63caf9792305e5e8ba2821514c537f8c4ca8faf521aaaccbd1db88f8af15"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B19-copy-path-logs-2026-11-30/cxv-b19-e1-gui.log",
+      "sha256": "d88d24f810431bb0d9159744e870833e20d9d457b4916816ca100448cc3b5fda"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B19-copy-path-logs-2026-11-30/cxv-b19-e1-gui-final.log",
+      "sha256": "b597f7ac3fb56ed80e8b8c8ff6c0c9e187fefa7201ec3bacaa21a67bf575cc13"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B19-copy-path-logs-2026-11-30/cxv-b19-e1-gui-complete.log",
+      "sha256": "54e779051443bdce7f3d4bb5f4f0c323c712fe32e1b4853d35c65e6dddb103c2"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B19-copy-path-logs-2026-11-30/cxv-b19-e1-boundary.log",
+      "sha256": "3eb3068d64abdce9d8a1423ffc50143d117f8aa30b6c27f1a97c8e3a03d8bd41"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B19-copy-path-logs-2026-11-30/cxv-b19-e1-source.log",
+      "sha256": "f941c33c988f7890d1780f2d9ddc3c8e3abd4b34d1f8fc4fa1e951892a339636"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B19-copy-path-logs-2026-11-30/cxv-b19-e1-tarball.log",
+      "sha256": "9df457b372183465905eec89d7d0101b3a49a19931554d4dc3d1ae3f0b14fee7"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B19-copy-path-logs-2026-11-30/cxv-b19-e1-gui-visual.log",
+      "sha256": "0bd831d1638b0b880f93e9bf29c8185167e804f9976e7de7d368414281acc7f0"
+    }
+  ],
+  "limits": {
+    "version": "1.2.0",
+    "newProductionInstall": false,
+    "B19Complete": false,
+    "workspaceLaunchImplemented": false,
+    "forceNewEnabled": false,
+    "D2Unchanged": true,
+    "pushed": false,
+    "published": false,
+    "userInstanceRestarted": false,
+    "globalCodexConfigChanged": false,
+    "oldArchivesChanged": false
+  },
+  "unverified": [
+    "new production install for B19",
+    "OS clipboard/permissions",
+    "target-browser GUI this round",
+    "active GUI",
+    "physical devices",
+    "Electron",
+    "Windows"
+  ],
+  "implementationCommit": "0cdd714"
+}

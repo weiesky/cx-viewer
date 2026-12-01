@@ -1,0 +1,316 @@
+{
+  "root": "/var/folders/zp/vk_f0h8548b7tsnvgl258fdc0000gn/T/cxv-b13-ui-3hmjGU",
+  "port": 64148,
+  "appRoot": "/private/var/folders/zp/vk_f0h8548b7tsnvgl258fdc0000gn/T/cxv-b13-artifact-0bqfwA/install/node_modules/cx-viewer/",
+  "results": [
+    {
+      "engine": "chromium",
+      "version": "158.0.8127.37",
+      "mode": "pad",
+      "themeColor": "light",
+      "pageErrors": [],
+      "phase": "agents",
+      "controlledAppServerProtocol": true,
+      "nativeBinaryRun": false,
+      "rootIdlePreserved": true,
+      "doubleRefresh": true,
+      "snapshotBeforeHydration": true,
+      "sameNameIsolation": true,
+      "completedCleared": true,
+      "closedCleared": true,
+      "disconnectedCleared": true,
+      "originalCreatedAtPreserved": true,
+      "chevronPx": 14,
+      "fastRefreshes": 12,
+      "navigationPolicyErrors": [],
+      "unhandledRejections": [],
+      "reportedPageErrors": 0,
+      "activePageErrors": 0
+    },
+    {
+      "engine": "chromium",
+      "version": "158.0.8127.37",
+      "mode": "pad",
+      "themeColor": "dark",
+      "pageErrors": [],
+      "phase": "agents",
+      "controlledAppServerProtocol": true,
+      "nativeBinaryRun": false,
+      "rootIdlePreserved": true,
+      "doubleRefresh": true,
+      "snapshotBeforeHydration": true,
+      "sameNameIsolation": true,
+      "completedCleared": true,
+      "closedCleared": true,
+      "disconnectedCleared": true,
+      "originalCreatedAtPreserved": true,
+      "chevronPx": 14,
+      "fastRefreshes": 12,
+      "navigationPolicyErrors": [],
+      "unhandledRejections": [],
+      "reportedPageErrors": 0,
+      "activePageErrors": 0
+    },
+    {
+      "engine": "webkit",
+      "version": "26.6",
+      "mode": "pad",
+      "themeColor": "light",
+      "pageErrors": [],
+      "phase": "agents",
+      "controlledAppServerProtocol": true,
+      "nativeBinaryRun": false,
+      "rootIdlePreserved": true,
+      "doubleRefresh": true,
+      "snapshotBeforeHydration": true,
+      "sameNameIsolation": true,
+      "completedCleared": true,
+      "closedCleared": true,
+      "disconnectedCleared": true,
+      "originalCreatedAtPreserved": true,
+      "chevronPx": 14,
+      "fastRefreshes": 12,
+      "navigationPolicyErrors": [
+        {
+          "message": "/127.0.0.1:64148/api/scheduled-tasks?project=webkit-pad-light&instance=cxv-80410e0b339d4dd0d81aa13fa6a01570 due to access control checks.",
+          "stack": "Fetch API cannot load http://127.0.0.1:64148/api/scheduled-tasks?project=webkit-pad-light&instance=cxv-80410e0b339d4dd0d81aa13fa6a01570 due to access control checks.\n    at unknown (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:1415369)\n    at unknown (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:1415505)\n    at unknown (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:1416124)\n    at Qj (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:94415)\n    at Hk (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:114341)\n    at Ek (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:106783)\n    at jg (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:47119)\n    at unknown (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:113185)\n    at Pk (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:113188)\n    at Gk (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:105790)\n    at J (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:1:10135)\n    at R (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:1:10692)",
+          "lifecycle": {
+            "event": "beforeunload",
+            "href": "http://127.0.0.1:64148/?instance=cxv-80410e0b339d4dd0d81aa13fa6a01570&ipad=1",
+            "documentId": 1796034142106
+          },
+          "probeStep": "fast-refresh-1"
+        },
+        {
+          "message": "/127.0.0.1:64148/api/scheduled-tasks?project=webkit-pad-light&instance=cxv-80410e0b339d4dd0d81aa13fa6a01570 due to access control checks.",
+          "stack": "Fetch API cannot load http://127.0.0.1:64148/api/scheduled-tasks?project=webkit-pad-light&instance=cxv-80410e0b339d4dd0d81aa13fa6a01570 due to access control checks.\n    at unknown (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:1415369)\n    at unknown (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:1415505)\n    at unknown (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:1416124)\n    at Qj (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:94415)\n    at Hk (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:114341)\n    at Ek (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:106783)\n    at jg (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:47119)\n    at unknown (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:113185)\n    at Pk (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:113188)\n    at Gk (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:105790)\n    at J (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:1:10135)\n    at R (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:1:10692)",
+          "lifecycle": {
+            "event": "beforeunload",
+            "href": "http://127.0.0.1:64148/?instance=cxv-80410e0b339d4dd0d81aa13fa6a01570&ipad=1",
+            "documentId": 1796034142318
+          },
+          "probeStep": "fast-refresh-2"
+        },
+        {
+          "message": "/127.0.0.1:64148/api/log-v2/snapshot?limit=200&knownProjectId=webkit-pad-light&knownSessionId=b17-30284&knownGeneration=155f9380c551a5f425331c14aeb4a892e65fc6b8dcd9760aedbc0663b04819e4&knownThroughSeq=1&knownTimelineBytes=648&knownFileId=16777229%3A265576570&knownTailHash=a79bf7e853f18152f2665a3100e24d65bb5e4f2e698fa70a5da15a485d415382&instance=cxv-80410e0b339d4dd0d81aa13fa6a01570 due to access control checks.",
+          "stack": "Fetch API cannot load http://127.0.0.1:64148/api/log-v2/snapshot?limit=200&knownProjectId=webkit-pad-light&knownSessionId=b17-30284&knownGeneration=155f9380c551a5f425331c14aeb4a892e65fc6b8dcd9760aedbc0663b04819e4&knownThroughSeq=1&knownTimelineBytes=648&knownFileId=16777229%3A265576570&knownTailHash=a79bf7e853f18152f2665a3100e24d65bb5e4f2e698fa70a5da15a485d415382&instance=cxv-80410e0b339d4dd0d81aa13fa6a01570 due to access control checks.\n    at fetchLogV2Snapshot (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:580080)\n    at _initV2Snapshot (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:690405)",
+          "lifecycle": {
+            "event": "beforeunload",
+            "href": "http://127.0.0.1:64148/?instance=cxv-80410e0b339d4dd0d81aa13fa6a01570&ipad=1",
+            "documentId": 1796034142579
+          },
+          "probeStep": "fast-refresh-3"
+        },
+        {
+          "message": "/127.0.0.1:64148/api/scheduled-tasks?project=webkit-pad-light&instance=cxv-80410e0b339d4dd0d81aa13fa6a01570 due to access control checks.",
+          "stack": "Fetch API cannot load http://127.0.0.1:64148/api/scheduled-tasks?project=webkit-pad-light&instance=cxv-80410e0b339d4dd0d81aa13fa6a01570 due to access control checks.\n    at unknown (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:1415369)\n    at unknown (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:1415505)\n    at unknown (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:1416124)\n    at Qj (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:94415)\n    at Hk (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:114341)\n    at Ek (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:106783)\n    at jg (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:47119)\n    at unknown (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:113185)\n    at Pk (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:113188)\n    at Gk (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:105790)\n    at J (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:1:10135)\n    at R (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:1:10692)",
+          "lifecycle": {
+            "event": "beforeunload",
+            "href": "http://127.0.0.1:64148/?instance=cxv-80410e0b339d4dd0d81aa13fa6a01570&ipad=1",
+            "documentId": 1796034142906
+          },
+          "probeStep": "fast-refresh-4"
+        },
+        {
+          "message": "/127.0.0.1:64148/api/scheduled-tasks?project=webkit-pad-light&instance=cxv-80410e0b339d4dd0d81aa13fa6a01570 due to access control checks.",
+          "stack": "Fetch API cannot load http://127.0.0.1:64148/api/scheduled-tasks?project=webkit-pad-light&instance=cxv-80410e0b339d4dd0d81aa13fa6a01570 due to access control checks.\n    at unknown (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:1415369)\n    at unknown (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:1415505)\n    at unknown (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:1416124)\n    at Qj (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:94415)\n    at Hk (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:114341)\n    at Ek (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:106783)\n    at jg (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:47119)\n    at unknown (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:113185)\n    at Pk (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:113188)\n    at Gk (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:105790)\n    at J (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:1:10135)\n    at R (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:1:10692)",
+          "lifecycle": {
+            "event": "beforeunload",
+            "href": "http://127.0.0.1:64148/?instance=cxv-80410e0b339d4dd0d81aa13fa6a01570&ipad=1",
+            "documentId": 1796034143164
+          },
+          "probeStep": "fast-refresh-5"
+        },
+        {
+          "message": "/127.0.0.1:64148/api/scheduled-tasks?project=webkit-pad-light&instance=cxv-80410e0b339d4dd0d81aa13fa6a01570 due to access control checks.",
+          "stack": "Fetch API cannot load http://127.0.0.1:64148/api/scheduled-tasks?project=webkit-pad-light&instance=cxv-80410e0b339d4dd0d81aa13fa6a01570 due to access control checks.\n    at unknown (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:1415369)\n    at unknown (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:1415505)\n    at unknown (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:1416124)\n    at Qj (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:94415)\n    at Hk (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:114341)\n    at Ek (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:106783)\n    at jg (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:47119)\n    at unknown (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:113185)\n    at Pk (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:113188)\n    at Gk (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:105790)\n    at J (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:1:10135)\n    at R (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:1:10692)",
+          "lifecycle": {
+            "event": "beforeunload",
+            "href": "http://127.0.0.1:64148/?instance=cxv-80410e0b339d4dd0d81aa13fa6a01570&ipad=1",
+            "documentId": 1796034143466
+          },
+          "probeStep": "fast-refresh-6"
+        },
+        {
+          "message": "/127.0.0.1:64148/api/log-v2/snapshot?limit=200&knownProjectId=webkit-pad-light&knownSessionId=b17-30284&knownGeneration=155f9380c551a5f425331c14aeb4a892e65fc6b8dcd9760aedbc0663b04819e4&knownThroughSeq=1&knownTimelineBytes=648&knownFileId=16777229%3A265576570&knownTailHash=a79bf7e853f18152f2665a3100e24d65bb5e4f2e698fa70a5da15a485d415382&instance=cxv-80410e0b339d4dd0d81aa13fa6a01570 due to access control checks.",
+          "stack": "Fetch API cannot load http://127.0.0.1:64148/api/log-v2/snapshot?limit=200&knownProjectId=webkit-pad-light&knownSessionId=b17-30284&knownGeneration=155f9380c551a5f425331c14aeb4a892e65fc6b8dcd9760aedbc0663b04819e4&knownThroughSeq=1&knownTimelineBytes=648&knownFileId=16777229%3A265576570&knownTailHash=a79bf7e853f18152f2665a3100e24d65bb5e4f2e698fa70a5da15a485d415382&instance=cxv-80410e0b339d4dd0d81aa13fa6a01570 due to access control checks.\n    at fetchLogV2Snapshot (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:580080)\n    at _initV2Snapshot (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:690405)",
+          "lifecycle": {
+            "event": "beforeunload",
+            "href": "http://127.0.0.1:64148/?instance=cxv-80410e0b339d4dd0d81aa13fa6a01570&ipad=1",
+            "documentId": 1796034143755
+          },
+          "probeStep": "fast-refresh-7"
+        },
+        {
+          "message": "/127.0.0.1:64148/api/scheduled-tasks?project=webkit-pad-light&instance=cxv-80410e0b339d4dd0d81aa13fa6a01570 due to access control checks.",
+          "stack": "Fetch API cannot load http://127.0.0.1:64148/api/scheduled-tasks?project=webkit-pad-light&instance=cxv-80410e0b339d4dd0d81aa13fa6a01570 due to access control checks.\n    at unknown (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:1415369)\n    at unknown (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:1415505)\n    at unknown (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:1416124)\n    at Qj (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:94415)\n    at Hk (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:114341)\n    at Ek (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:106783)\n    at jg (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:47119)\n    at unknown (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:113185)\n    at Pk (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:113188)\n    at Gk (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:105790)\n    at J (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:1:10135)\n    at R (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:1:10692)",
+          "lifecycle": {
+            "event": "beforeunload",
+            "href": "http://127.0.0.1:64148/?instance=cxv-80410e0b339d4dd0d81aa13fa6a01570&ipad=1",
+            "documentId": 1796034144071
+          },
+          "probeStep": "fast-refresh-8"
+        },
+        {
+          "message": "/127.0.0.1:64148/api/scheduled-tasks?project=webkit-pad-light&instance=cxv-80410e0b339d4dd0d81aa13fa6a01570 due to access control checks.",
+          "stack": "Fetch API cannot load http://127.0.0.1:64148/api/scheduled-tasks?project=webkit-pad-light&instance=cxv-80410e0b339d4dd0d81aa13fa6a01570 due to access control checks.\n    at unknown (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:1415369)\n    at unknown (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:1415505)\n    at unknown (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:1416124)\n    at Qj (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:94415)\n    at Hk (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:114341)\n    at Ek (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:106783)\n    at jg (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:47119)\n    at unknown (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:113185)\n    at Pk (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:113188)\n    at Gk (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:105790)\n    at J (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:1:10135)\n    at R (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:1:10692)",
+          "lifecycle": {
+            "event": "beforeunload",
+            "href": "http://127.0.0.1:64148/?instance=cxv-80410e0b339d4dd0d81aa13fa6a01570&ipad=1",
+            "documentId": 1796034144312
+          },
+          "probeStep": "fast-refresh-9"
+        },
+        {
+          "message": "/127.0.0.1:64148/api/scheduled-tasks?project=webkit-pad-light&instance=cxv-80410e0b339d4dd0d81aa13fa6a01570 due to access control checks.",
+          "stack": "Fetch API cannot load http://127.0.0.1:64148/api/scheduled-tasks?project=webkit-pad-light&instance=cxv-80410e0b339d4dd0d81aa13fa6a01570 due to access control checks.\n    at unknown (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:1415369)\n    at unknown (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:1415505)\n    at unknown (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:1416124)\n    at Qj (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:94415)\n    at Hk (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:114341)\n    at Ek (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:106783)\n    at jg (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:47119)\n    at unknown (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:113185)\n    at Pk (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:113188)\n    at Gk (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:105790)\n    at J (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:1:10135)\n    at R (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:1:10692)",
+          "lifecycle": {
+            "event": "beforeunload",
+            "href": "http://127.0.0.1:64148/?instance=cxv-80410e0b339d4dd0d81aa13fa6a01570&ipad=1",
+            "documentId": 1796034144614
+          },
+          "probeStep": "fast-refresh-10"
+        },
+        {
+          "message": "/127.0.0.1:64148/api/log-v2/snapshot?limit=200&knownProjectId=webkit-pad-light&knownSessionId=b17-30284&knownGeneration=155f9380c551a5f425331c14aeb4a892e65fc6b8dcd9760aedbc0663b04819e4&knownThroughSeq=1&knownTimelineBytes=648&knownFileId=16777229%3A265576570&knownTailHash=a79bf7e853f18152f2665a3100e24d65bb5e4f2e698fa70a5da15a485d415382&instance=cxv-80410e0b339d4dd0d81aa13fa6a01570 due to access control checks.",
+          "stack": "Fetch API cannot load http://127.0.0.1:64148/api/log-v2/snapshot?limit=200&knownProjectId=webkit-pad-light&knownSessionId=b17-30284&knownGeneration=155f9380c551a5f425331c14aeb4a892e65fc6b8dcd9760aedbc0663b04819e4&knownThroughSeq=1&knownTimelineBytes=648&knownFileId=16777229%3A265576570&knownTailHash=a79bf7e853f18152f2665a3100e24d65bb5e4f2e698fa70a5da15a485d415382&instance=cxv-80410e0b339d4dd0d81aa13fa6a01570 due to access control checks.\n    at fetchLogV2Snapshot (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:580080)\n    at _initV2Snapshot (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:690405)",
+          "lifecycle": {
+            "event": "beforeunload",
+            "href": "http://127.0.0.1:64148/?instance=cxv-80410e0b339d4dd0d81aa13fa6a01570&ipad=1",
+            "documentId": 1796034144878
+          },
+          "probeStep": "fast-refresh-11"
+        }
+      ],
+      "unhandledRejections": [],
+      "reportedPageErrors": 11,
+      "activePageErrors": 0
+    },
+    {
+      "engine": "webkit",
+      "version": "26.6",
+      "mode": "pad",
+      "themeColor": "dark",
+      "pageErrors": [],
+      "phase": "agents",
+      "controlledAppServerProtocol": true,
+      "nativeBinaryRun": false,
+      "rootIdlePreserved": true,
+      "doubleRefresh": true,
+      "snapshotBeforeHydration": true,
+      "sameNameIsolation": true,
+      "completedCleared": true,
+      "closedCleared": true,
+      "disconnectedCleared": true,
+      "originalCreatedAtPreserved": true,
+      "chevronPx": 14,
+      "fastRefreshes": 12,
+      "navigationPolicyErrors": [
+        {
+          "message": "/127.0.0.1:64148/api/scheduled-tasks?project=webkit-pad-dark&instance=cxv-a7e4e4d3bae6c9ae9f4e2bdf16e21d00 due to access control checks.",
+          "stack": "Fetch API cannot load http://127.0.0.1:64148/api/scheduled-tasks?project=webkit-pad-dark&instance=cxv-a7e4e4d3bae6c9ae9f4e2bdf16e21d00 due to access control checks.\n    at unknown (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:1415369)\n    at unknown (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:1415505)\n    at unknown (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:1416124)\n    at Qj (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:94415)\n    at Hk (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:114341)\n    at Ek (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:106783)\n    at jg (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:47119)\n    at unknown (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:113185)\n    at Pk (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:113188)\n    at Gk (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:105790)\n    at J (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:1:10135)\n    at R (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:1:10692)",
+          "lifecycle": {
+            "event": "beforeunload",
+            "href": "http://127.0.0.1:64148/?instance=cxv-a7e4e4d3bae6c9ae9f4e2bdf16e21d00&ipad=1",
+            "documentId": 1796034149960
+          },
+          "probeStep": "fast-refresh-1"
+        },
+        {
+          "message": "/127.0.0.1:64148/api/scheduled-tasks?project=webkit-pad-dark&instance=cxv-a7e4e4d3bae6c9ae9f4e2bdf16e21d00 due to access control checks.",
+          "stack": "Fetch API cannot load http://127.0.0.1:64148/api/scheduled-tasks?project=webkit-pad-dark&instance=cxv-a7e4e4d3bae6c9ae9f4e2bdf16e21d00 due to access control checks.\n    at unknown (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:1415369)\n    at unknown (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:1415505)\n    at unknown (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:1416124)\n    at Qj (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:94415)\n    at Hk (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:114341)\n    at Ek (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:106783)\n    at jg (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:47119)\n    at unknown (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:113185)\n    at Pk (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:113188)\n    at Gk (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:105790)\n    at J (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:1:10135)\n    at R (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:1:10692)",
+          "lifecycle": {
+            "event": "beforeunload",
+            "href": "http://127.0.0.1:64148/?instance=cxv-a7e4e4d3bae6c9ae9f4e2bdf16e21d00&ipad=1",
+            "documentId": 1796034150171
+          },
+          "probeStep": "fast-refresh-2"
+        },
+        {
+          "message": "/127.0.0.1:64148/api/scheduled-tasks?project=webkit-pad-dark&instance=cxv-a7e4e4d3bae6c9ae9f4e2bdf16e21d00 due to access control checks.",
+          "stack": "Fetch API cannot load http://127.0.0.1:64148/api/scheduled-tasks?project=webkit-pad-dark&instance=cxv-a7e4e4d3bae6c9ae9f4e2bdf16e21d00 due to access control checks.\n    at unknown (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:1415369)\n    at unknown (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:1415505)\n    at unknown (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:1416124)\n    at Qj (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:94415)\n    at Hk (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:114341)\n    at Ek (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:106783)\n    at jg (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:47119)\n    at unknown (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:113185)\n    at Pk (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:113188)\n    at Gk (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:105790)\n    at J (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:1:10135)\n    at R (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:1:10692)",
+          "lifecycle": {
+            "event": "beforeunload",
+            "href": "http://127.0.0.1:64148/?instance=cxv-a7e4e4d3bae6c9ae9f4e2bdf16e21d00&ipad=1",
+            "documentId": 1796034150771
+          },
+          "probeStep": "fast-refresh-4"
+        },
+        {
+          "message": "/127.0.0.1:64148/api/scheduled-tasks?project=webkit-pad-dark&instance=cxv-a7e4e4d3bae6c9ae9f4e2bdf16e21d00 due to access control checks.",
+          "stack": "Fetch API cannot load http://127.0.0.1:64148/api/scheduled-tasks?project=webkit-pad-dark&instance=cxv-a7e4e4d3bae6c9ae9f4e2bdf16e21d00 due to access control checks.\n    at unknown (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:1415369)\n    at unknown (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:1415505)\n    at unknown (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:1416124)\n    at Qj (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:94415)\n    at Hk (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:114341)\n    at Ek (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:106783)\n    at jg (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:47119)\n    at unknown (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:113185)\n    at Pk (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:113188)\n    at Gk (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:105790)\n    at J (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:1:10135)\n    at R (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:1:10692)",
+          "lifecycle": {
+            "event": "beforeunload",
+            "href": "http://127.0.0.1:64148/?instance=cxv-a7e4e4d3bae6c9ae9f4e2bdf16e21d00&ipad=1",
+            "documentId": 1796034151021
+          },
+          "probeStep": "fast-refresh-5"
+        },
+        {
+          "message": "/127.0.0.1:64148/api/log-v2/snapshot?limit=200&knownProjectId=webkit-pad-dark&knownSessionId=b17-30503&knownGeneration=25773d34790b90fa6e94c8682e62f7e1736dddc2a930d8c66174a72661e96e8f&knownThroughSeq=1&knownTimelineBytes=648&knownFileId=16777229%3A265576967&knownTailHash=564e0bc05edb8973afbadc1f604787ba1a05b9c1afc8f373fc96eb94e94257bb&instance=cxv-a7e4e4d3bae6c9ae9f4e2bdf16e21d00 due to access control checks.",
+          "stack": "Fetch API cannot load http://127.0.0.1:64148/api/log-v2/snapshot?limit=200&knownProjectId=webkit-pad-dark&knownSessionId=b17-30503&knownGeneration=25773d34790b90fa6e94c8682e62f7e1736dddc2a930d8c66174a72661e96e8f&knownThroughSeq=1&knownTimelineBytes=648&knownFileId=16777229%3A265576967&knownTailHash=564e0bc05edb8973afbadc1f604787ba1a05b9c1afc8f373fc96eb94e94257bb&instance=cxv-a7e4e4d3bae6c9ae9f4e2bdf16e21d00 due to access control checks.\n    at fetchLogV2Snapshot (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:580080)\n    at _initV2Snapshot (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:690405)",
+          "lifecycle": {
+            "event": "beforeunload",
+            "href": "http://127.0.0.1:64148/?instance=cxv-a7e4e4d3bae6c9ae9f4e2bdf16e21d00&ipad=1",
+            "documentId": 1796034151281
+          },
+          "probeStep": "fast-refresh-6"
+        },
+        {
+          "message": "/127.0.0.1:64148/api/log-v2/snapshot?limit=200&knownProjectId=webkit-pad-dark&knownSessionId=b17-30503&knownGeneration=25773d34790b90fa6e94c8682e62f7e1736dddc2a930d8c66174a72661e96e8f&knownThroughSeq=1&knownTimelineBytes=648&knownFileId=16777229%3A265576967&knownTailHash=564e0bc05edb8973afbadc1f604787ba1a05b9c1afc8f373fc96eb94e94257bb&instance=cxv-a7e4e4d3bae6c9ae9f4e2bdf16e21d00 due to access control checks.",
+          "stack": "Fetch API cannot load http://127.0.0.1:64148/api/log-v2/snapshot?limit=200&knownProjectId=webkit-pad-dark&knownSessionId=b17-30503&knownGeneration=25773d34790b90fa6e94c8682e62f7e1736dddc2a930d8c66174a72661e96e8f&knownThroughSeq=1&knownTimelineBytes=648&knownFileId=16777229%3A265576967&knownTailHash=564e0bc05edb8973afbadc1f604787ba1a05b9c1afc8f373fc96eb94e94257bb&instance=cxv-a7e4e4d3bae6c9ae9f4e2bdf16e21d00 due to access control checks.\n    at fetchLogV2Snapshot (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:580080)\n    at _initV2Snapshot (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:690405)",
+          "lifecycle": {
+            "event": "beforeunload",
+            "href": "http://127.0.0.1:64148/?instance=cxv-a7e4e4d3bae6c9ae9f4e2bdf16e21d00&ipad=1",
+            "documentId": 1796034151618
+          },
+          "probeStep": "fast-refresh-7"
+        },
+        {
+          "message": "/127.0.0.1:64148/api/scheduled-tasks?project=webkit-pad-dark&instance=cxv-a7e4e4d3bae6c9ae9f4e2bdf16e21d00 due to access control checks.",
+          "stack": "Fetch API cannot load http://127.0.0.1:64148/api/scheduled-tasks?project=webkit-pad-dark&instance=cxv-a7e4e4d3bae6c9ae9f4e2bdf16e21d00 due to access control checks.\n    at unknown (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:1415369)\n    at unknown (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:1415505)\n    at unknown (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:1416124)\n    at Qj (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:94415)\n    at Hk (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:114341)\n    at Ek (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:106783)\n    at jg (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:47119)\n    at unknown (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:113185)\n    at Pk (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:113188)\n    at Gk (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:105790)\n    at J (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:1:10135)\n    at R (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:1:10692)",
+          "lifecycle": {
+            "event": "beforeunload",
+            "href": "http://127.0.0.1:64148/?instance=cxv-a7e4e4d3bae6c9ae9f4e2bdf16e21d00&ipad=1",
+            "documentId": 1796034151953
+          },
+          "probeStep": "fast-refresh-8"
+        },
+        {
+          "message": "/127.0.0.1:64148/api/log-v2/snapshot?limit=200&knownProjectId=webkit-pad-dark&knownSessionId=b17-30503&knownGeneration=25773d34790b90fa6e94c8682e62f7e1736dddc2a930d8c66174a72661e96e8f&knownThroughSeq=1&knownTimelineBytes=648&knownFileId=16777229%3A265576967&knownTailHash=564e0bc05edb8973afbadc1f604787ba1a05b9c1afc8f373fc96eb94e94257bb&instance=cxv-a7e4e4d3bae6c9ae9f4e2bdf16e21d00 due to access control checks.",
+          "stack": "Fetch API cannot load http://127.0.0.1:64148/api/log-v2/snapshot?limit=200&knownProjectId=webkit-pad-dark&knownSessionId=b17-30503&knownGeneration=25773d34790b90fa6e94c8682e62f7e1736dddc2a930d8c66174a72661e96e8f&knownThroughSeq=1&knownTimelineBytes=648&knownFileId=16777229%3A265576967&knownTailHash=564e0bc05edb8973afbadc1f604787ba1a05b9c1afc8f373fc96eb94e94257bb&instance=cxv-a7e4e4d3bae6c9ae9f4e2bdf16e21d00 due to access control checks.\n    at fetchLogV2Snapshot (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:580080)\n    at _initV2Snapshot (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:690405)",
+          "lifecycle": {
+            "event": "beforeunload",
+            "href": "http://127.0.0.1:64148/?instance=cxv-a7e4e4d3bae6c9ae9f4e2bdf16e21d00&ipad=1",
+            "documentId": 1796034152156
+          },
+          "probeStep": "fast-refresh-9"
+        },
+        {
+          "message": "/127.0.0.1:64148/api/log-v2/snapshot?limit=200&knownProjectId=webkit-pad-dark&knownSessionId=b17-30503&knownGeneration=25773d34790b90fa6e94c8682e62f7e1736dddc2a930d8c66174a72661e96e8f&knownThroughSeq=1&knownTimelineBytes=648&knownFileId=16777229%3A265576967&knownTailHash=564e0bc05edb8973afbadc1f604787ba1a05b9c1afc8f373fc96eb94e94257bb&instance=cxv-a7e4e4d3bae6c9ae9f4e2bdf16e21d00 due to access control checks.",
+          "stack": "Fetch API cannot load http://127.0.0.1:64148/api/log-v2/snapshot?limit=200&knownProjectId=webkit-pad-dark&knownSessionId=b17-30503&knownGeneration=25773d34790b90fa6e94c8682e62f7e1736dddc2a930d8c66174a72661e96e8f&knownThroughSeq=1&knownTimelineBytes=648&knownFileId=16777229%3A265576967&knownTailHash=564e0bc05edb8973afbadc1f604787ba1a05b9c1afc8f373fc96eb94e94257bb&instance=cxv-a7e4e4d3bae6c9ae9f4e2bdf16e21d00 due to access control checks.\n    at fetchLogV2Snapshot (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:580080)\n    at _initV2Snapshot (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:690405)",
+          "lifecycle": {
+            "event": "beforeunload",
+            "href": "http://127.0.0.1:64148/?instance=cxv-a7e4e4d3bae6c9ae9f4e2bdf16e21d00&ipad=1",
+            "documentId": 1796034152497
+          },
+          "probeStep": "fast-refresh-10"
+        },
+        {
+          "message": "/127.0.0.1:64148/api/scheduled-tasks?project=webkit-pad-dark&instance=cxv-a7e4e4d3bae6c9ae9f4e2bdf16e21d00 due to access control checks.",
+          "stack": "Fetch API cannot load http://127.0.0.1:64148/api/scheduled-tasks?project=webkit-pad-dark&instance=cxv-a7e4e4d3bae6c9ae9f4e2bdf16e21d00 due to access control checks.\n    at unknown (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:1415369)\n    at unknown (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:1415505)\n    at unknown (http://127.0.0.1:64148/assets/seqResourceLoaders-Cn9j9DsB.js:2:1416124)\n    at Qj (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:94415)\n    at Hk (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:114341)\n    at Ek (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:106783)\n    at jg (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:47119)\n    at unknown (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:113185)\n    at Pk (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:113188)\n    at Gk (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:10:105790)\n    at J (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:1:10135)\n    at R (http://127.0.0.1:64148/assets/vendor-antd-BERqRjOd.js:1:10692)",
+          "lifecycle": {
+            "event": "beforeunload",
+            "href": "http://127.0.0.1:64148/?instance=cxv-a7e4e4d3bae6c9ae9f4e2bdf16e21d00&ipad=1",
+            "documentId": 1796034152829
+          },
+          "probeStep": "fast-refresh-11"
+        }
+      ],
+      "unhandledRejections": [],
+      "reportedPageErrors": 10,
+      "activePageErrors": 0
+    }
+  ],
+  "externalModelRequests": 0
+}

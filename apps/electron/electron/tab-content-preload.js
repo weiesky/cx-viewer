@@ -58,6 +58,8 @@ contextBridge.exposeInMainWorld('tabBridge', {
   },
   // iPad/设备模式：右上角开关切换 → main 广播 device-mode-changed；React 据此切 viewMode(pad⇄pc)，不依赖窗口宽度。
   requestDeviceMode: () => ipcRenderer.send('request-device-mode'),
+  // Match the picker: launch through main so this worker keeps its own root.
+  launchWorkspace: (path, extraArgs) => ipcRenderer.send('workspace-launch', { path, extraArgs }),
   onDeviceModeChange: (cb) => {
     const handler = (_, on) => cb(on);
     ipcRenderer.on('device-mode-changed', handler);

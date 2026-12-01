@@ -1,4 +1,5 @@
 import { CONCEPTS_DIR } from './server/_paths.js';
+import { readProjectCompactionConfig, saveProjectCompactionConfig } from './lib/project-compaction-config.js';
 import { createServer } from 'node:http';
 import { EventEmitter } from 'node:events';
 import { pipeline } from 'node:stream';
@@ -3275,6 +3276,25 @@ async function handleViewerRequest(req, res) {
     return;
   }
 
+  if (url === '/api/context-compaction' && (method === 'GET' || method === 'POST')) {
+    if (!authorizeCodexMemoryRequest(req, res, parsedUrl)) return;
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      const cwd = currentProjectDir(req);
+      const scope = requestSdkView?.instanceKey || cwd;
+      let result;
+      if (method === 'POST') {
+        const body = await readJsonBody(req, 4096);
+        if (body?.scope !== scope) throw Object.assign(new Error('Compaction settings belong to another workspace'), { status: 409, code: 'COMPACTION_SCOPE_CHANGED' });
+        result = saveProjectCompactionConfig(cwd, body);
+      } else result = readProjectCompactionConfig(cwd);
+      sendJson(res, 200, { ...result, scope });
+    } catch (error) {
+      sendJson(res, error.status || 500, { error: error.code || 'COMPACTION_CONFIG_UNAVAILABLE' });
+    }
+    return;
+  }
+
   // Codex config.toml
   if (url === '/api/codex-settings' && method === 'GET') {
     const cfg = readCodexGlobalConfig();
@@ -6297,7 +6317,7 @@ async function setupTerminalWebSocket(httpServer) {
           // SDK sessions have no main PTY. Scratch terminals own a separate WS handler.
           if (isSdkMode && (msg.type === 'input' || msg.type === 'input-sequential'
             || msg.type === 'resync-request' || msg.type === 'resize')) return;
-          if (msg.type === 'sdk-user-message' && msg.requestId !== undefined) {
+          if ((msg.type === 'sdk-user-message' || msg.type === 'sdk-compact-start') && msg.requestId !== undefined) {
             if (typeof msg.requestId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(msg.requestId)) {
               throw Object.assign(new Error('Invalid SDK message request id'), { code: 'SDK_INVALID_REQUEST_ID' });
             }
@@ -6307,13 +6327,17 @@ async function setupTerminalWebSocket(httpServer) {
             const anchor = sdkActionAnchor(ws, msg);
             if (msg.type === 'ask-auto-cancel') {
               sdkManager.cancelAskHosting(msg.id, anchor);
-            } else if (msg.type === 'sdk-user-message') {
+            } else if (msg.type === 'sdk-user-message' || msg.type === 'sdk-compact-start') {
+              if (msg.type === 'sdk-compact-start' && (typeof msg.text !== 'string' || !/^\s*\/compact(?:\s|$)/.test(msg.text))) {
+                throw Object.assign(new Error('Invalid compaction command'), { code: 'SDK_COMPACT_INVALID' });
+              }
               if (typeof msg.text !== 'string' || !msg.text.trim()) throw new Error('SDK message text is required');
               await (_sdkSendUserMessage || sdkManager.sendUserMessage)(msg.text, anchor, {
                 requestId,
                 onAccepted: result => {
                   if (requestId) safeSend({ type: 'sdk-message-accepted', requestId,
                     queued: result.queued, queueId: result.id || null,
+                    ...(result.control ? { control: result.control } : {}),
                     instanceKey: ws.cxvSdkSession.instanceKey, cwd: ws.cxvSdkSession.cwd });
                 },
               });

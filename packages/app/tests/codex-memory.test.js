@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { linkSync, mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, linkSync, mkdtempSync, mkdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
@@ -10,6 +10,7 @@ import {
   filterMemoryFeatureArgs,
   getCodexMemoryDir,
   isCodexMemoryRequestAllowed,
+  listCodexMemoryDirectory,
   normalizeCodexMemoryPath,
   parseMemoriesFeatureList,
   readCodexMemoryFile,
@@ -150,4 +151,55 @@ test('sensitive memory endpoints require loopback same-origin or the access toke
   assert.equal(isCodexMemoryRequestAllowed({ ...base, host: '192.168.1.5:7008', origin: 'http://192.168.1.5:7008' }), true);
   assert.equal(isCodexMemoryRequestAllowed({ ...base, host: 'evil.example:7008', origin: 'http://evil.example:7008', token: 'secret' }), true);
   assert.equal(isCodexMemoryRequestAllowed({ ...base, host: '127.0.0.1:7008', origin: 'https://attacker.example' }), false);
+});
+
+test('memory directory metadata exposes only generated Markdown and its navigable trees', t => {
+  const f = fixture(); t.after(() => rmSync(f.home, { recursive: true, force: true }));
+  for (const name of ['MEMORY.md', 'memory_summary.md', 'raw_memories.md', 'notes.md', 'config.toml']) writeFileSync(join(f.memoryDir, name), name);
+  for (const name of ['skills', 'rollout_summaries', 'private', '.hidden']) mkdirSync(join(f.memoryDir, name));
+  mkdirSync(join(f.memoryDir, 'skills', 'nested'));
+  writeFileSync(join(f.memoryDir, 'skills', 'nested', 'generated.md'), '# Generated');
+  writeFileSync(join(f.memoryDir, 'skills', 'nested', 'internal.txt'), 'hidden');
+  const root = listCodexMemoryDirectory('', { env: f.env });
+  assert.equal(root.root, realpathSync(f.memoryDir)); assert.equal(root.exists, true);
+  assert.deepEqual(new Set(root.entries.map(e => e.name)), new Set(['rollout_summaries', 'skills', 'MEMORY.md', 'memory_summary.md']));
+  assert.deepEqual(root.entries.map(e => e.type), ['directory', 'directory', 'file', 'file']);
+  const nested = listCodexMemoryDirectory('skills/nested', { env: f.env });
+  assert.deepEqual(nested.entries, [{ name: 'generated.md', type: 'file', absPath: realpathSync(join(f.memoryDir, 'skills/nested/generated.md')) }]);
+  assert.equal(readCodexMemoryFile('skills/nested/generated.md', { env: f.env }).content, '# Generated');
+  for (const path of ['../', '/tmp', 'private', 'skills/.hidden', 'skills/../private', 'MEMORY.md', 'skills/'.repeat(34)]) {
+    assert.throws(() => listCodexMemoryDirectory(path, { env: f.env }), { status: 400 });
+  }
+});
+
+test('opening missing memory metadata creates neither native config nor memory directories', t => {
+  const home = mkdtempSync(join(tmpdir(), 'cxv-memory-absent-')); t.after(() => rmSync(home, { recursive: true, force: true }));
+  const config = join(home, 'not-created'), env = { CODEX_HOME: config };
+  const result = listCodexMemoryDirectory('', { env });
+  assert.equal(result.exists, false); assert.deepEqual(result.entries, []);
+  assert.equal(existsSync(config), false);
+  expectCode(() => listCodexMemoryDirectory('skills', { env }), 'memory_dir_missing');
+});
+
+test('memory listings reject descendant symlinks while preserving the native configured-root symlink', t => {
+  const f = fixture(); t.after(() => rmSync(f.home, { recursive: true, force: true }));
+  const actual = join(f.home, 'actual-memories'); mkdirSync(actual); mkdirSync(join(actual, 'skills'));
+  writeFileSync(join(actual, 'MEMORY.md'), '# Real');
+  writeFileSync(join(actual, 'skills', 'allowed.md'), '# Allowed');
+  symlinkSync(join(actual, 'skills', 'allowed.md'), join(actual, 'skills', 'alias.md'));
+  symlinkSync(join(actual, 'skills'), join(actual, 'rollout_summaries'), process.platform === 'win32' ? 'junction' : 'dir');
+  rmSync(f.memoryDir, { recursive: true }); symlinkSync(actual, f.memoryDir, process.platform === 'win32' ? 'junction' : 'dir');
+  assert.deepEqual(listCodexMemoryDirectory('', { env: f.env }).entries.map(e => e.name), ['skills', 'MEMORY.md']);
+  assert.deepEqual(listCodexMemoryDirectory('skills', { env: f.env }).entries.map(e => e.name), ['allowed.md']);
+  expectCode(() => listCodexMemoryDirectory('rollout_summaries', { env: f.env }), 'invalid_path');
+  expectCode(() => readCodexMemoryFile('skills/alias.md', { env: f.env }), 'invalid_path');
+});
+
+test('memory listings hide generated-name hard links to private credentials', { skip: process.platform === 'win32' }, t => {
+  const f = fixture();
+  mkdirSync(CREDENTIAL_PATHS.root, { recursive: true, mode: 0o700 });
+  const secret = join(CREDENTIAL_PATHS.root, 'memory-list-fixture'); writeFileSync(secret, 'synthetic', { mode: 0o600 });
+  t.after(() => { rmSync(f.home, { recursive: true, force: true }); rmSync(secret, { force: true }); });
+  linkSync(secret, join(f.memoryDir, 'MEMORY.md'));
+  assert.deepEqual(listCodexMemoryDirectory('', { env: f.env }).entries, []);
 });

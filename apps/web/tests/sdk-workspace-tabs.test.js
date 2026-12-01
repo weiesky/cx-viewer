@@ -26,6 +26,7 @@ export { default as CachePopoverContent } from './src/components/dashboard/Cache
 export { default as UserPromptsModal } from './src/components/chat/UserPromptsModal.jsx';
 export { default as GitChanges } from './src/components/git/GitChanges.jsx';
 export { default as ScheduleTaskModal } from './src/components/common/ScheduleTaskModal.jsx';
+export { default as ScheduleNavButton } from './src/components/dashboard/ScheduleNavButton.jsx';
 export { default as UltraplanPanel } from './src/components/terminal/UltraplanPanel.jsx';
 export { default as ChatInputBar } from './src/components/chat/ChatInputBar.jsx';
 export { default as ScratchTerminal } from './src/components/terminal/ScratchTerminal.jsx';
@@ -35,6 +36,7 @@ export { SettingsProvider } from './src/contexts/SettingsContext.jsx';
 export { getLang, setLang, t as translate } from './src/i18n.js';
 export { ResumeSessionsList } from './src/components/chat/ResumeSessionsPopover.jsx';
 export { default as QuickAutoApproveRows } from './src/components/common/QuickAutoApproveRows.jsx';
+export { default as FileBrowserModal } from './src/components/files/FileBrowserModal.jsx';
 export { default as WorkspaceList } from './src/components/dashboard/WorkspaceList.jsx';
 export { default as NewProjectModal } from './src/components/dashboard/NewProjectModal.jsx';
 export { default as VoicePackSettings } from './src/components/settings/VoicePackSettings.jsx';
@@ -43,6 +45,7 @@ export { DEFAULT_BINDINGS, getDefaultBindingsForLocale } from '../../packages/ap
 export { fetchAllRepos } from './src/utils/gitApi.js';
 export { checkPathsExist, peekPathExists, _resetForTests as resetMdProbe } from './src/utils/mdCodePathVerify.js';
 export { apiUrl, withViewParams } from './src/utils/apiUrl.js';
+export { launchWorkspace, isTransportError, canLaunchWorkspace } from './src/utils/workspaceLaunch.js';
 export { default as OpenFolderIcon } from './src/components/common/OpenFolderIcon.jsx';
 export { moveFile, canDropMoveOn } from './src/components/files/fileMove.js';
 export { importFiles, expandEntries } from './src/components/files/importFiles.js';
@@ -50,7 +53,7 @@ export { createFileMenuHandler } from './src/components/files/fileContextMenuAct
 export { buildFileContextMenuItems } from './src/components/files/fileContextMenu.js';
 export { default as AppHeader } from './src/components/dashboard/AppHeader.jsx';
 export { default as AppBase } from './src/AppBase.jsx';
-export { subscribeScheduledTasks } from './src/utils/scheduledTaskEvents.js';
+export { subscribeScheduledTasks, publishScheduledTaskEvent } from './src/utils/scheduledTaskEvents.js';
 export { default as ChatView } from './src/components/chat/ChatView.jsx';
 export { default as ChatMessage } from './src/components/chat/ChatMessage.jsx';
 export { default as AskAutoHostCountdown } from './src/components/chat/AskAutoHostCountdown.jsx';
@@ -229,7 +232,7 @@ test('the original SDK context-usage and MCP tabs follow Context and fall back o
   assert.equal(tabs(panel.render()).props.activeKey, 'raw');
 });
 
-function fixture(t, { blocked = false, component = 'Component', props = {} } = {}) {
+function fixture(t, { blocked = false, component = 'Component', props = {}, memoize = false } = {}) {
   const restoreGlobals = [];
   let cleanup = () => {};
   t.after(() => { cleanup(); restoreGlobals.reverse().forEach(restore => restore()); });
@@ -291,9 +294,14 @@ function fixture(t, { blocked = false, component = 'Component', props = {} } = {
         return [hooks[index].value, value => { hooks[index].value = typeof value === 'function' ? value(hooks[index].value) : value; }];
       },
       useContext(context) { cursor++; return context._currentValue; },
-      useMemo(fn) { cursor++; return fn(); },
+      useMemo(fn, deps) {
+        const index = cursor++, old = hooks[index];
+        if (!memoize) return fn();
+        if (!old || !deps || deps.some((value, n) => !Object.is(value, old.deps[n]))) hooks[index] = { deps, value: fn() };
+        return hooks[index].value;
+      },
       useId() { return `fixture-id-${cursor++}`; },
-      useCallback(fn) { cursor++; return fn; },
+      useCallback(fn, deps) { if (memoize) return this.useMemo(() => fn, deps); cursor++; return fn; },
       useRef(initial) { const index = cursor++; return (hooks[index] ||= { current: initial }); },
       useLayoutEffect(fn, deps) { return this.useEffect(fn, deps); },
       useEffect(fn, deps) {
@@ -743,6 +751,135 @@ test('baseline picker launches directories directly and adapts history continuat
   assert.deepEqual(JSON.parse(f.requests.at(-1).options.body), { path: '/new/same', extraArgs: [] });
   assert.equal(f.requests.filter(request => String(request.url).includes('/api/workspaces/add')).length, 0);
   assert.equal(launched.at(-1).path, '/new/same');
+});
+
+test('shared workspace launch keeps native mode and instance metadata after the caller changes view', async t => {
+  const f = fixture(t), { launchWorkspace } = require(output), requests = [];
+  let release;
+  window.location.search = '?instance=a';
+  globalThis.fetch = (url, options) => { requests.push({ url, options }); return new Promise(resolve => { release = resolve; }); };
+  const pending = launchWorkspace('/other/same', { logCount: 2 });
+  window.location.search = '?instance=b';
+  release({ ok: true, json: async () => ({ ok: true, sdkMode: true, instanceKey: 'owner', projectName: 'same', reused: true }) });
+  assert.deepEqual(await pending, { ok: true, sdkMode: true, instanceKey: 'owner', projectName: 'same', reused: true, openedElsewhere: false });
+  assert.equal(new URL(requests[0].url, window.location.href).searchParams.get('instance'), 'a');
+  assert.deepEqual(JSON.parse(requests[0].options.body), { path: '/other/same', extraArgs: ['resume', '--last'] });
+  globalThis.fetch = async () => ({ ok: true, json: async () => ({ ptyMode: true, instanceKey: 'pty-owner', projectName: 'same' }) });
+  assert.equal((await launchWorkspace('/other/same')).ptyMode, true);
+  assert.deepEqual(f.navigations, [], 'the shared launcher leaves navigation to its existing caller');
+});
+
+test('both Electron workspace bridges launch elsewhere without re-rooting the current tab over HTTP', async t => {
+  const f = fixture(t), { launchWorkspace } = require(output), calls = [];
+  window.electronAPI = { launchWorkspace: (...args) => calls.push(['picker', ...args]) };
+  window.tabBridge = { launchWorkspace: (...args) => calls.push(['tab', ...args]) };
+  assert.deepEqual(await launchWorkspace('/history', { logCount: 2 }), { openedElsewhere: true });
+  delete window.electronAPI;
+  assert.deepEqual(await launchWorkspace('/new'), { openedElsewhere: true });
+  assert.deepEqual(calls, [['picker', '/history', ['resume', '--last']], ['tab', '/new', []]]);
+  assert.deepEqual(f.requests, []);
+});
+
+function folderMenuFixture(t, options) {
+  const f = fixture(t, options), { message } = require('antd'), original = {};
+  for (const name of ['loading', 'error']) {
+    original[name] = message[name]; message[name] = () => () => {};
+  }
+  t.after(() => { for (const [name, fn] of Object.entries(original)) message[name] = fn; });
+  return f;
+}
+
+test('ordinary folder menu resolves the owning native root and preserves Codex continuation and mode metadata', async t => {
+  const f = folderMenuFixture(t), requests = [], launched = [];
+  window.location.search = '?instance=a';
+  globalThis.fetch = async (url, options) => {
+    requests.push({ url, options });
+    if (String(url).includes('resolve-path')) return { ok: true, json: async () => ({ fullPath: '/owned/folder with spaces' }) };
+    if (String(url).includes('/workspaces/launch')) return { ok: true, json: async () => ({ sdkMode: true, instanceKey: 'target', projectName: 'folder', reused: true }) };
+    return { ok: true, json: async () => ({ workspaces: [{ path: '/owned/folder with spaces', logCount: 3 }] }) };
+  };
+  const handler = f.fileMenu({ path: 'folder with spaces', isDir: true, onLaunchWorkspace: data => launched.push(data) });
+  await handler({ key: 'newWorkspace' });
+  assert.equal(new URL(requests[0].url, window.location.href).searchParams.get('instance'), 'a');
+  assert.deepEqual(JSON.parse(requests.at(-1).options.body), { path: '/owned/folder with spaces', extraArgs: ['resume', '--last'] });
+  assert.deepEqual(launched, [{ sdkMode: true, instanceKey: 'target', projectName: 'folder', reused: true, path: '/owned/folder with spaces' }]);
+});
+
+test('folder launching stays absent for files, targets, current-root containers and legacy Electron bridges', async t => {
+  const f = folderMenuFixture(t), { launchWorkspace, canLaunchWorkspace } = require(output), onLaunchWorkspace = () => assert.fail('must not navigate');
+  const keys = options => f.menuItems(options).map(row => row.key);
+  assert.equal(keys({ isDir: true, allowNewWorkspace: true }).includes('newWorkspace'), true);
+  for (const options of [{ isDir: false, allowNewWorkspace: true }, { isDir: true, isTarget: true, allowNewWorkspace: true }, { isDir: true, scope: 'container' }]) {
+    assert.equal(keys(options).includes('newWorkspace'), false);
+  }
+  for (const options of [{ path: 'file.txt', isDir: false }, { path: '', isDir: true }, { path: 'skill', isDir: true, target: { kind: 'skill' } }]) {
+    await f.fileMenu({ ...options, onLaunchWorkspace })({ key: 'newWorkspace' });
+  }
+  window.tabBridge = {};
+  assert.equal(canLaunchWorkspace(), false);
+  await f.fileMenu({ path: 'child', isDir: true, onLaunchWorkspace })({ key: 'newWorkspace' });
+  await assert.rejects(launchWorkspace('/owned/child'), TypeError);
+  assert.deepEqual(f.requests, []);
+});
+
+test('retiring the file view during folder preflight prevents a late A-B-A launch', async t => {
+  const f = folderMenuFixture(t), requests = [], launched = []; let active = true, release;
+  window.location.search = '?instance=a';
+  globalThis.fetch = (url, options) => {
+    requests.push({ url, options });
+    if (String(url).includes('resolve-path')) return new Promise(resolve => { release = () => resolve({ ok: true, json: async () => ({ fullPath: '/owned/child' }) }); });
+    return Promise.resolve({ ok: true, json: async () => ({ workspaces: [], sdkMode: true, instanceKey: 'late' }) });
+  };
+  const pending = f.fileMenu({ path: 'child', isDir: true, isActive: () => active, onLaunchWorkspace: data => launched.push(data) })({ key: 'newWorkspace' });
+  active = false; window.location.search = '?instance=b'; window.location.search = '?instance=a'; release(); await pending;
+  assert.equal(requests.some(request => String(request.url).includes('/workspaces/launch')), false);
+  assert.deepEqual(launched, []);
+});
+
+test('an accepted folder launch can finish without navigating a replacement file view', async t => {
+  const f = folderMenuFixture(t), launched = []; let active = true, release;
+  globalThis.fetch = async url => {
+    if (String(url).includes('/workspaces/launch')) return new Promise(resolve => { release = () => resolve({ ok: true, json: async () => ({ sdkMode: true, instanceKey: 'accepted' }) }); });
+    return { ok: true, json: async () => ({ fullPath: '/owned/child', workspaces: [] }) };
+  };
+  const pending = f.fileMenu({ path: 'child', isDir: true, isActive: () => active, onLaunchWorkspace: data => launched.push(data) })({ key: 'newWorkspace' });
+  await f.tick(); active = false; release(); await pending;
+  assert.deepEqual(launched, []);
+});
+
+test('folder launch prevents overlapping menu actions and releases its guard after preflight failure', async t => {
+  const f = folderMenuFixture(t), requests = [], launched = []; let release, retry = false;
+  globalThis.fetch = (url, options) => {
+    requests.push({ url, options });
+    if (String(url).includes('resolve-path') && !retry) return new Promise(resolve => { release = () => resolve({ ok: false, json: async () => ({ error: 'fixture denied' }) }); });
+    return Promise.resolve({ ok: true, json: async () => ({ fullPath: '/owned/child', workspaces: [], sdkMode: true, instanceKey: 'target' }) });
+  };
+  const handler = f.fileMenu({ path: 'child', isDir: true, onLaunchWorkspace: value => launched.push(value) });
+  const first = handler({ key: 'newWorkspace' });
+  await handler({ key: 'newWorkspace' }); assert.equal(requests.length, 2);
+  release(); await first; assert.deepEqual(launched, []);
+  retry = true; await handler({ key: 'newWorkspace' }); assert.equal(launched.length, 1);
+});
+
+test('picker reports server failures and localized transport or malformed responses without navigating', async t => {
+  const launched = [], f = fixture(t, { component: 'WorkspaceList', props: { onLaunch: value => launched.push(value) } });
+  const { message, Button } = require('antd'), original = message.error, notices = [];
+  message.error = value => notices.push(value); t.after(() => { message.error = original; });
+  f.listed = [{ id: 'history', projectName: 'same', path: '/existing', logCount: 1 }];
+  f.draw(); await f.tick(); f.draw();
+  for (const [response, expected] of [
+    [async () => ({ ok: false, status: 403, json: async () => ({ error: 'Directory denied' }) }), 'Directory denied'],
+    [async () => ({ ok: false, status: 503, json: async () => ({}) }), require(output).translate('ui.workspaces.launchFailed')],
+    [async () => ({ ok: true, status: 200, json: async () => { throw new SyntaxError('invalid JSON'); } }), require(output).translate('ui.workspaces.launchFailed')],
+    [async () => { throw new TypeError('Load failed'); }, require(output).translate('ui.workspaces.launchFailed')],
+  ]) {
+    globalThis.fetch = response;
+    descendants(f.tree, node => node.type === Button && node.props.loading === false)[0].props.onClick();
+    await f.tick(); f.draw();
+    assert.equal(notices.at(-1), expected);
+    assert.equal(descendants(f.tree, node => node.type === Button && node.props.loading === false).length, 1);
+    assert.deepEqual(launched, []);
+  }
 });
 
 test('new-project modal cancels without navigation and closes after the shared picker launch', t => {
@@ -1922,6 +2059,41 @@ for (const name of ['ScratchTerminal', 'TerminalPanel']) test(name + ' reference
   e = referenceDrag(f, 'safe.txt'); component._handleFileDragOver(e); assert.equal(e.prevented, false); component._handleFileDrop(e); assert.equal(sent.length, 1);
 });
 
+test('main terminal Enter stages pending images in the Codex alternate screen without submitting or losing failed sends', t => {
+  const f = fixture(t), { Terminal } = require('@xterm/xterm'); let keydown;
+  t.mock.method(Terminal.prototype, 'open', () => {});
+  t.mock.method(Terminal.prototype, 'attachCustomKeyEventHandler', handler => { keydown = handler; });
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'requestAnimationFrame');
+  Object.defineProperty(globalThis, 'requestAnimationFrame', { configurable: true, value: () => 1 });
+  t.after(() => { if (previous) Object.defineProperty(globalThis, 'requestAnimationFrame', previous); else delete globalThis.requestAnimationFrame; });
+  const panel = new (require(output).TerminalPanel)({});
+  panel.initTerminal(); t.after(() => panel.terminal.dispose());
+  const sent = []; let open = true, outcome = true, cleared = 0;
+  panel.context = { isOpen: () => open, send: frame => { if (outcome === 'throw') throw Error('closed'); if (outcome) sent.push(frame); return outcome; } };
+  const pending = [{ path: "/tmp/你's image.png" }, { path: '/tmp/second.png' }];
+  const enter = () => ({ ...f.event(), type: 'keydown', key: 'Enter' });
+  panel.props = { pendingImages: pending, onClearPendingImages: () => { cleared++; panel.props = { ...panel.props, pendingImages: [] }; } };
+  const screen = { type: 'alternate' }, modes = { bracketedPasteMode: true };
+  Object.defineProperty(panel.terminal, 'buffer', { value: { active: screen } });
+  Object.defineProperty(panel.terminal, 'modes', { value: modes });
+  let e = enter(); assert.equal(keydown(e), false); assert.equal(e.prevented, true); assert.equal(e.stopped, true);
+  assert.deepEqual(sent, [{ type: 'input', data: "\x1b[200~'/tmp/你'\\''s image.png' \x1b[201~\x1b[200~'/tmp/second.png' \x1b[201~" }]);
+  assert.equal(cleared, 1); assert.equal(keydown(enter()), true); assert.equal(sent.length, 1, 'a second Enter is left to xterm');
+  for (const failure of [false, 'throw']) {
+    panel.props = { ...panel.props, pendingImages: pending }; outcome = failure;
+    e = enter(); assert.equal(keydown(e), false); assert.equal(e.prevented, true); assert.equal(cleared, 1);
+    assert.deepEqual(panel.props.pendingImages, pending);
+  }
+  outcome = true; modes.bracketedPasteMode = false;
+  e = enter(); assert.equal(keydown(e), true); assert.equal(e.prevented, false); assert.equal(sent.length, 1, 'alternate programs without paste support stay untouched');
+  screen.type = 'normal'; open = false;
+  assert.equal(keydown(enter()), true); assert.equal(cleared, 1);
+  open = true; e = enter(); assert.equal(keydown(e), false);
+  assert.equal(sent.at(-1).data, "'/tmp/你'\\''s image.png' '/tmp/second.png' "); assert.equal(cleared, 2);
+  panel.props = { ...panel.props, pendingImages: [{ path: 'bad\rpath' }, { path: 'bad\x1b[201~path' }] };
+  e = enter(); assert.equal(keydown(e), false); assert.equal(sent.length, 2); assert.equal(cleared, 2);
+});
+
 test('SDK scratch-only wrapper never consults the main PTY transport for a reference drop', t => {
   const f = fixture(t), panel = new (require(output).TerminalPanel)({ scratchOnly: true, scratchOpen: true });
   Object.defineProperty(panel, 'ws', { get: () => assert.fail('SDK reference accessed main PTY') });
@@ -1979,6 +2151,26 @@ for (const initial of ['?instance=a', '']) test('delayed Git repo listing pins a
   assert.equal(result.length, 2); assert.equal(f.requests.length, 5);
   for (const { url } of f.requests) { const parsed = new URL(url, window.location.href); assert.ok(parsed.pathname.startsWith('/original-base/api/')); assert.equal(parsed.searchParams.get('instance'), initial ? 'a' : null); assert.equal(parsed.searchParams.get('token'), 'synthetic'); }
   assert.ok(f.requests.some(({ url }) => new URL(url, window.location.href).searchParams.get('repo') === 'sub with space'));
+});
+
+test('Git branch data preserves known, detached and unavailable states', async t => {
+  for (const [name, response, expected] of [
+    ['branch', { branch: 'feature/native' }, 'feature/native'],
+    ['explicit detached', { branch: null }, null],
+    ['legacy missing field', {}, undefined],
+    ['HTTP failure', null, undefined],
+    ['network failure', new Error('offline'), undefined],
+  ]) await t.test(name, async sub => {
+    fixture(sub);
+    globalThis.fetch = async url => {
+      if (String(url).includes('/api/git-repos')) return { ok: true, json: async () => ({ repos: [{ name: 'one', path: '.' }] }) };
+      if (String(url).includes('/api/git-status')) return { ok: true, json: async () => ({ changes: [] }) };
+      if (response instanceof Error) throw response;
+      return { ok: response !== null, json: async () => response };
+    };
+    const [repo] = await require(output).fetchAllRepos();
+    assert.equal(repo.branch, expected);
+  });
 });
 
 test('legacy Git endpoint fallback retains the starting URL after a delayed listing failure', async t => {
@@ -2654,6 +2846,103 @@ test('original schedule form fills once times and coalesces duplicate saves with
   resolveSave(); await pending; await f.tick();
 });
 
+function scheduleLocateFixture(t, props) {
+  const f = fixture(t, { component: 'ScheduleTaskModal', props, memoize: true }), frames = [], scrolled = [];
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'requestAnimationFrame');
+  Object.defineProperty(globalThis, 'requestAnimationFrame', { configurable: true, value: callback => { frames.push(callback); return frames.length; } });
+  t.after(() => { if (previous) Object.defineProperty(globalThis, 'requestAnimationFrame', previous); else delete globalThis.requestAnimationFrame; });
+  const tasks = ['first', 'target'].map(id => ({ id, prompt: id + ' prompt', enabled: true, mode: 'inject', schedule: { kind: 'daily', time: '09:00' } }));
+  globalThis.fetch = async url => ({ ok: true, status: 200, json: async () => url.includes('/runs') ? { runs: [] } : { tasks, spawnAvailable: true } });
+  const settle = async () => { for (let n = 0; n < 4; n++) { f.draw(); await f.tick(); } };
+  const bindRows = () => {
+    const rows = descendants(f.tree, n => n.type === 'button' && typeof n.ref === 'function');
+    assert.equal(rows.length, tasks.length);
+    rows.forEach((row, n) => row.ref({ scrollIntoView: () => scrolled.push(tasks[n].id) }));
+  };
+  const flushFrames = () => { while (frames.length) frames.shift()(); };
+  const panel = () => descendants(f.tree, n => n.type?.name === 'UltraplanPanel')[0];
+  return { f, settle, bindRows, flushFrames, panel, scrolled, frames };
+}
+
+test('scheduled navigation uses exact-instance events and original pending rows', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const opened = [], props = { project: 'same', instance: 'a', onOpenTask: id => opened.push(id) };
+  const f = fixture(t, { component: 'ScheduleNavButton', props, memoize: true }); let reads = 0;
+  globalThis.fetch = async url => {
+    reads++; assert.equal(new URL(url, window.location.href).searchParams.get('instance'), 'a');
+    return { ok: true, json: async () => ({ serverTime: Date.now(), tasks: [
+      { id: 'later', prompt: 'Later', nextRunAt: Date.now() + 60000 },
+      { id: 'running', prompt: 'Private running', nextRunAt: Date.now() + 3000, running: true },
+      { id: 'paused', prompt: 'Private paused', nextRunAt: Date.now() + 2000, enabled: false },
+      { id: 'soon', prompt: 'Soon', nextRunAt: Date.now() + 30000 },
+    ] }) };
+  };
+  f.draw(); await f.tick(); f.draw();
+  const rows = () => descendants(f.tree.props.content, n => n.type === 'button');
+  assert.deepEqual(rows().map(n => n.props.children[1].props.children), ['Soon', 'Later']);
+  require(output).publishScheduledTaskEvent({ project: 'same', instanceKey: 'b', type: 'task_changed' });
+  t.mock.timers.tick(100); assert.equal(reads, 1);
+  require(output).publishScheduledTaskEvent({ project: 'same', instanceKey: 'a', type: 'task_changed' });
+  t.mock.timers.tick(100); await f.tick(); f.draw(); assert.equal(reads, 2);
+  rows()[1].props.onClick(); assert.deepEqual(opened, ['later']);
+});
+
+test('scheduled navigation retires late same-name A-B-A loads and aborts on unmount', async t => {
+  const props = { project: 'same', instance: 'a' }, pending = [];
+  const f = fixture(t, { component: 'ScheduleNavButton', props, memoize: true });
+  globalThis.fetch = (url, options) => new Promise(resolve => pending.push({ url, signal: options.signal, resolve }));
+  f.draw(); props.instance = 'b'; f.draw(); props.instance = 'a'; f.draw();
+  assert.equal(pending.length, 3); assert.equal(pending[0].signal.aborted, true); assert.equal(pending[1].signal.aborted, true);
+  const response = text => ({ ok: true, json: async () => ({ tasks: [{ id: text, prompt: text, nextRunAt: Date.now() + 60000 }] }) });
+  pending[2].resolve(response('Current A')); await f.tick(); f.draw();
+  pending[0].resolve(response('Stale A')); pending[1].resolve(response('Private B')); await f.tick(); f.draw();
+  assert.deepEqual(descendants(f.tree.props.content, n => n.type === 'button').map(n => n.props.children[1].props.children), ['Current A']);
+  f.cleanup(); assert.equal(pending[2].signal.aborted, true);
+});
+
+test('native scheduled countdown detects a deadline reached after opening and releases its tick on close', async t => {
+  const f = fixture(t, { component: 'ScheduleNavButton', props: { project: 'same', instance: 'a' }, memoize: true });
+  let now = 100000, reads = 0; t.mock.method(Date, 'now', () => now);
+  globalThis.fetch = async () => { reads++; return { ok: true, json: async () => ({ serverTime: now, tasks: [{ id: 'due', prompt: 'Due', nextRunAt: 102000 }] }) }; };
+  f.draw(); await f.tick(); f.draw(); f.tree.props.onOpenChange(true); f.draw();
+  assert.equal(f.timers.size, 1); assert.equal(reads, 1);
+  now = 103000; f.timers.get(1)(); f.draw(); await f.tick(); f.draw(); assert.equal(reads, 2);
+  for (let n = 0; n < 5; n++) { now += 1000; f.timers.get(1)(); f.draw(); }
+  assert.equal(reads, 2, 'no overdue reload storm');
+  f.tree.props.onOpenChange(false); f.draw(); assert.equal(f.timers.size, 0);
+});
+
+test('scheduled hover list stays closed while its task dialog owns interaction', async t => {
+  const props = { project: 'same', instance: 'a', modalOpen: false };
+  const f = fixture(t, { component: 'ScheduleNavButton', props, memoize: true });
+  globalThis.fetch = async () => ({ ok: true, json: async () => ({ tasks: [{ id: 'one', nextRunAt: Date.now() + 60000 }] }) });
+  f.draw(); await f.tick(); f.draw(); f.tree.props.onOpenChange(true); f.draw();
+  assert.equal(f.tree.props.open, true);
+  props.modalOpen = true; f.draw(); assert.equal(f.tree.props.open, false);
+  f.tree.props.onOpenChange(true); f.draw(); props.modalOpen = false; f.draw();
+  assert.equal(f.tree.props.open, false); assert.equal(f.timers.size, 0);
+});
+
+test('sidebar task locate runs once per open and SSE refresh preserves its dirty draft', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const props = { open: true, project: 'same', instance: 'a', initialTaskId: 'target', onClose() {} };
+  const g = scheduleLocateFixture(t, props); await g.settle(); g.bindRows(); g.flushFrames();
+  assert.equal(g.panel().props.prompt, 'target prompt'); assert.deepEqual(g.scrolled, ['target']);
+  g.panel().props.onPromptChange('unsaved native draft'); g.f.draw();
+  require(output).publishScheduledTaskEvent({ type: 'task_changed', project: 'same', instanceKey: 'a' });
+  t.mock.timers.tick(100); await g.settle(); g.flushFrames();
+  assert.equal(g.panel().props.prompt, 'unsaved native draft'); assert.deepEqual(g.scrolled, ['target']);
+  props.open = false; g.f.draw(); props.open = true; await g.settle(); g.bindRows(); g.flushFrames();
+  assert.deepEqual(g.scrolled, ['target', 'target']);
+});
+
+for (const boundary of ['close', 'same-name instance switch']) test('task locate animation cannot cross ' + boundary, async t => {
+  const props = { open: true, project: 'same', instance: 'a', initialTaskId: 'target', onClose() {} };
+  const g = scheduleLocateFixture(t, props); await g.settle(); g.bindRows(); assert.ok(g.frames.length);
+  if (boundary === 'close') props.open = false; else props.instance = 'b';
+  g.f.draw(); g.flushFrames(); assert.deepEqual(g.scrolled, []);
+});
+
 test('same-name native modal switch discards a stale project list response', async t => {
   const props = { open: true, project: 'same', instance: 'a', onClose() {} };
   const f = fixture(t, { component: 'ScheduleTaskModal', props });
@@ -2802,4 +3091,161 @@ test('IM settings uses the original reconnecting badge even with stale connected
  const badge=walk(f.tree).find(n=>n.props?.color==='warning');assert.ok(badge);
  assert.match([badge.props.children].flat(Infinity).join(''),/Reconnecting.*7151/);
  assert.doesNotMatch([badge.props.children].flat(Infinity).join(''),/temporary disconnect|Connected/);
+});
+
+
+function browserElement(node, predicate) {
+  if (!node || typeof node !== 'object') return null;
+  if (predicate(node)) return node;
+  for (const child of require('react').Children.toArray(node.props?.children)) {
+    const found = browserElement(child, predicate); if (found) return found;
+  }
+  return null;
+}
+async function browserLaunchFixture(t) {
+  const launched = [], closed = [], requests = [];
+  const props = { open: true, instance: 'a', onLaunchWorkspace: value => launched.push(value), onClose: () => closed.push(true) };
+  const f = folderMenuFixture(t, { component: 'FileBrowserModal', props, memoize: true });
+  const entry = { name: 'child', type: 'directory' };
+  const response = value => ({ ok: true, json: async () => value });
+  globalThis.fetch = async (url, options) => {
+    requests.push({ url, options });
+    return response(String(url).includes('/api/files?') ? [entry] : { fullPath: '/owned/child', workspaces: [], sdkMode: true, instanceKey: 'child', reused: true });
+  };
+  f.draw(); await f.tick(); f.draw();
+  const menu = () => browserElement(f.tree, node => node.props?.menu)?.props.menu;
+  assert.equal(menu().items.some(item => item.key === 'newWorkspace'), false, 'current root stays deferred');
+  browserElement(f.tree, node => node.type?.name === 'GridCell').props.onOpen(entry);
+  f.draw(); await f.tick(); f.draw();
+  assert.equal(menu().items.some(item => item.key === 'newWorkspace'), true);
+  requests.length = 0;
+  return { f, props, launched, closed, requests, menu, response };
+}
+
+test('file browser closes only after an in-place native launch and keeps its original scoped resolution', async t => {
+  const { f, menu, requests, launched, closed } = await browserLaunchFixture(t);
+  await menu().onClick({ key: 'newWorkspace' });
+  assert.deepEqual(launched, [{ fullPath: '/owned/child', workspaces: [], sdkMode: true, instanceKey: 'child', reused: true, path: '/owned/child' }]);
+  assert.equal(closed.length, 1);
+  assert.equal(new URL(requests[0].url, window.location.href).searchParams.get('instance'), 'a');
+  assert.deepEqual(JSON.parse(requests.at(-1).options.body), { path: '/owned/child', extraArgs: [] });
+  assert.ok(f.tree);
+});
+
+test('Electron browser opens another tab without closing the source browser or using HTTP launch', async t => {
+  const { menu, requests, launched, closed } = await browserLaunchFixture(t), calls = [];
+  window.tabBridge = { launchWorkspace: (...args) => calls.push(args) };
+  await menu().onClick({ key: 'newWorkspace' });
+  assert.deepEqual(calls, [['/owned/child', []]]);
+  assert.equal(requests.some(r => String(r.url).includes('/workspaces/launch')), false);
+  assert.deepEqual(launched, []); assert.deepEqual(closed, []);
+});
+
+for (const transition of ['close-reopen', 'scope-A-B-A', 'unmount']) {
+  test(`file-browser ${transition} retires the original folder preflight`, async t => {
+    const { f, props, menu, requests, launched, closed, response } = await browserLaunchFixture(t); let release;
+    const fetch = globalThis.fetch;
+    globalThis.fetch = (url, options) => String(url).includes('/resolve-path')
+      ? new Promise(resolve => { release = () => resolve(response({ fullPath: '/owned/child' })); }) : fetch(url, options);
+    const pending = menu().onClick({ key: 'newWorkspace' });
+    if (transition === 'unmount') f.cleanup();
+    else if (transition === 'close-reopen') { props.open = false; f.draw(); props.open = true; f.draw(); }
+    else { props.instance = 'b'; f.draw(); props.instance = 'a'; f.draw(); }
+    release(); await pending;
+    assert.equal(requests.some(r => String(r.url).includes('/workspaces/launch')), false);
+    assert.deepEqual(launched, []); assert.deepEqual(closed, []);
+  });
+}
+
+test('an accepted browser launch finishing after reopen cannot navigate or close the replacement browser', async t => {
+  const { f, props, menu, launched, closed, response } = await browserLaunchFixture(t); let release;
+  const fetch = globalThis.fetch;
+  globalThis.fetch = (url, options) => String(url).includes('/workspaces/launch')
+    ? new Promise(resolve => { release = () => resolve(response({ sdkMode: true, instanceKey: 'late' })); }) : fetch(url, options);
+  const pending = menu().onClick({ key: 'newWorkspace' }); await f.tick();
+  props.open = false; f.draw(); props.open = true; f.draw(); release(); await pending;
+  assert.deepEqual(launched, []); assert.deepEqual(closed, []);
+});
+
+
+test('file browser keeps its modal and callback available after a rejected native launch', async t => {
+  const { menu, launched, closed } = await browserLaunchFixture(t);
+  const fetch = globalThis.fetch; let fail = true;
+  globalThis.fetch = (url, options) => fail && String(url).includes('/workspaces/launch')
+    ? Promise.resolve({ ok: false, status: 503, json: async () => ({ error: 'fixture unavailable' }) }) : fetch(url, options);
+  await menu().onClick({ key: 'newWorkspace' });
+  assert.deepEqual(launched, []); assert.deepEqual(closed, []);
+  fail = false; await menu().onClick({ key: 'newWorkspace' });
+  assert.equal(launched.length, 1); assert.equal(closed.length, 1);
+});
+
+test('file-browser launch entries remain unavailable for external targets and old Electron preloads', async t => {
+  const { f, props, menu } = await browserLaunchFixture(t);
+  window.tabBridge = {}; f.draw();
+  assert.equal(menu().items.some(item => item.key === 'newWorkspace'), false);
+  assert.equal(browserElement(f.tree, node => node.type?.name === 'GridCell').props.onLaunchWorkspace, undefined);
+  delete window.tabBridge; props.target = { kind: 'codex-md', id: 'allowed' }; f.draw();
+  assert.equal(menu().items.some(item => item.key === 'newWorkspace'), false);
+  assert.equal(browserElement(f.tree, node => node.type?.name === 'GridCell').props.onLaunchWorkspace, undefined);
+});
+
+test('native compact acknowledgement removes only its owned pending command without consuming other drafts or quotes', t => {
+  const f = fixture(t), chat = new f.ChatView({ sdkMode: true });
+  chat.setState = (update, callback) => { Object.assign(chat.state, typeof update === 'function' ? update(chat.state) : update); callback?.(); };
+  chat.state.pendingInputs = [{ id: 'compact', wireText: '/compact' }, { id: 'draft', wireText: 'keep me' }];
+  chat.state.pendingQuotes = [{ text: 'retained quote' }];
+  chat._onTerminalWsMessage({ type: 'sdk-message-accepted', instanceKey: 'b', requestId: 'compact', control: 'compact' });
+  assert.equal(chat.state.pendingInputs.length, 2);
+  chat._onTerminalWsMessage({ type: 'sdk-message-accepted', instanceKey: 'a', requestId: 'compact', control: 'compact' });
+  assert.deepEqual(chat.state.pendingInputs, [{ id: 'draft', wireText: 'keep me' }]);
+  assert.deepEqual(chat.state.pendingQuotes, [{ text: 'retained quote' }]);
+  assert.equal(chat.state.sdkCompactNotices.length, 0, 'acknowledgement is not native completion');
+});
+
+test('sending compact preserves context metrics until native completion and PTY keeps its original command path', t => {
+  const f = fixture(t), sent = [], counters = [];
+  for (const sdkMode of [true, false]) {
+    const chat = new f.ChatView({ sdkMode, onUserMessageSent: () => counters.push(true) });
+    chat.setState = (update, callback) => { Object.assign(chat.state, typeof update === 'function' ? update(chat.state) : update); callback?.(); };
+    Object.defineProperty(chat, '_inputWs', { value: { readyState: 1, send: raw => sent.push(JSON.parse(raw)) } });
+    chat._clearSdkErrors = () => {}; chat._clearPendingImages = () => {}; chat.scrollToBottom = () => {};
+    const timers = []; t.mock.method(globalThis, 'setTimeout', fn => { timers.push(fn); return 1; });
+    chat._sendUserMessageImmediate('/compact', null, false, undefined, false);
+    assert.equal(sent.at(-1).type, sdkMode ? 'sdk-compact-start' : 'input');
+    assert.equal(sdkMode ? sent.at(-1).text : sent.at(-1).data, '/compact');
+    if (!sdkMode) { timers.at(-1)(); assert.equal(sent.at(-1).data, '\r'); }
+  }
+  assert.deepEqual(counters, []);
+});
+
+
+test('reconnecting compact queue snapshot restores only native progress, and a terminal/reset clears it without fabricating completion', t => {
+  const f = fixture(t), chat = new f.ChatView({ sdkMode: false });
+  chat.setState = update => Object.assign(chat.state, typeof update === 'function' ? update(chat.state) : update);
+  const snapshot = { type: 'queue-state', instanceKey: 'a', sessionId: 'owned-native-thread', items: [], epoch: 'generation', activeInput: null, operation: 'compact' };
+  chat._onTerminalWsMessage(snapshot); assert.equal(chat.state.sdkCompacting, true);
+  const before = chat.props; chat.props = { sdkMode: true, sdkResumeId: 'owned-native-thread' };
+  chat.componentDidUpdate(before, { ...chat.state });
+  assert.equal(chat.state.sdkCompacting, true, 'first CLI-mode hydration must not erase an earlier owned compact snapshot');
+  assert.equal(chat.state.sdkCompactNotices.length, 0);
+  chat._onTerminalWsMessage({ ...snapshot, instanceKey: 'b', operation: undefined }); assert.equal(chat.state.sdkCompacting, true);
+  chat._onTerminalWsMessage({ ...snapshot, operation: undefined }); assert.equal(chat.state.sdkCompacting, false);
+  assert.equal(chat.state.sdkCompactNotices.length, 0);
+});
+
+
+test('exact native compact wins over a same-name skill and never cancels the current pending question', t => {
+  const f = fixture(t), chat = new f.ChatView({ sdkMode: true }), sent = [];
+  chat.setState = (update, done) => { Object.assign(chat.state, typeof update === 'function' ? update(chat.state) : update); done?.(); };
+  chat._inputRef.current = { value: '/compact', style: {}, scrollHeight: 20 };
+  chat.state.slashMenu = { open: true, query: 'compact', activeIndex: 0 };
+  chat.state.sdkSkillsReady = true; chat.state.sdkSkillCommands = [{ name: 'compact', group: 'personal' }];
+  chat.state.pendingAsk = { id: 'keep-this-question' };
+  chat.handleAskCancel = () => assert.fail('compact must not cancel the native question');
+  chat._sendUserMessageImmediate = (...args) => sent.push(args);
+  let prevented = 0;
+  chat.handleInputKeyDown({ key: 'Enter', preventDefault() { prevented++; } });
+  assert.equal(prevented, 1); assert.equal(sent.length, 1); assert.equal(sent[0][0], '/compact');
+  assert.equal(chat.state.pendingAsk.id, 'keep-this-question');
+  assert.equal(chat._inputRef.current.value, '/compact', 'the real send/ack owns draft clearing');
 });

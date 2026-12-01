@@ -1,0 +1,63 @@
+{
+  "root": "/var/folders/zp/vk_f0h8548b7tsnvgl258fdc0000gn/T/cxv-sdk-compact-native-AQGO3W",
+  "version": "codex-cli 0.169.0",
+  "actualNativeCodex": true,
+  "externalModel": false,
+  "copiedAuth": false,
+  "globalConfigChanged": false,
+  "results": [
+    {
+      "transport": "appserver",
+      "sameThread": true,
+      "nativeControlCompacted": true,
+      "historyPreserved": true,
+      "subsequentInputContainsNativeSummary": true,
+      "requests": 5,
+      "noticeCount": 1,
+      "nativeStopVerified": true,
+      "continuationAfterStop": true,
+      "nativeConfig": {
+        "tokenLimit": 50000,
+        "scope": "total"
+      },
+      "contextAfter": null
+    },
+    {
+      "transport": "exec",
+      "sameThread": true,
+      "nativeControlCompacted": true,
+      "historyPreserved": true,
+      "subsequentInputContainsNativeSummary": true,
+      "requests": 5,
+      "noticeCount": 1,
+      "nativeStopVerified": true,
+      "continuationAfterStop": true,
+      "nativeConfig": {
+        "tokenLimit": 50000,
+        "scope": "total"
+      },
+      "contextAfter": {
+        "total_input_tokens": 0,
+        "total_output_tokens": 0,
+        "context_window_size": 258400,
+        "current_usage": {
+          "input_tokens": 0,
+          "cached_input_tokens": 0,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 0,
+          "reasoning_output_tokens": 0,
+          "total_tokens": 0
+        },
+        "used_percentage": 0,
+        "remaining_percentage": 100,
+        "source": "codex-rollout",
+        "cwd": "/var/folders/zp/vk_f0h8548b7tsnvgl258fdc0000gn/T/cxv-sdk-compact-native-AQGO3W/exec",
+        "instanceKey": "cxv-b503c67e0d6800d78d06f2469933d5c7",
+        "sessionId": "01a22c3b-25b2-74e2-8ffd-d2504dac03d1",
+        "turnId": "01a22c3b-2b08-7eb1-b4d8-eeaa84d668b4",
+        "turn_timestamp": "2026-11-30T11:33:24.764Z",
+        "timestamp": "2026-11-30T11:33:25.108Z"
+      }
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "selectedClassInjectedForStyleVerification": true,
+  "before": [
+    {
+      "engine": "chromium",
+      "themeColor": "light",
+      "selectedStateInjected": true,
+      "selectedColor": "rgb(9, 105, 218)"
+    },
+    {
+      "engine": "chromium",
+      "themeColor": "dark",
+      "selectedStateInjected": true,
+      "selectedColor": "rgb(22, 91, 190)"
+    },
+    {
+      "engine": "webkit",
+      "themeColor": "light",
+      "selectedStateInjected": true,
+      "selectedColor": "rgb(9, 105, 218)"
+    },
+    {
+      "engine": "webkit",
+      "themeColor": "dark",
+      "selectedStateInjected": true,
+      "selectedColor": "rgb(22, 91, 190)"
+    }
+  ],
+  "after": [
+    {
+      "engine": "chromium",
+      "themeColor": "light",
+      "selectedStateInjected": true,
+      "selectedColor": "rgb(9, 105, 218)"
+    },
+    {
+      "engine": "chromium",
+      "themeColor": "dark",
+      "selectedStateInjected": true,
+      "selectedColor": "rgb(255, 255, 255)"
+    },
+    {
+      "engine": "webkit",
+      "themeColor": "light",
+      "selectedStateInjected": true,
+      "selectedColor": "rgb(9, 105, 218)"
+    },
+    {
+      "engine": "webkit",
+      "themeColor": "dark",
+      "selectedStateInjected": true,
+      "selectedColor": "rgb(255, 255, 255)"
+    }
+  ]
+}

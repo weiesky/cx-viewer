@@ -1,0 +1,40 @@
+{
+  "root": "/var/folders/zp/vk_f0h8548b7tsnvgl258fdc0000gn/T/cxv-b13-ui-Ww91Rt",
+  "port": 61659,
+  "appRoot": "/private/var/folders/zp/vk_f0h8548b7tsnvgl258fdc0000gn/T/cxv-b13-artifact-qkPUXq/install/node_modules/cx-viewer/",
+  "results": [
+    {
+      "engine": "chromium",
+      "version": "158.0.8127.37",
+      "mode": "desktop",
+      "themeColor": "light",
+      "pageErrors": [],
+      "phase": "git"
+    },
+    {
+      "engine": "chromium",
+      "version": "158.0.8127.37",
+      "mode": "desktop",
+      "themeColor": "dark",
+      "pageErrors": [],
+      "phase": "git"
+    },
+    {
+      "engine": "webkit",
+      "version": "26.6",
+      "mode": "desktop",
+      "themeColor": "light",
+      "pageErrors": [],
+      "phase": "git"
+    },
+    {
+      "engine": "webkit",
+      "version": "26.6",
+      "mode": "desktop",
+      "themeColor": "dark",
+      "pageErrors": [],
+      "phase": "git"
+    }
+  ],
+  "externalModelRequests": 0
+}

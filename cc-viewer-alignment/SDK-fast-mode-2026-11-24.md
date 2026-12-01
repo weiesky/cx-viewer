@@ -15,7 +15,7 @@
 
 已通过提问工具提供“完整弹层/只改开关”选项；等待期间按用户“样式也跟 Codex 对齐”的明确方向及已告知的推荐默认执行完整弹层，没有把未回复记为用户选择。沿用现有桌面/iPad 入口；手机端原本不显示此入口，本次没有新增手机界面。
 
-截图：[用户原界面](./evidence/SDK-fast-2026-11-24/reference-existing.png)、[原生参考](./evidence/SDK-fast-2026-11-24/reference-codex.png)、[Chromium 实现](./evidence/SDK-fast-2026-11-24/chromium-desktop-fast.png)、[WebKit iPad 模式](./evidence/SDK-fast-2026-11-24/webkit-pad-fast.png)。参考图按原文件复制，未加工。
+截图：用户原界面（历史图片已清理）、原生参考（历史图片已清理）、Chromium 实现（历史图片已清理）、WebKit iPad 模式（历史图片已清理）。参考图按原文件复制，未加工。
 
 ## 验证
 

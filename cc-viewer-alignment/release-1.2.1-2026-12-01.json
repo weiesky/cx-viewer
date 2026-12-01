@@ -1,0 +1,232 @@
+{
+  "recordedAt": "2026-12-01T02:28:14.918308+00:00",
+  "status": "validated-awaiting-pr",
+  "package": "cx-viewer",
+  "bin": "cxv",
+  "version": "1.2.1",
+  "tag": "v1.2.1",
+  "baseCommit": "e292f4fe5709dc742b76be01fd110535d942a79d",
+  "originalHead": "7caf4c7af28e69d0f9124531f43394a3dd5ce530",
+  "originalBackupBranch": "backup/pre-release-1.2.1-20261201",
+  "originalCommits": [
+    {
+      "sha": "4b70aaefe662f3d55329ea3e964bceea9c42c1c2",
+      "subject": "feat(alignment): align composer navigation order and avatar size"
+    },
+    {
+      "sha": "44d790f7daeef8dbc489db41e36d9876ed000bd0",
+      "subject": "feat(alignment): copy Markdown source from documentation dialogs"
+    },
+    {
+      "sha": "46ad5dda2e89d119af46a5d5bd3eee09ed16c725",
+      "subject": "fix(alignment): improve selected Dropdown text in dark mode"
+    },
+    {
+      "sha": "fa4b8e1ec6ec003bb10e7bf45f1937c6786fe830",
+      "subject": "feat(alignment): use lightning glyph for quick commands"
+    },
+    {
+      "sha": "7356b269e075d02ec328c11d6a5689c00abe49b1",
+      "subject": "style(alignment): align transparent proxy and model chips"
+    },
+    {
+      "sha": "01c25832630f3a4919543758a4d762cfd8c27003",
+      "subject": "fix(alignment): give mobile expert editor full width"
+    },
+    {
+      "sha": "e7948152a0614456a1e7cb2d8101ded38bca8fb7",
+      "subject": "style(alignment): remove embedded UltraPlan input margin"
+    },
+    {
+      "sha": "2c73662c08dfb73221c4c55a7f7fd178d2f2edf8",
+      "subject": "chore(alignment): align question-hosting setting name"
+    },
+    {
+      "sha": "ce7b1eac5d62ded70bff352a3d5ff71a4da97e8a",
+      "subject": "docs(alignment): close B13 with full and installed-package acceptance"
+    },
+    {
+      "sha": "1b9c99520a2a386f22a2f3dc4c8fa97b48a85d8b",
+      "subject": "feat(alignment): show current Git branch in changes panel"
+    },
+    {
+      "sha": "13674c83f049bf2ca750c9f015d6fa04480e3ae1",
+      "subject": "docs(alignment): close B18 and advance the remaining baseline ledger"
+    },
+    {
+      "sha": "093f26275cf153448190f1777554112bd9aa3d2a",
+      "subject": "docs(codex): record native compaction protocol preflight and scope"
+    },
+    {
+      "sha": "6a546c38746746ae5b0a29b0acd65de28783c266",
+      "subject": "feat(memory): share native path validation with safe directory metadata"
+    },
+    {
+      "sha": "70cc2c182dab4aaa8ef8b53bd3bfe1304fefeda6",
+      "subject": "feat(schedule): locate sidebar targets once within native view scope"
+    },
+    {
+      "sha": "1b9127f8eafa1d9b9048ea778da9fee33612785b",
+      "subject": "feat(schedule): add native-scoped pending-task sidebar navigation"
+    },
+    {
+      "sha": "2c9fc50d74d60897b7e8b640287fdde27f6da4b0",
+      "subject": "docs(alignment): close B15 and record B14 installed read verification"
+    },
+    {
+      "sha": "75b9c3567aaad4b9e68e2b7ca3a6fcbf696a2beb",
+      "subject": "style(agents): align baseline chevrons and record refresh verification gaps"
+    },
+    {
+      "sha": "ce62456b9827882585b315226e5797f3f10f3f36",
+      "subject": "docs(alignment): preserve B17 WebKit gap and advance independent scope"
+    },
+    {
+      "sha": "0cdd714ae54b9ad187cd73c24a8e62b280d05621",
+      "subject": "feat(files): align type-aware absolute-path copy menus"
+    },
+    {
+      "sha": "9743f241a20e5126105896902bc4725776330295",
+      "subject": "docs(alignment): record B19 copy-path completion and remaining work"
+    },
+    {
+      "sha": "4b380c76a3df1556b529640482f9bf0146084d15",
+      "subject": "test(alignment): distinguish WebKit unload policy errors and close B17"
+    },
+    {
+      "sha": "9f87d7d9a8763dc0c4b83097db009d5b2efc677c",
+      "subject": "feat(workspaces): share launcher while preserving native Codex identity"
+    },
+    {
+      "sha": "db37cc96169267f0f8a23b7545c3763bf503cf8e",
+      "subject": "docs(alignment): record shared workspace launcher checkpoint"
+    },
+    {
+      "sha": "5b1b94297b1424fa58f307d17fdecbcc5bdaca76",
+      "subject": "feat(electron): validate workspace IPC and register launched tabs"
+    },
+    {
+      "sha": "14d111839bd2b425555b2951f672e9d07aa0eef7",
+      "subject": "docs(alignment): record Electron launch boundary validation"
+    },
+    {
+      "sha": "942d1e1178c7de3552c31a4bb4eb2060c2e46660",
+      "subject": "feat(files): launch native workspaces from child folder menus"
+    },
+    {
+      "sha": "dcea8ddf23475f8fe1cde35b58ee17f05db34d6a",
+      "subject": "docs(alignment): record folder launch and production validation"
+    },
+    {
+      "sha": "b4197141c5227d7cb187e828de6e175c026cfa9c",
+      "subject": "feat(files): launch native workspaces from browser folder menus"
+    },
+    {
+      "sha": "d72cb30522eb763e2c52da9272747233bd3a3b45",
+      "subject": "docs(alignment): record browser launch and remaining baseline scope"
+    },
+    {
+      "sha": "a94f5f84500110102f06ec2ca543c59eb83907fd",
+      "subject": "test: publish owned child fixture PIDs atomically"
+    },
+    {
+      "sha": "c1580e8299ca63217e061b12284b9c5bf3f6ebe4",
+      "subject": "feat(sdk): add native thread compaction to both transports"
+    },
+    {
+      "sha": "3a0e55f908e4a8f029e8c6b18bff6a0869e899d5",
+      "subject": "docs(alignment): record native compaction delivery and validation"
+    },
+    {
+      "sha": "2fc7b004c88eb1400e28e94563d1fecf6ca0697e",
+      "subject": "fix(terminal): stage pending images with native bracketed paste"
+    },
+    {
+      "sha": "f4456ebb787180f2ff7a32dd5279be8b32cf9fa8",
+      "subject": "docs(terminal): record native pending-image Enter verification"
+    },
+    {
+      "sha": "5e1e889035c0923bdc979dc715ce78f0fa9dfa81",
+      "subject": "chore: keep validation images and logs out of commits"
+    },
+    {
+      "sha": "12cb7e0590e8852cca685841fbfc9b79c29c2a08",
+      "subject": "chore: clean remaining validation artifacts from branch history"
+    },
+    {
+      "sha": "ee40a7114a01474f3a8173568cd68f94ecdf1c0b",
+      "subject": "chore: remove repository acceptance screenshots and remember artifact policy"
+    },
+    {
+      "sha": "be23a6c1db1e4c45272b4cd892d29772e2eead8f",
+      "subject": "fix(ui): highlight standalone quick-menu rows on hover"
+    },
+    {
+      "sha": "0e59d5bbe46a5ef2312fb8621865a3e990945e99",
+      "subject": "docs: record quick-menu hover validation"
+    },
+    {
+      "sha": "024b6c1cc8565749b18e0b3106077c4a48fab955",
+      "subject": "feat(ui): add native Codex compaction settings entry"
+    },
+    {
+      "sha": "7caf4c7af28e69d0f9124531f43394a3dd5ce530",
+      "subject": "docs: record native compaction settings validation"
+    }
+  ],
+  "changesetsConsumed": 14,
+  "userInstancesRestarted": false,
+  "logs": {
+    "releaseGate": "/tmp/cxv-release-1.2.1-check-clean.log",
+    "initialReleaseGate": "/tmp/cxv-release-1.2.1-check.log"
+  },
+  "remainingAlignment": [
+    "B14 memory scope pending",
+    "B16 depends on B14",
+    "B19 D2",
+    "B20 remaining work"
+  ],
+  "unverified": [
+    "active user GUI",
+    "Electron GUI",
+    "Windows full runtime",
+    "physical devices",
+    "automatic compaction threshold trigger timing"
+  ],
+  "initialGate": {
+    "status": "failed",
+    "failedTests": 23,
+    "inheritedEnvironment": [
+      "CXV_CLI_MODE",
+      "CXV_INSTANCE_KEY",
+      "CXV_PROJECT_DIR",
+      "CXV_SDK_MODE",
+      "CXV_WORKSPACE_MODE"
+    ],
+    "remediation": "clear inherited Viewer mode/instance variables only; rerun complete release check"
+  },
+  "artifactAudit": {
+    "trackedAcceptanceImagesAndLogs": 0,
+    "deletedPriorTrackedAcceptanceImages": 482,
+    "productFilesMatchOriginalHead": true
+  },
+  "localReleaseGate": {
+    "pass": 2934,
+    "fail": 0,
+    "skip": 0,
+    "groups": [
+      12,
+      7,
+      28,
+      857,
+      1784,
+      246
+    ],
+    "build": true,
+    "boundaryFiles": 542,
+    "publishedSources": 606,
+    "stableTarballFiles": 631,
+    "packagePreviewFiles": 830,
+    "changesetsStatus": true
+  }
+}

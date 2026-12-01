@@ -22,7 +22,7 @@
 - Chromium 159 / WebKit 27.2 × 桌面/手机模拟视口共 **4 场、12 张截图**，桌面用完整卡片、手机用简洁弹层。真实构建 UI、SDK manager、控制流、WS mux、HTTP SSE 回放及 V2 归档，使用受控 exec 协议；每场连续三步约 6800 字符输出，先 OLD_STATUS 后 NEW_STATUS，长度与抽样签名相同。均正确更新，无旧值残留；重载恢复、完成/失败、正式结果替换无重复、Stop WS、兄弟实例隔离通过，0 pageerror。
 - 既有 GUI shutdown 的 Stats worker code 1 提示仍有记录；没有将它作为本轮修复或删除它。首轮截图等待 Antd 动画不足，补充等待并滚动原容器后重跑四场，最终截图与结果一同保留在新目录，原 `817e698` 证据未覆盖。
 
-本轮[机器回执](./SDK-live-tools-CR-2026-11-24.json)、[浏览器结果](./evidence/SDK-live-tools-CR-2026-11-24/result.json)、[完整卡片尾部](./evidence/SDK-live-tools-CR-2026-11-24/chromium-desktop-running.png)、[简洁弹层尾部](./evidence/SDK-live-tools-CR-2026-11-24/chromium-phone-running.png)。原 SDK 实现与真实 Codex CLI 双 transport 的旧验收见[原记录](./SDK-live-tools-2026-11-24.md)，本轮未重复执行原生 CLI/外部模型请求。
+本轮[机器回执](./SDK-live-tools-CR-2026-11-24.json)、[浏览器结果](./evidence/SDK-live-tools-CR-2026-11-24/result.json)、完整卡片尾部（历史图片已清理）、简洁弹层尾部（历史图片已清理）。原 SDK 实现与真实 Codex CLI 双 transport 的旧验收见[原记录](./SDK-live-tools-2026-11-24.md)，本轮未重复执行原生 CLI/外部模型请求。
 
 复现：
 

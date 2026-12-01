@@ -1,0 +1,207 @@
+{
+  "date": "2026-11-30",
+  "status": "native-project-threshold-entry-implemented-local-validated",
+  "upstream": {
+    "settings": "9be2579faee4f325ff26b3a3558a9ddc0dce5fd9",
+    "firstReadingReviewed": "c00082381dbca96ebb9c19f81deffcdb7ab528e3",
+    "archiveIconAndScopeReviewed": "52eb7a112d224e875a98983729b35730ae42785d",
+    "newScopeExplicitlyRequested": true,
+    "fullCustomRuleSchedulerPorted": false,
+    "iconExactSha256": "ad959d55e64cb8907d6bb84e9a70639a2efcd04c362825eed70fec07561ed559",
+    "reusedCssUnchanged": [
+      "apps/web/src/components/common/sharedChrome.module.css",
+      "apps/web/src/components/terminal/TerminalPanel.module.css"
+    ]
+  },
+  "native": {
+    "root": "/var/folders/zp/vk_f0h8548b7tsnvgl258fdc0000gn/T/cxv-native-compaction-settings-Cmv77n",
+    "version": "codex-cli 0.169.0",
+    "inherited": {
+      "tokenLimit": 100000,
+      "origin": "user",
+      "disabledProject": null
+    },
+    "project": {
+      "tokenLimit": 50000,
+      "origin": "project",
+      "disabledProject": null
+    },
+    "overridden": {
+      "tokenLimit": 40000,
+      "origin": "sessionFlags",
+      "disabledProject": null
+    },
+    "reset": {
+      "tokenLimit": 100000,
+      "origin": "user",
+      "disabledProject": null
+    },
+    "globalConfigUnchanged": true,
+    "externalModelRequests": 0,
+    "threadOrTurnStarted": false
+  },
+  "validation": {
+    "fullTests": 2934,
+    "suiteCounts": [
+      12,
+      7,
+      28,
+      857,
+      1784,
+      246
+    ],
+    "failures": 0,
+    "skipped": 0,
+    "build": true,
+    "boundaries": 542,
+    "publishedSourceFiles": 606,
+    "packageStableFiles": 631,
+    "packPreviewFiles": 830,
+    "locales": 18,
+    "localizedLookups": 216,
+    "gui": {
+      "root": "/var/folders/zp/vk_f0h8548b7tsnvgl258fdc0000gn/T/cxv-compaction-settings-gui-JJ2kK9",
+      "browser": "156.0.8078.4",
+      "cases": [
+        {
+          "mode": "desktop",
+          "theme": "light",
+          "host": "terminal",
+          "saveResetAndScopeIsolation": true,
+          "fitsViewport": true
+        },
+        {
+          "mode": "desktop",
+          "theme": "light",
+          "host": "composer",
+          "saveResetAndScopeIsolation": true,
+          "fitsViewport": true
+        },
+        {
+          "mode": "desktop",
+          "theme": "dark",
+          "host": "terminal",
+          "saveResetAndScopeIsolation": true,
+          "fitsViewport": true
+        },
+        {
+          "mode": "desktop",
+          "theme": "dark",
+          "host": "composer",
+          "saveResetAndScopeIsolation": true,
+          "fitsViewport": true
+        },
+        {
+          "mode": "pad",
+          "theme": "light",
+          "host": "composer",
+          "saveResetAndScopeIsolation": true,
+          "fitsViewport": true
+        },
+        {
+          "mode": "pad",
+          "theme": "dark",
+          "host": "composer",
+          "saveResetAndScopeIsolation": true,
+          "fitsViewport": true
+        },
+        {
+          "mode": "phone",
+          "theme": "light",
+          "host": "composer",
+          "saveResetAndScopeIsolation": true,
+          "fitsViewport": true
+        },
+        {
+          "mode": "phone",
+          "theme": "dark",
+          "host": "composer",
+          "saveResetAndScopeIsolation": true,
+          "fitsViewport": true
+        }
+      ],
+      "checks": {
+        "cancelPreservesSaved": true,
+        "conflictPreventsOverwrite": true,
+        "failedSavePreservesDraft": true
+      },
+      "pageErrors": [],
+      "globalConfigUnchanged": true,
+      "fixtureRoot": "/private/var/folders/zp/vk_f0h8548b7tsnvgl258fdc0000gn/T/cxv-b7-pty-tasks-eD85HP",
+      "fixturePid": 67904
+    },
+    "screenshotsOutsideRepository": [
+      {
+        "file": "desktop-dark-composer.png",
+        "sha256": "0264c5b84860001d2a7ecf2407f232efbb1c20c7f0d355d778fa724941f6fa3e"
+      },
+      {
+        "file": "desktop-dark-terminal.png",
+        "sha256": "f399493802e055bffe33374770a42f0283326ed2240124d0f3563863a591f656"
+      },
+      {
+        "file": "desktop-light-composer.png",
+        "sha256": "4e151977f6b506e4439f2f2668dd0a0e8a372b068a84098fbfb7cb857557c138"
+      },
+      {
+        "file": "desktop-light-terminal.png",
+        "sha256": "d1ee0ff81d309eca24ed0f86b1cf0224776479cc0080175161a3779a3d29aa75"
+      },
+      {
+        "file": "pad-dark-composer.png",
+        "sha256": "27b21f349842e5d3d38b912e6c873ef3796c78d4e522d2df193efc4fb2e27a22"
+      },
+      {
+        "file": "pad-light-composer.png",
+        "sha256": "4a43675631692302bd2a15da235d1826085307e0fa275cb3e1f921cb43716f5a"
+      },
+      {
+        "file": "phone-dark-composer.png",
+        "sha256": "f24c2ef5e0ab6aa44085afdc355af8a2fba49a14595ef7eb49289dd6c6e4c357"
+      },
+      {
+        "file": "phone-light-composer.png",
+        "sha256": "a7e5292f85a69fe390b95908ceace18812f6ad45d070b2757791fd581949e99b"
+      }
+    ]
+  },
+  "scope": {
+    "nativeKey": "model_auto_compact_token_limit",
+    "projectFile": ".codex/config.toml",
+    "effectiveFor": "newly-started-native-sessions",
+    "reset": "remove-project-key-and-inherit-native-config",
+    "nativeScopeUnchanged": true,
+    "globalUserConfigChanged": false,
+    "activeUserInstanceRestarted": false,
+    "published": false,
+    "version": "1.2.0"
+  },
+  "priorAttempts": [
+    {
+      "kind": "build",
+      "reason": "initial translation separator typo corrected; later assemble/build overlap produced ENOTEMPTY, final build and package gates rerun sequentially"
+    },
+    {
+      "kind": "test",
+      "reason": "initial pretest required new package file baseline; inherited CXV runtime environment caused unrelated failures; final clean environment 2934 passed"
+    },
+    {
+      "kind": "gui",
+      "reason": "corrected Select option targeting, native modal animation/load waits, header icon accessible name, mobile default layout and real theme hydration; final eight cases passed"
+    }
+  ],
+  "notVerified": [
+    "active-user-GUI",
+    "WebKit",
+    "Electron",
+    "Windows",
+    "physical-touch-device",
+    "automatic-threshold-trigger-timing",
+    "live-reconfiguration-of-running-native-session"
+  ],
+  "implementationCommit": "024b6c1cc8565749b18e0b3106077c4a48fab955",
+  "ownedValidationProcessesStopped": [
+    67904,
+    62266
+  ]
+}

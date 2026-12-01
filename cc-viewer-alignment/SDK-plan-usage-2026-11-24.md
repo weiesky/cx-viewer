@@ -22,7 +22,7 @@
 
 - 定向后端 **12/12**、Web **155/155**。最终隔离全量 **2850/2850，0 skip，退出 0**（9+7+28+814+1746+246）；build、535 文件边界/0违规、604 发布源码路径与 629 稳定 tarball 路径通过。
 - 覆盖原生多窗口/旧协议/空占位/非法值/无订阅/失败关闭、自定义 provider 不查全局订阅、exec 与 AppServer scoped HTTP、同名工作区、缓存与并发合并、关闭时取消、前端刷新/失败清空/工作区切换/卸载迟到响应，以及既有模型选择回归。
-- **真实原生账户 → SDK HTTP → Chrome mounted DOM**：未模拟 quota 响应，实际显示 **周 85%**；悬浮详情显示 **Pro Lite、Codex 周额度、重置倒计时**；页面刷新后恢复，无 pageerror，registry sessionId 仍 null（未创建原生线程、未发送模型输入）。已实际核看[footer](./evidence/SDK-plan-usage-2026-11-24/chromium-footer.png)和[详情](./evidence/SDK-plan-usage-2026-11-24/chromium-details.png)截图。测试用 Viewer 的日志/偏好隔离，完成后只关闭自有 fixture。
+- **真实原生账户 → SDK HTTP → Chrome mounted DOM**：未模拟 quota 响应，实际显示 **周 85%**；悬浮详情显示 **Pro Lite、Codex 周额度、重置倒计时**；页面刷新后恢复，无 pageerror，registry sessionId 仍 null（未创建原生线程、未发送模型输入）。已实际核看footer（历史图片已清理）和详情（历史图片已清理）截图。测试用 Viewer 的日志/偏好隔离，完成后只关闭自有 fixture。
 - 首次定向测试的 sandbox config 断言不符合既有 serializer，已改为验证实际 profile/config 契约；首次全量在新发布路径基线门停止，复核仅新增一个源码路径并重新生成后最终全量通过。短暂 Git index 锁竞争通过有限重试结束，未删锁。
 
 ## 当前状态与下一步

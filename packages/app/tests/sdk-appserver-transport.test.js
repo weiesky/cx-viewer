@@ -17,6 +17,7 @@ function fixture(mode = 'success', options = {}) {
       if (method === 'mcpServerStatus/list') return options.readMcpStatus(params, requestOptions);
       if (method === 'thread/turns/list') return options.readTurns?.(params, requestOptions) || { data: [] };
       if (method === 'thread/read' && options.readControl) return options.readControl(params, requestOptions);
+      if (method === 'thread/compact/start') return options.compact({ frame, params, requestOptions });
       if (method === 'initialize') return {};
       if (method === 'thread/start' || method === 'thread/resume') return { thread: { id: params.threadId || 'root' } };
       if (method === 'thread/read') return { thread: { id: params.threadId, cwd: '/fixture', source: { subAgent: { thread_spawn: {
@@ -488,4 +489,98 @@ test('owned AppServer capture explicitly redirects the native default provider, 
       } else assert.equal(baseArgs.length, 1);
     } finally { await f.transport.stop(); }
   }
+});
+
+
+test('manual native compaction uses its control RPC and exact lifecycle without submitting input', async () => {
+  for (const early of [false, true]) {
+    let complete;
+    const f = fixture('success', { compact: ({ frame, params }) => {
+      assert.deepEqual(params, { threadId: 'root' });
+      const emit = () => {
+        frame('turn/started', { threadId: 'child', turn: { id: 'foreign' } });
+        frame('turn/started', { threadId: 'root', turn: { id: 'compact-turn' } });
+        frame('item/completed', { threadId: 'root', turnId: 'old', item: { id: 'old', type: 'contextCompaction' } });
+        frame('item/completed', { threadId: 'root', turnId: 'compact-turn', item: { id: 'compact', type: 'contextCompaction' } });
+        frame('turn/completed', { threadId: 'root', turn: { id: 'compact-turn', status: 'completed', items: [] } });
+      };
+      if (early) emit(); else complete = emit;
+      return {};
+    } });
+    try {
+      const stream = await f.transport.compactStreamed({ threadId: 'root' });
+      if (!early) { await new Promise(resolve => setImmediate(resolve)); complete(); }
+      const events = []; for await (const event of stream.events) events.push(event);
+      assert.equal(events.at(-1).type, 'turn.completed');
+      assert.equal(events.filter(e => e.type === 'item.completed').length, 1);
+      assert.equal(events.find(e => e.type === 'item.completed').item.toolName, 'contextCompaction');
+      assert.equal(f.calls.some(call => call.method === 'turn/start'), false);
+      assert.equal(f.calls.filter(call => call.method === 'thread/compact/start').length, 1);
+      assert.equal(f.transport.threadId, 'root'); assert.equal(f.stopped, 0);
+      const next = await f.transport.runStreamed('after compact'); for await (const _ of next.events) {}
+      assert.equal(f.calls.filter(call => call.method === 'thread/start').length, 0);
+    } finally { await f.transport.stop(); }
+  }
+});
+
+test('compaction rejects unstarted and concurrent operations and native failure cannot become a successful compact', async () => {
+  const fresh = fixture();
+  await assert.rejects(fresh.transport.compactStreamed(), /thread/i); assert.deepEqual(fresh.calls, []);
+  await fresh.transport.stop();
+  for (const mode of ['rpc-error', 'terminal-error', 'missing-item']) {
+    const f = fixture('success', { compact: ({ frame }) => {
+      if (mode === 'rpc-error') throw new Error('native compact unsupported');
+      frame('turn/started', { threadId: 'root', turn: { id: 'compact-turn' } });
+      if (mode === 'terminal-error') frame('error', { threadId: 'root', turnId: 'compact-turn', error: { message: 'native compact failed' } });
+      frame('turn/completed', { threadId: 'root', turn: { id: 'compact-turn', status: 'completed', items: [{ id: 'unfinished', type: 'contextCompaction' }] } });
+      return {};
+    } });
+    try {
+      const stream = await f.transport.compactStreamed({ threadId: 'root' });
+      const events = [];
+      if (mode === 'rpc-error') await assert.rejects(async () => { for await (const event of stream.events) events.push(event); }, /unsupported/);
+      else { for await (const event of stream.events) events.push(event); assert.equal(events.at(-1).type, 'turn.failed'); }
+      assert.equal(events.some(e => e.type === 'turn.completed'), false);
+    } finally { await f.transport.stop(); }
+  }
+  const f = fixture('lost-result');
+  const running = await f.transport.runStreamed('hold');
+  await assert.rejects(f.transport.compactStreamed({ threadId: 'root' }), /running/);
+  await f.transport.stop(); await assert.rejects(async () => { for await (const _ of running.events) {} });
+});
+
+test('manual compaction applies pending native model settings and Stop interrupts only its own turn', async () => {
+  let started;
+  const ready = new Promise(resolve => { started = resolve; });
+  const f = fixture('success', { compact: ({ frame }) => {
+    frame('turn/started', { threadId: 'root', turn: { id: 'turn' } }); started(); return {};
+  } });
+  const controller = new AbortController();
+  try {
+    f.transport.setModel('selected-model', 'high', 'default');
+    const stream = await f.transport.compactStreamed({ threadId: 'root', signal: controller.signal });
+    await ready; controller.abort(); const events = []; for await (const event of stream.events) events.push(event);
+    assert.equal(events.at(-1).status, 'interrupted');
+    assert.deepEqual(f.calls.find(c => c.method === 'turn/interrupt').params, { threadId: 'root', turnId: 'turn' });
+    assert.deepEqual(f.calls.find(c => c.method === 'thread/settings/update').params,
+      { threadId: 'root', model: 'selected-model', effort: 'high', serviceTier: null });
+  } finally { await f.transport.stop(); }
+});
+
+
+test('accepted compaction without a native start has a bounded deadline and never replays input', async () => {
+  const timers = new Map(); let seq = 0;
+  const f = fixture('success', { compact: () => ({}), timers: {
+    setTimer(fn, ms) { timers.set(++seq, { fn, ms }); return seq; }, clearTimer(id) { timers.delete(id); },
+  } });
+  try {
+    const stream = await f.transport.compactStreamed({ threadId: 'root' });
+    await new Promise(resolve => setImmediate(resolve));
+    const timer = [...timers.values()].find(t => t.ms === 15000); assert.ok(timer);
+    timer.fn();
+    await assert.rejects(async () => { for await (const _ of stream.events) {} }, /did not start/);
+    assert.equal(f.calls.filter(c => c.method === 'thread/compact/start').length, 1);
+    assert.equal(f.calls.some(c => c.method === 'turn/start'), false);
+    assert.equal(timers.size, 0);
+  } finally { await f.transport.stop(); }
 });

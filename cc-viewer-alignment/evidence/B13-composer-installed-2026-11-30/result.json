@@ -1,0 +1,104 @@
+{
+  "root": "/var/folders/zp/vk_f0h8548b7tsnvgl258fdc0000gn/T/cxv-b13-ui-0yyiQH",
+  "port": 55178,
+  "appRoot": "/private/var/folders/zp/vk_f0h8548b7tsnvgl258fdc0000gn/T/cxv-b13-artifact-zvoYI2/install/node_modules/cx-viewer/",
+  "results": [
+    {
+      "engine": "chromium",
+      "version": "158.0.8127.37",
+      "mode": "desktop",
+      "themeColor": "light",
+      "pageErrors": [],
+      "phase": "composer"
+    },
+    {
+      "engine": "chromium",
+      "version": "158.0.8127.37",
+      "mode": "desktop",
+      "themeColor": "dark",
+      "pageErrors": [],
+      "phase": "composer"
+    },
+    {
+      "engine": "chromium",
+      "version": "158.0.8127.37",
+      "mode": "pad",
+      "themeColor": "light",
+      "pageErrors": [],
+      "phase": "composer"
+    },
+    {
+      "engine": "chromium",
+      "version": "158.0.8127.37",
+      "mode": "pad",
+      "themeColor": "dark",
+      "pageErrors": [],
+      "phase": "composer"
+    },
+    {
+      "engine": "chromium",
+      "version": "158.0.8127.37",
+      "mode": "phone",
+      "themeColor": "light",
+      "pageErrors": [],
+      "phase": "composer"
+    },
+    {
+      "engine": "chromium",
+      "version": "158.0.8127.37",
+      "mode": "phone",
+      "themeColor": "dark",
+      "pageErrors": [],
+      "phase": "composer"
+    },
+    {
+      "engine": "webkit",
+      "version": "26.6",
+      "mode": "desktop",
+      "themeColor": "light",
+      "pageErrors": [],
+      "phase": "composer"
+    },
+    {
+      "engine": "webkit",
+      "version": "26.6",
+      "mode": "desktop",
+      "themeColor": "dark",
+      "pageErrors": [],
+      "phase": "composer"
+    },
+    {
+      "engine": "webkit",
+      "version": "26.6",
+      "mode": "pad",
+      "themeColor": "light",
+      "pageErrors": [],
+      "phase": "composer"
+    },
+    {
+      "engine": "webkit",
+      "version": "26.6",
+      "mode": "pad",
+      "themeColor": "dark",
+      "pageErrors": [],
+      "phase": "composer"
+    },
+    {
+      "engine": "webkit",
+      "version": "26.6",
+      "mode": "phone",
+      "themeColor": "light",
+      "pageErrors": [],
+      "phase": "composer"
+    },
+    {
+      "engine": "webkit",
+      "version": "26.6",
+      "mode": "phone",
+      "themeColor": "dark",
+      "pageErrors": [],
+      "phase": "composer"
+    }
+  ],
+  "externalModelRequests": 0
+}

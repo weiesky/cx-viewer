@@ -1,0 +1,211 @@
+{
+  "recordedAt": "2026-11-30T07:12:02.615Z",
+  "status": "local-alignment-and-isolated-acceptance-complete",
+  "upstream": "d3c1f7fbf47c0424226acbe064ab4135e7ebe3cd",
+  "base": "e292f4fe5709dc742b76be01fd110535d942a79d",
+  "productHead": "2c73662c08dfb73221c4c55a7f7fd178d2f2edf8",
+  "version": "1.2.0",
+  "implementationCommits": [
+    "4b70aaefe662f3d55329ea3e964bceea9c42c1c2",
+    "44d790f7daeef8dbc489db41e36d9876ed000bd0",
+    "46ad5dda2e89d119af46a5d5bd3eee09ed16c725",
+    "fa4b8e1ec6ec003bb10e7bf45f1937c6786fe830",
+    "7356b269e075d02ec328c11d6a5689c00abe49b1",
+    "01c25832630f3a4919543758a4d762cfd8c27003",
+    "e7948152a0614456a1e7cb2d8101ded38bca8fb7",
+    "2c73662c08dfb73221c4c55a7f7fd178d2f2edf8"
+  ],
+  "tests": {
+    "groups": [
+      9,
+      7,
+      28,
+      820,
+      1763,
+      246
+    ],
+    "total": 2873,
+    "failed": 0,
+    "skipped": 0,
+    "boundaryFiles": 537,
+    "publishedSourceFiles": 605,
+    "stableTarballPaths": 630,
+    "command": "pnpm run release:check",
+    "cleanEnvironment": true,
+    "firstRun": {
+      "status": "failed",
+      "reason": "Probe-injected CXV_LOG_DIR conflicted with content default-root assertion",
+      "productOrAssertionChanged": false,
+      "log": "/tmp/cxv-b13-release-check.log"
+    },
+    "passedLog": "/tmp/cxv-b13-release-check-clean.log",
+    "passedLogSha256": "4cf3ad763ee650c391ae4a05390d2c800f5876f3d0d8bdd98f2acc6e9c0795b9"
+  },
+  "artifact": {
+    "root": "/private/var/folders/zp/vk_f0h8548b7tsnvgl258fdc0000gn/T/cxv-b13-artifact-zvoYI2",
+    "installed": "/private/var/folders/zp/vk_f0h8548b7tsnvgl258fdc0000gn/T/cxv-b13-artifact-zvoYI2/install/node_modules/cx-viewer",
+    "version": "cx-viewer v1.2.0",
+    "filesByteIdentical": 829,
+    "packageVersion": "1.2.0",
+    "sha256": "4e04fe107134fb6aeb040da64149cf4c5321d087c6b10121f0add257047c8abe",
+    "globalInstallationChanged": false,
+    "finalBuildBytesReverified": 829
+  },
+  "gui": {
+    "groups": [
+      {
+        "directory": "B13-chips-2026-11-30",
+        "cases": 12,
+        "pngFiles": 38,
+        "externalModelRequests": 0
+      },
+      {
+        "directory": "B13-composer-2026-11-30",
+        "cases": 12,
+        "pngFiles": 12,
+        "externalModelRequests": 0
+      },
+      {
+        "directory": "B13-composer-installed-2026-11-30",
+        "cases": 12,
+        "pngFiles": 12,
+        "externalModelRequests": 0
+      },
+      {
+        "directory": "B13-copy-2026-11-30",
+        "cases": 16,
+        "pngFiles": 38,
+        "externalModelRequests": 0
+      },
+      {
+        "directory": "B13-dropdown-2026-11-30",
+        "cases": 4,
+        "pngFiles": 8,
+        "externalModelRequests": 0
+      },
+      {
+        "directory": "B13-dropdown-before-2026-11-30",
+        "cases": 4,
+        "pngFiles": 10,
+        "externalModelRequests": 0
+      },
+      {
+        "directory": "B13-editor-2026-11-30",
+        "cases": 12,
+        "pngFiles": 24,
+        "externalModelRequests": 0
+      },
+      {
+        "directory": "B13-embedded-2026-11-30",
+        "cases": 12,
+        "pngFiles": 25,
+        "externalModelRequests": 0
+      },
+      {
+        "directory": "B13-shortcuts-2026-11-30",
+        "cases": 12,
+        "pngFiles": 24,
+        "externalModelRequests": 0
+      },
+      {
+        "directory": "B13-terminal-shortcuts-2026-11-30",
+        "cases": 12,
+        "pngFiles": 24,
+        "externalModelRequests": 0
+      },
+      {
+        "directory": "B13-wording-2026-11-30",
+        "cases": 4,
+        "pngFiles": 8,
+        "externalModelRequests": 0
+      }
+    ],
+    "cases": 112,
+    "pngFiles": 223,
+    "debugPngFiles": 7,
+    "passedPngFiles": 216,
+    "pageErrors": 0,
+    "externalModelRequests": 0,
+    "nativeProtocolControlled": true,
+    "clipboardBoundaryControlled": true,
+    "realLanHttp": true,
+    "physicalDevice": false
+  },
+  "sources": [
+    {
+      "file": "apps/web/src/AppBase.jsx",
+      "sha256": "002928d918676f278947983dfeca0052b58b77a17ff3bdb43818252e8484c786"
+    },
+    {
+      "file": "apps/web/src/components/chat/ChatInputBar.jsx",
+      "sha256": "0ff7f0e1949766d0a272cbb48a50716a158aee0aec9c1e7c6fe047b75bee3923"
+    },
+    {
+      "file": "apps/web/src/components/chat/ChatInputBar.module.css",
+      "sha256": "775485a3437ef1d061af86e3500d53cca01f02d0b98aad657da146c2130bd981"
+    },
+    {
+      "file": "apps/web/src/components/chat/ProxyChip.module.css",
+      "sha256": "f2eedad4ae8108a5e00289cfeb22558b790b6f911f41c76d89ad274211bdd558"
+    },
+    {
+      "file": "apps/web/src/components/common/ConceptHelp.jsx",
+      "sha256": "15bd7a4c636bb876797c0f258af6f9a06a2f3f5f1563ebb30b673c5937677f7a"
+    },
+    {
+      "file": "apps/web/src/components/common/ConceptHelp.module.css",
+      "sha256": "5e01a392a8447247a7a79e73b10d9a2f2122e6e116643025d96091488d1f3ce3"
+    },
+    {
+      "file": "apps/web/src/components/common/CopyMarkdownButton.jsx",
+      "sha256": "45fd84778ec6699da6d968ed50e010b926b7238bd7d00d0f51682012abb4159a"
+    },
+    {
+      "file": "apps/web/src/components/common/CopyMarkdownButton.module.css",
+      "sha256": "2d943dacc06e6b8706c462f91c36459ed082aaa79b57e72ba812e2bf9a8dd3cb"
+    },
+    {
+      "file": "apps/web/src/components/common/quickMenuIcons.jsx",
+      "sha256": "78fb05896a63d61a411505dba8733e1f94bc47d533878e185f60c2a0d03ce4ce"
+    },
+    {
+      "file": "apps/web/src/components/settings/SystemTextModal.jsx",
+      "sha256": "96f86a35b3547325b644a8464f366e3736c48080eccaafe080f80a329e2cecc9"
+    },
+    {
+      "file": "apps/web/src/components/terminal/CustomUltraplanEditModal.jsx",
+      "sha256": "7d02e893cd7eb38c889e39a8882e0b0f783ace4353b694c0d5039311116c111f"
+    },
+    {
+      "file": "apps/web/src/components/terminal/TerminalPanel.jsx",
+      "sha256": "cfd65d5f65973913c46f92359570a83d9131e19cae9484a6047b8527d2c765c4"
+    },
+    {
+      "file": "apps/web/src/components/terminal/UltraplanPanel.module.css",
+      "sha256": "fa5d33e08e430c7a88f2d407e58aa24471bb3d92bd8610a022e056f6d7ccc949"
+    },
+    {
+      "file": "apps/web/src/i18n.js",
+      "sha256": "5f60f09c27262568a11afc2234b819c4074ef7aecd7bc4cd41328030f0619810"
+    }
+  ],
+  "scope": {
+    "D1Changed": false,
+    "D2Changed": false,
+    "compactionImplemented": false,
+    "compactionDirection": "Native Codex configuration/capability/interaction; cc-viewer only supplies function and entry references",
+    "pushed": false,
+    "published": false,
+    "versionCommandRun": false,
+    "userInstanceRestarted": false,
+    "globalCodexConfigChanged": false
+  },
+  "unverified": [
+    "active user instance GUI",
+    "physical mobile/iPad",
+    "Electron GUI",
+    "Windows full runtime",
+    "real external model requests"
+  ],
+  "next": "B18"
+}

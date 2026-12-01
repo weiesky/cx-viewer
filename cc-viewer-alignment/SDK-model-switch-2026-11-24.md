@@ -20,7 +20,7 @@
 
 - 定向 172/172；其后新增并发写入测试，最终全量 **2842/2842，0 skip，退出 0**（9+7+28+811+1741+246）。覆盖两 transport 同线程续接、参数生效、旧历史不改、分页/隐藏项、effort 默认回退、忙碌/过期/跨实例拒绝、并发 revision、错误关闭进程，以及前端失败/迟到响应和其他客户端更新。
 - 最终 build、533 文件边界/0违规、603 源码路径、628 稳定 tarball 路径通过。Changeset 使用 `cx-viewer: patch`；未运行 version 或发布 npm。
-- 真实 Codex CLI 0.169.0 + SDK 0.142.5 + Chrome：目录含 9 个原生模型；选择 Astra/high，再切 Sol/high 并续发，loopback Responses 实际收到对应 model 和 high，原会话历史保留，刷新后模型/强度一致，无 pageerror。使用真实原生程序和本地模拟回复，未调用外部模型服务。截图见 [列表](./evidence/SDK-model-switch-2026-11-24/chromium-model-list.png)、[滑杆](./evidence/SDK-model-switch-2026-11-24/chromium-effort.png)、[刷新](./evidence/SDK-model-switch-2026-11-24/chromium-refreshed.png)。
+- 真实 Codex CLI 0.169.0 + SDK 0.142.5 + Chrome：目录含 9 个原生模型；选择 Astra/high，再切 Sol/high 并续发，loopback Responses 实际收到对应 model 和 high，原会话历史保留，刷新后模型/强度一致，无 pageerror。使用真实原生程序和本地模拟回复，未调用外部模型服务。截图见 列表（历史图片已清理）、滑杆（历史图片已清理）、刷新（历史图片已清理）。
 - 首次探索也选择了 ultra；原生会将其按模型元数据转换成推理请求 effort，本机观测为 xhigh。该转换由 [Codex 0.169.0 的 resolve_reasoning_effort](https://github.com/openai/codex/blob/rust-v0.169.0/codex-rs/protocol/src/openai_models/reasoning_effort.rs) 执行；Viewer 保留所选 ultra，不自行将它改名或伪造 wire 值。
 - 全量首跑中已有 logger-bootstrap 进程退出测试读到空 probe.pid→PID 0 而失败；在正确 packages/app cwd/清理运行标记环境下独立 3/3 及最终全量均通过，未修改该测试掩盖失败。另一次从仓库根运行该组因测试的相对 cli.js 路径失败，未计作有效复测。首次浏览器探针因 Playwright 缓存版本缺失失败，随后使用已安装 Chrome；首个 Select 点击 locator 命中被标签遮挡的搜索 input，改点原控件后真实选择通过。
 

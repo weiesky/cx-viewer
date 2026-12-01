@@ -47,6 +47,7 @@ import {
 } from '../../utils/sessionDisplay';
 import { TeamButton, TeamModal } from '../dashboard/TeamSessionPanel';
 import { WorkflowButton, WorkflowRunsModal } from '../dashboard/WorkflowRunsPanel';
+import ScheduleNavButton from '../dashboard/ScheduleNavButton';
 import SnapLineOverlay from '../common/SnapLineOverlay';
 import RoleFilterBar from './RoleFilterBar';
 import { isSafeAttachmentPath } from '../../utils/fileDragDrop';
@@ -58,6 +59,7 @@ import WorkflowLiveHud from '../viewers/WorkflowLiveHud';
 import TaskProgressHud from './TaskProgressHud';
 import PresetModal from '../terminal/PresetModal';
 import ScheduleTaskModal from '../common/ScheduleTaskModal';
+import CompactionSettingsModal from '../common/CompactionSettingsModal';
 import UltraPlanModal from '../terminal/UltraPlanModal';
 import UltraplanPanel, { readUltraplanPopoverSize, ultraplanOverlayInnerStyle } from '../terminal/UltraplanPanel';
 import UltraplanExpertManagerModal from '../terminal/UltraplanExpertManagerModal';
@@ -293,7 +295,7 @@ class ChatView extends React.Component {
       sdkTaskSnapshot: { sessionId: null, tasks: [] },
       sdkAgentSnapshot: { sessionId: null, agents: [] },
       activeAgentsBarVisible: false,
-      sdkCompactNotices: [],
+      sdkCompactNotices: [], sdkCompacting: false,
       sdkErrors: [],
       sdkRetry: null,
       proxyModalVisible: false,
@@ -354,7 +356,8 @@ class ChatView extends React.Component {
       stopOptimistic: false, // 点「停止」后乐观置 true：按钮/指示器立即切非运行态，真实 isStreaming 翻 false 或兜底超时后清除
       presetItems: [],
       mobilePresetModalVisible: false,
-      scheduleModalVisible: false,
+      scheduleModalVisible: false, compactionModalVisible: false,
+      scheduleModalTaskId: null,
       localAskAnswers: {}, // 提交后的本地答案映射，用于 request_user_input 立即切换到已回答状态
       pendingPermission: null, // { id, toolName, input } — active permission approval request
       permissionQueue: [], // queued permission requests when one is already active
@@ -789,6 +792,7 @@ class ChatView extends React.Component {
       nextProps.defaultConfig !== this.props.defaultConfig ||
       nextProps.proxyProfilesLoadError !== this.props.proxyProfilesLoadError ||
       nextProps.onProxyProfileChange !== this.props.onProxyProfileChange ||
+      nextProps.onLaunchWorkspace !== this.props.onLaunchWorkspace ||
       nextProps.terminalVisible !== this.props.terminalVisible ||
       nextProps.userProfile !== this.props.userProfile ||
       nextProps.pendingUploadPaths !== this.props.pendingUploadPaths ||
@@ -867,7 +871,7 @@ class ChatView extends React.Component {
     }
 
     if (this.props.sdkResumeId && prevProps.sdkResumeId !== this.props.sdkResumeId) {
-      this.setState({ sdkCompactNotices: [], pendingQuotes: [], selectionPopup: null });
+      this.setState({ sdkCompactNotices: [], sdkCompacting: this.state.sdkCompacting && this._sdkCompactingThreadId === this.props.sdkResumeId, pendingQuotes: [], selectionPopup: null });
       this._selQuoteText = "";
       this._clearSdkErrors();
       this._clearSlowUpstreamToast();
@@ -2935,6 +2939,7 @@ class ChatView extends React.Component {
         if (instance !== null && msg.instanceKey !== instance) return;
         if (msg.type === 'queue-state') {
           if (!Array.isArray(msg.items)) return;
+          this._sdkCompactingThreadId = msg.operation === 'compact' && typeof msg.sessionId === 'string' ? msg.sessionId : null;
           const items = msg.items.filter(item => typeof item?.id === 'string' && typeof item.text === 'string'
             && Number.isFinite(Number(item.ts)) && ['queued', 'dispatching'].includes(item.status));
           this.setState(prev => ({ ptyQueuedInputs: items,
@@ -2957,6 +2962,10 @@ class ChatView extends React.Component {
         const instance = new URLSearchParams(window.location.search).get('instance');
         if (instance !== null && msg.instanceKey !== instance) return;
         if (msg.type === 'sdk-message-accepted') {
+          if (msg.control === 'compact') {
+            this.setState(prev => ({ pendingInputs: prev.pendingInputs.filter(record => record.id !== msg.requestId) }));
+            return;
+          }
           if (msg.queued && typeof msg.queueId === 'string') this.setState(prev => ({
             pendingInputs: prev.pendingInputs.map(record => record.id === msg.requestId
               ? { ...record, queueId: msg.queueId } : record),
@@ -2965,6 +2974,7 @@ class ChatView extends React.Component {
         }
         if (msg.type === 'queue-state') {
           if (!Array.isArray(msg.items)) return;
+          this._sdkCompactingThreadId = msg.operation === 'compact' && typeof msg.sessionId === 'string' ? msg.sessionId : null;
           const items = msg.items.filter(item => typeof item?.id === 'string' && typeof item.text === 'string'
             && Number.isFinite(new Date(item.ts).getTime()) && ['queued', 'dispatching'].includes(item.status));
           const epoch = typeof msg.epoch === 'string' ? msg.epoch : null;
@@ -2990,7 +3000,7 @@ class ChatView extends React.Component {
                 items.some(item => item.id === pending.id && item.status === 'dispatching') ? { ...pending, dispatchingSeen: true } : pending),
               this.props.mainAgentSessions, items, this._queueViewScope(),
               { allowTextAck: this.props.sessionUpperBoundTs == null });
-            return { sdkQueuedInputs: items, sdkQueuePaused: msg.paused === true,
+            return { sdkQueuedInputs: items, sdkQueuePaused: msg.paused === true, sdkCompacting: msg.operation === 'compact',
               sdkQueueEpoch: epoch, pendingInputs, optimisticQueueMessages };
           }, () => { if (!this.state.optimisticQueueMessages.length) this._clearOptimisticQueueSweepTimer(); });
           return;
@@ -3755,7 +3765,7 @@ class ChatView extends React.Component {
         message.error(t('ui.sendFailed'));
       },
     }) : sendTerminalSocketMessage(ws, this.props.sdkMode
-      ? { type: 'sdk-user-message', text, requestId: pendingId || pendingRecord?.id } : { type: 'input', data: text });
+      ? { type: /^\s*\/compact(?:\s|$)/.test(text) ? 'sdk-compact-start' : 'sdk-user-message', text, requestId: pendingId || pendingRecord?.id } : { type: 'input', data: text });
     if (!sent) {
       if (skipUiState) this._restoreUnsentInput(text, pendingId);
       if (!sequential) message.error(t('ui.sendFailed'));
@@ -3763,7 +3773,7 @@ class ChatView extends React.Component {
     }
     // Only a successful send unlocks the optimistic context-bar state.
     if (this.props.sdkMode) this._clearSdkErrors();
-    if (!/^\s*\/clear(\s|$)/.test(text)) this.props.onUserMessageSent?.();
+    if (!/^\s*\/(?:clear|compact)(\s|$)/.test(text)) this.props.onUserMessageSent?.();
     if (!this.props.sdkMode && !sequential) {
       setTimeout(() => {
         if (this._inputWs && this._inputWs.readyState === WebSocket.OPEN) {
@@ -3865,6 +3875,13 @@ class ChatView extends React.Component {
     // 发起新一轮：清除可能仍挂着的乐观停止标志，确保新 run 的按钮正确显示为停止态。
     if (this.state.stopOptimistic) this._clearStopOptimistic();
 
+    // Native control commands are not follow-up answers: let the server
+    // reject a busy compact without cancelling the current approval/question.
+    if (this.props.sdkMode && /^\/compact(?:\s|$)/.test(userText)) {
+      this._sendUserMessageImmediate(text, textarea, false, undefined, false);
+      return;
+    }
+
     // 打字打断（typed-interrupt）：检测到当前有 pending request_user_input 时，先发 ask-cancel
     // + 等 server ack（ask-hook-cancelled，SDK + Hook 双路统一）后再发 user message。
     // 等价 terminal Codex 的 screens/REPL.tsx:2137-2141 + handlePromptSubmit 的 abort+enqueue。
@@ -3921,6 +3938,12 @@ class ChatView extends React.Component {
   handleInputKeyDown = (e) => {
     // `/` skill menu takes precedence while open AND actually visible (same condition the
     // render uses) — an open-but-hidden menu (terminal shown / local-log) must not intercept.
+    // `/compact` is a native control, even when a personal skill has the
+    // same display name in the existing skills-only menu.
+    if (this.props.sdkMode && e.key === 'Enter' && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey
+        && !e.isComposing && e.keyCode !== 229 && this._inputRef.current?.value.trim() === '/compact') {
+      e.preventDefault(); this.handleInputSend(); return;
+    }
     const slashMenuLive = this.state.slashMenu.open && (!this.props.terminalVisible || this.props.sdkMode) && !this.props.isLocalLog;
     if (slashMenuLive && !e.isComposing && e.keyCode !== 229) {
       const model = this._buildSlashMenuModel();
@@ -4380,6 +4403,15 @@ class ChatView extends React.Component {
             </svg>
           </button>
         </Popover>
+        {this.props.cliMode && !this.props.isLocalLog && (this.props.viewProject || this.props.projectName) && (
+          <ScheduleNavButton
+            project={this.props.viewProject || this.props.projectName || null}
+            instance={this.props.viewInstance || this.props.resumeInstanceKey || null}
+            onOpenTask={(taskId) => this.setState({ scheduleModalVisible: true, scheduleModalTaskId: taskId })}
+            modalOpen={this.state.scheduleModalVisible}
+            navBtnClass={styles.navBtn}
+          />
+        )}
         <TeamButton requests={this.props.requests} onOpenSession={(session) => this.setState({ teamModalSession: session })} navBtnClass={styles.navBtn} />
         <WorkflowButton requests={this.props.requests} onOpenRun={(run) => this.setState({ workflowModalRun: run })} navBtnClass={styles.navBtn} />
         {/* Sidebar avatar entry: kept only when the composer cannot host the nav entry —
@@ -4952,13 +4984,17 @@ class ChatView extends React.Component {
         <TeamModal session={this.state.teamModalSession} requests={this.props.requests} mainAgentSessions={this.props.mainAgentSessions} collapseToolResults={this.props.collapseToolResults} expandThinking={this.props.expandThinking} showFullToolContent={this.props.showFullToolContent} userProfile={this.props.userProfile} onViewRequest={this.props.onViewRequest} isHistoryLog={this._getIsHistoryLog()} lang={this.props.lang} onClose={() => this.setState({ teamModalSession: null })} />
         <WorkflowRunsModal run={this.state.workflowModalRun} onClose={() => this.setState({ workflowModalRun: null })} />
       <UserPromptsModal open={this.state.userPromptsModalOpen} requests={this.props.requests} onClose={() => this.setState({ userPromptsModalOpen: false })} />
-        <ScheduleTaskModal
+        <CompactionSettingsModal key={`compact-${this.props.viewInstance || this.props.resumeInstanceKey || this.props.viewProject || this.props.projectName || 'bound'}`}
+        open={this.state.compactionModalVisible} onClose={() => this.setState({ compactionModalVisible: false })}
+        instance={this.props.viewInstance || this.props.resumeInstanceKey || null} project={this.props.viewProject || this.props.projectName || null} />
+      <ScheduleTaskModal
         key={this.props.viewInstance || this.props.resumeInstanceKey || 'bound'}
         open={this.state.scheduleModalVisible}
-        onClose={() => this.setState({ scheduleModalVisible: false })}
+        onClose={() => this.setState({ scheduleModalVisible: false, scheduleModalTaskId: null })}
         project={this.props.viewProject || this.props.projectName || null}
         instance={this.props.viewInstance || this.props.resumeInstanceKey || null}
         serverTimezone={this.props.serverTimezone || null}
+        initialTaskId={this.state.scheduleModalTaskId}
         onResumeSession={this.props.isLocalLog ? null : this.props.onResumeSession}
       />
       {this._renderSelectionQuotePopup()}
@@ -4985,6 +5021,7 @@ class ChatView extends React.Component {
               currentFile={this.state.currentFile}
               onAttachToChat={(filePath) => this._addPendingImage(filePath, 'explorer')}
               onInsertPathToChat={this._handleInsertPathToChat}
+              onLaunchWorkspace={this.props.onLaunchWorkspace}
               onFileRenamed={(oldPath, newPath) => {
                 this.setState(prev => ({
                   currentFile: prev.currentFile === oldPath ? newPath : prev.currentFile,
@@ -5208,14 +5245,14 @@ class ChatView extends React.Component {
             )}
             <WorkflowLiveHud />
             {this._renderSdkErrorAnnouncer()}
-            {this.props.sdkMode && this.state.sdkCompactNotices.length > 0 && (() => {
-              const n = this.state.sdkCompactNotices[this.state.sdkCompactNotices.length - 1];
+            {this.props.sdkMode && (this.state.sdkCompacting || this.state.sdkCompactNotices.length > 0) && (() => {
+              const n = this.state.sdkCompactNotices[this.state.sdkCompactNotices.length - 1] || {};
               const tokens = (n.preTokens != null && n.postTokens != null)
                 ? ` (${Math.round(n.preTokens / 1000)}k → ${Math.round(n.postTokens / 1000)}k)`
                 : '';
               return (
-                <div className={styles.sdkNoticeBanner} key={`sdkc-${n.ts}`}>
-                  {t('ui.sdkCompacted')}{tokens}
+                <div className={styles.sdkNoticeBanner} role="status" key={`sdkc-${n.ts}`}>
+                  {this.state.sdkCompacting ? t('ui.sdkCompacting') : t('ui.sdkCompacted')}{this.state.sdkCompacting ? '' : tokens}
                 </div>
               );
             })()}
@@ -5253,6 +5290,7 @@ class ChatView extends React.Component {
               presetItems={this.state.presetItems}
               onPresetSend={this.handlePresetSend}
               onOpenPresetModal={() => this.setState({ mobilePresetModalVisible: true })}
+              onOpenCompactionSettings={this.props.cliMode && !this.props.isLocalLog ? () => this.setState({ compactionModalVisible: true }) : null}
               onOpenScheduleModal={(this.props.cliMode && !this.props.isLocalLog && (this.props.viewProject || this.props.projectName))
                 ? () => this.setState({ scheduleModalVisible: true }) : null}
               onOpenUltraPlan={this.props.cliMode
@@ -5421,13 +5459,17 @@ class ChatView extends React.Component {
       <WorkflowRunsModal run={this.state.workflowModalRun} onClose={() => this.setState({ workflowModalRun: null })} />
       <UserPromptsModal open={this.state.userPromptsModalOpen} requests={this.props.requests} onClose={() => this.setState({ userPromptsModalOpen: false })} />
       <PresetModal open={this.state.mobilePresetModalVisible} onClose={() => this.setState({ mobilePresetModalVisible: false })} items={this.state.presetItems} onItemsChange={(items) => this.setState({ presetItems: items })} onSavePresets={(payload) => { if (this.props.onUpdatePreferences) this.props.onUpdatePreferences(payload); }} />
+      <CompactionSettingsModal key={`compact-${this.props.viewInstance || this.props.resumeInstanceKey || this.props.viewProject || this.props.projectName || 'bound'}`}
+        open={this.state.compactionModalVisible} onClose={() => this.setState({ compactionModalVisible: false })}
+        instance={this.props.viewInstance || this.props.resumeInstanceKey || null} project={this.props.viewProject || this.props.projectName || null} />
       <ScheduleTaskModal
         key={this.props.viewInstance || this.props.resumeInstanceKey || 'bound'}
         open={this.state.scheduleModalVisible}
-        onClose={() => this.setState({ scheduleModalVisible: false })}
+        onClose={() => this.setState({ scheduleModalVisible: false, scheduleModalTaskId: null })}
         project={this.props.viewProject || this.props.projectName || null}
         instance={this.props.viewInstance || this.props.resumeInstanceKey || null}
         serverTimezone={this.props.serverTimezone || null}
+        initialTaskId={this.state.scheduleModalTaskId}
         onResumeSession={this.props.isLocalLog ? null : this.props.onResumeSession}
       />
       {this._renderSelectionQuotePopup()}

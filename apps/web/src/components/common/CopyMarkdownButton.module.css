@@ -1,0 +1,41 @@
+/* Title-inline "copy markdown source" icon button. 24×24 hit area meets
+   WCAG 2.5.8 AA minimum target size for touch; the glyph stays 12px so the
+   title rhythm is preserved. */
+.btn {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  margin: -3px 0; /* bleed the extra hit area vertically so the title row doesn't grow */
+  border-radius: 4px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  flex-shrink: 0;
+  user-select: none;
+  transition: color 0.15s, background 0.15s;
+}
+.btn:hover {
+  color: var(--color-primary);
+  background: var(--bg-surface);
+}
+.btn:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+/* Brief post-copy tint: check glyph takes the success color so the inline
+   feedback is visible alongside the global toast. */
+.btnCopied {
+  color: var(--color-success, #52c41a);
+}
+.btnCopied:hover {
+  color: var(--color-success, #52c41a);
+  background: transparent;
+}
+
+.glyph {
+  font-size: 12px;
+}

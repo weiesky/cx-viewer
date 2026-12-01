@@ -5,7 +5,7 @@
 // ============================================================================
 import React from 'react';
 import { getFileIcon } from '../../utils/fileIcons';
-import { isFileDrag, getDraggedFilePath, planFileDropInput, quotePathForTerminal, formatFolderPath } from '../../utils/fileDragDrop';
+import { isFileDrag, getDraggedFilePath, planFileDropInput, formatFolderPath } from '../../utils/fileDragDrop';
 import { message, Tooltip, Popover, Popconfirm, Button, Checkbox, Modal } from 'antd';
 import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
@@ -39,10 +39,11 @@ import ScratchTerminal from './ScratchTerminal';
 import { darkTerminalTheme, lightTerminalTheme, terminalFontFamily } from './terminalThemes';
 import { resizeImageIfNeeded } from '../../utils/imageResize';
 import UltraplanPanel, { readUltraplanPopoverSize, ultraplanOverlayInnerStyle } from './UltraplanPanel';
-import { AgentTeamIcon, UploadIcon, TrashIcon, ScheduleIcon, SPARKLE_MASK_STYLE, ULTRAPLAN_MASK_STYLE } from '../common/quickMenuIcons';
+import { ZapIcon, UploadIcon, TrashIcon, ScheduleIcon, CompressIcon, SPARKLE_MASK_STYLE, ULTRAPLAN_MASK_STYLE } from '../common/quickMenuIcons';
 import ResumeSessionsRow from '../common/ResumeSessionsRow';
 import QuickAutoApproveRows from '../common/QuickAutoApproveRows';
 import ScheduleTaskModal from '../common/ScheduleTaskModal';
+import CompactionSettingsModal from '../common/CompactionSettingsModal';
 import { createQuickMenuHoverIntent } from '../../utils/quickMenuHoverIntent';
 import chrome from '../common/sharedChrome.module.css';
 
@@ -138,7 +139,7 @@ function PlusIcon() {
   );
 }
 
-// SparkleIcon / ShieldCheckIcon / PlanClipboardIcon / AgentTeamIcon / UltraplanIcon /
+// SparkleIcon / ShieldCheckIcon / PlanClipboardIcon / ZapIcon / UltraplanIcon /
 // UploadIcon / TrashIcon 已迁至 ../common/quickMenuIcons.jsx（与 ChatInputBar 四芒星菜单共用）
 
 function CloseIcon() {
@@ -258,7 +259,7 @@ class TerminalPanel extends React.Component {
       customUltraplanEditOpen: false,
       customUltraplanEditing: null,
       presetModalVisible: false,
-      scheduleModalVisible: false,
+      scheduleModalVisible: false, compactionModalVisible: false,
       presetItems: [],
       presetSelected: new Set(),
       presetAddVisible: false,
@@ -781,20 +782,21 @@ class TerminalPanel extends React.Component {
       }
       // Enter: 如果有 pending 文件，先注入路径到终端输入行（不带回车），
       // 用户可以看到路径后再按 Enter 确认发送
-      // 跳过 alternate screen（vim/less 等交互程序），避免误注入
+      // Codex TUI 也使用 alternate screen；沿用文件拖入的 bracketed-paste
+      // 能力门，仍跳过未开启安全粘贴的交互程序。
       if (e.type === 'keydown' && e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
         const pending = this.props.pendingImages;
         const inAlternateScreen = this.terminal?.buffer?.active?.type === 'alternate';
-        if (pending?.length > 0 && !inAlternateScreen && this.ws?.readyState === WebSocket.OPEN) {
+        const bracketedPasteMode = this.terminal?.modes?.bracketedPasteMode;
+        if (pending?.length > 0 && (!inAlternateScreen || bracketedPasteMode) && this.ws?.readyState === WebSocket.OPEN) {
           // 必须 preventDefault（同上 Shift+Enter 分支）：仅 return false 不阻浏览器默认，
           // Enter 的 keypress 仍被 xterm 转发 \r 到 PTY → 路径注入后立即提交，违背
           // "用户看到路径再按 Enter 确认" 的设计。
           e.preventDefault();
           e.stopPropagation();
-          const paths = pending.map(img => quotePathForTerminal(img.path)).filter(Boolean).join(' ');
-          if (paths.length === 0) return false;
-          this.ws.send(JSON.stringify({ type: 'input', data: paths + ' ' }));
-          this.props.onClearPendingImages?.();
+          // 每个路径独立包裹，Codex 才能逐张识别图片，而不是把多个路径当作一段文本。
+          const data = pending.map(img => planFileDropInput(img.path, { bracketedPasteMode })).filter(Boolean).join('');
+          if (data && sendTerminalSocketMessage(this.ws, { type: 'input', data })) this.props.onClearPendingImages?.();
           return false;
         }
       }
@@ -1777,6 +1779,12 @@ class TerminalPanel extends React.Component {
                       <span className={chrome.quickMenuLabel}>{t('ui.schedule.menuItem')}</span>
                     </button>
                   )}
+                  <button className={chrome.quickMenuRow}
+                    onClick={() => { this._qmHover.cancel(); this.setState({ quickSettingsOpen: false, quickSettingsExpanded: null, compactionModalVisible: true }); }}
+                    onMouseEnter={() => { this._qmHover.cancel(); if (this.state.quickSettingsExpanded) this.setState({ quickSettingsExpanded: null }); }}>
+                    <span className={chrome.quickMenuRowIcon}><CompressIcon /></span>
+                    <span className={chrome.quickMenuLabel}>{t('ui.contextCompaction.menuItem')}</span>
+                  </button>
                   <QuickAutoApproveRows
                     middle={this.props.onResumeSession && <ResumeSessionsRow
                       expanded={this.state.quickSettingsExpanded === 'history'}
@@ -1806,7 +1814,7 @@ class TerminalPanel extends React.Component {
                       className={chrome.quickMenuRow}
                       onClick={() => this.setState(s => ({ quickSettingsExpanded: s.quickSettingsExpanded === 'agentteam' ? null : 'agentteam' }))}
                     >
-                      <span className={chrome.quickMenuRowIcon}><AgentTeamIcon /></span>
+                      <span className={chrome.quickMenuRowIcon}><ZapIcon /></span>
                       <span className={chrome.quickMenuLabel}>{t('ui.terminal.agentTeam')}</span>
                       <span className={chrome.quickMenuCaret}>▸</span>
                     </button>
@@ -1970,7 +1978,7 @@ class TerminalPanel extends React.Component {
                       onTouchEnd={(e) => this._vkTouchEnd(() => this.handlePresetSend(desc), e)}
                       title={desc}
                     >
-                      <AgentTeamIcon /><span className={styles.vkTeamLabel}>{name || desc}</span>
+                      <ZapIcon /><span className={styles.vkTeamLabel}>{name || desc}</span>
                     </button>
                   );
                 })}
@@ -2072,6 +2080,9 @@ class TerminalPanel extends React.Component {
             />
           </div>
         </Modal>
+        <CompactionSettingsModal key={`compact-${this.props.resumeInstanceKey || this.props.projectName || 'bound'}`}
+          open={this.state.compactionModalVisible} onClose={() => this.setState({ compactionModalVisible: false })}
+          instance={this.props.resumeInstanceKey || null} project={this.props.projectName || null} />
         <ScheduleTaskModal
           key={this.props.resumeInstanceKey || 'bound'}
           open={this.state.scheduleModalVisible}

@@ -1,0 +1,440 @@
+{
+  "artifactRetention": {
+    "date": "2026-11-30",
+    "screenshotsRetainedInRepository": false,
+    "rawLogsRetainedInRepository": false,
+    "historicalPathsAndSha256Only": true,
+    "note": "Validation images and raw logs introduced by the unpublished branch were removed from its commits at user request. Counts, filenames and hashes describe historical runs, not retained raw files. See branch-artifact-cleanup-2026-11-30.md."
+  },
+  "recordedAt": "2026-11-30T09:53:02.561Z",
+  "status": "E1-css-complete-B17-not-closed",
+  "upstream": "cb7d59e1f528426b4ba20c1f09c358fff50eb936",
+  "productChanged": [
+    "apps/web/src/components/chat/ActiveAgentsBar.module.css"
+  ],
+  "cssByteIdenticalToFrozenUpstream": true,
+  "cssSha256": "0e14256f8f890ce95aa0239bb9eaaa31e4742fd3db88128b9249dcd27f5f8de7",
+  "nativeAdaptation": "reuse authoritative bounded server snapshots; no client persistence introduced",
+  "tests": {
+    "web": 39,
+    "nativeAndWs": 18,
+    "passed": 57,
+    "failed": 0,
+    "skipped": 0,
+    "fullSuiteNotRepeated": true,
+    "previousFullSuite": {
+      "package": "B15",
+      "passed": 2893
+    },
+    "logs": [
+      "/tmp/cxv-b17-web-contract.log",
+      "/tmp/cxv-b17-native-contract.log"
+    ],
+    "build": true,
+    "boundaryFiles": 539,
+    "publishedSourceFiles": 605,
+    "stableTarballFiles": 630
+  },
+  "gui": {
+    "workingTree": {
+      "path": "cc-viewer-alignment/evidence/B17-agent-refresh-2026-11-30",
+      "configurations": 12,
+      "passedScreenshots": 48,
+      "root": "/var/folders/zp/vk_f0h8548b7tsnvgl258fdc0000gn/T/cxv-b13-ui-MrnihQ",
+      "port": 53075,
+      "appRoot": "/Users/sky/.npm-global/lib/node_modules/cx-viewer/packages/app/",
+      "results": [
+        {
+          "engine": "chromium",
+          "version": "158.0.8127.37",
+          "mode": "desktop",
+          "themeColor": "light",
+          "pageErrors": [],
+          "phase": "agents",
+          "controlledAppServerProtocol": true,
+          "nativeBinaryRun": false,
+          "rootIdlePreserved": true,
+          "doubleRefresh": true,
+          "snapshotBeforeHydration": true,
+          "sameNameIsolation": true,
+          "completedCleared": true,
+          "closedCleared": true,
+          "disconnectedCleared": true,
+          "originalCreatedAtPreserved": true,
+          "chevronPx": 14
+        },
+        {
+          "engine": "chromium",
+          "version": "158.0.8127.37",
+          "mode": "desktop",
+          "themeColor": "dark",
+          "pageErrors": [],
+          "phase": "agents",
+          "controlledAppServerProtocol": true,
+          "nativeBinaryRun": false,
+          "rootIdlePreserved": true,
+          "doubleRefresh": true,
+          "snapshotBeforeHydration": true,
+          "sameNameIsolation": true,
+          "completedCleared": true,
+          "closedCleared": true,
+          "disconnectedCleared": true,
+          "originalCreatedAtPreserved": true,
+          "chevronPx": 14
+        },
+        {
+          "engine": "chromium",
+          "version": "158.0.8127.37",
+          "mode": "pad",
+          "themeColor": "light",
+          "pageErrors": [],
+          "phase": "agents",
+          "controlledAppServerProtocol": true,
+          "nativeBinaryRun": false,
+          "rootIdlePreserved": true,
+          "doubleRefresh": true,
+          "snapshotBeforeHydration": true,
+          "sameNameIsolation": true,
+          "completedCleared": true,
+          "closedCleared": true,
+          "disconnectedCleared": true,
+          "originalCreatedAtPreserved": true,
+          "chevronPx": 14
+        },
+        {
+          "engine": "chromium",
+          "version": "158.0.8127.37",
+          "mode": "pad",
+          "themeColor": "dark",
+          "pageErrors": [],
+          "phase": "agents",
+          "controlledAppServerProtocol": true,
+          "nativeBinaryRun": false,
+          "rootIdlePreserved": true,
+          "doubleRefresh": true,
+          "snapshotBeforeHydration": true,
+          "sameNameIsolation": true,
+          "completedCleared": true,
+          "closedCleared": true,
+          "disconnectedCleared": true,
+          "originalCreatedAtPreserved": true,
+          "chevronPx": 14
+        },
+        {
+          "engine": "chromium",
+          "version": "158.0.8127.37",
+          "mode": "phone",
+          "themeColor": "light",
+          "pageErrors": [],
+          "phase": "agents",
+          "controlledAppServerProtocol": true,
+          "nativeBinaryRun": false,
+          "rootIdlePreserved": true,
+          "doubleRefresh": true,
+          "snapshotBeforeHydration": true,
+          "sameNameIsolation": true,
+          "completedCleared": true,
+          "closedCleared": true,
+          "disconnectedCleared": true,
+          "originalCreatedAtPreserved": true,
+          "chevronPx": 18
+        },
+        {
+          "engine": "chromium",
+          "version": "158.0.8127.37",
+          "mode": "phone",
+          "themeColor": "dark",
+          "pageErrors": [],
+          "phase": "agents",
+          "controlledAppServerProtocol": true,
+          "nativeBinaryRun": false,
+          "rootIdlePreserved": true,
+          "doubleRefresh": true,
+          "snapshotBeforeHydration": true,
+          "sameNameIsolation": true,
+          "completedCleared": true,
+          "closedCleared": true,
+          "disconnectedCleared": true,
+          "originalCreatedAtPreserved": true,
+          "chevronPx": 18
+        },
+        {
+          "engine": "webkit",
+          "version": "26.6",
+          "mode": "desktop",
+          "themeColor": "light",
+          "pageErrors": [],
+          "phase": "agents",
+          "controlledAppServerProtocol": true,
+          "nativeBinaryRun": false,
+          "rootIdlePreserved": true,
+          "doubleRefresh": true,
+          "snapshotBeforeHydration": true,
+          "sameNameIsolation": true,
+          "completedCleared": true,
+          "closedCleared": true,
+          "disconnectedCleared": true,
+          "originalCreatedAtPreserved": true,
+          "chevronPx": 14
+        },
+        {
+          "engine": "webkit",
+          "version": "26.6",
+          "mode": "desktop",
+          "themeColor": "dark",
+          "pageErrors": [],
+          "phase": "agents",
+          "controlledAppServerProtocol": true,
+          "nativeBinaryRun": false,
+          "rootIdlePreserved": true,
+          "doubleRefresh": true,
+          "snapshotBeforeHydration": true,
+          "sameNameIsolation": true,
+          "completedCleared": true,
+          "closedCleared": true,
+          "disconnectedCleared": true,
+          "originalCreatedAtPreserved": true,
+          "chevronPx": 14
+        },
+        {
+          "engine": "webkit",
+          "version": "26.6",
+          "mode": "pad",
+          "themeColor": "light",
+          "pageErrors": [],
+          "phase": "agents",
+          "controlledAppServerProtocol": true,
+          "nativeBinaryRun": false,
+          "rootIdlePreserved": true,
+          "doubleRefresh": true,
+          "snapshotBeforeHydration": true,
+          "sameNameIsolation": true,
+          "completedCleared": true,
+          "closedCleared": true,
+          "disconnectedCleared": true,
+          "originalCreatedAtPreserved": true,
+          "chevronPx": 14
+        },
+        {
+          "engine": "webkit",
+          "version": "26.6",
+          "mode": "pad",
+          "themeColor": "dark",
+          "pageErrors": [],
+          "phase": "agents",
+          "controlledAppServerProtocol": true,
+          "nativeBinaryRun": false,
+          "rootIdlePreserved": true,
+          "doubleRefresh": true,
+          "snapshotBeforeHydration": true,
+          "sameNameIsolation": true,
+          "completedCleared": true,
+          "closedCleared": true,
+          "disconnectedCleared": true,
+          "originalCreatedAtPreserved": true,
+          "chevronPx": 14
+        },
+        {
+          "engine": "webkit",
+          "version": "26.6",
+          "mode": "phone",
+          "themeColor": "light",
+          "pageErrors": [],
+          "phase": "agents",
+          "controlledAppServerProtocol": true,
+          "nativeBinaryRun": false,
+          "rootIdlePreserved": true,
+          "doubleRefresh": true,
+          "snapshotBeforeHydration": true,
+          "sameNameIsolation": true,
+          "completedCleared": true,
+          "closedCleared": true,
+          "disconnectedCleared": true,
+          "originalCreatedAtPreserved": true,
+          "chevronPx": 18
+        },
+        {
+          "engine": "webkit",
+          "version": "26.6",
+          "mode": "phone",
+          "themeColor": "dark",
+          "pageErrors": [],
+          "phase": "agents",
+          "controlledAppServerProtocol": true,
+          "nativeBinaryRun": false,
+          "rootIdlePreserved": true,
+          "doubleRefresh": true,
+          "snapshotBeforeHydration": true,
+          "sameNameIsolation": true,
+          "completedCleared": true,
+          "closedCleared": true,
+          "disconnectedCleared": true,
+          "originalCreatedAtPreserved": true,
+          "chevronPx": 18
+        }
+      ],
+      "externalModelRequests": 0
+    },
+    "installed": {
+      "path": "cc-viewer-alignment/evidence/B17-agent-refresh-installed-2026-11-30",
+      "log": "/tmp/cxv-b17-installed-gui-settled.log",
+      "chromiumPadPassed": 2,
+      "webkitPadLightPassed": false,
+      "webkitPadDarkExecuted": false,
+      "error": "snapshot and objects access control checks at finish; not diagnosed or waived",
+      "allPassed": false
+    },
+    "allEvidence": [
+      {
+        "path": "cc-viewer-alignment/evidence/B17-agent-refresh-2026-11-30",
+        "screenshots": 48,
+        "finalPassingSuite": true
+      },
+      {
+        "path": "cc-viewer-alignment/evidence/B17-agent-refresh-before-2026-11-30",
+        "screenshots": 17,
+        "finalPassingSuite": false
+      },
+      {
+        "path": "cc-viewer-alignment/evidence/B17-agent-refresh-diagnostic-2026-11-30",
+        "screenshots": 9,
+        "finalPassingSuite": false
+      },
+      {
+        "path": "cc-viewer-alignment/evidence/B17-agent-refresh-focused-2026-11-30",
+        "screenshots": 13,
+        "finalPassingSuite": false
+      },
+      {
+        "path": "cc-viewer-alignment/evidence/B17-agent-refresh-history-2026-11-30",
+        "screenshots": 16,
+        "finalPassingSuite": false
+      },
+      {
+        "path": "cc-viewer-alignment/evidence/B17-agent-refresh-installed-2026-11-30",
+        "screenshots": 13,
+        "finalPassingSuite": false
+      },
+      {
+        "path": "cc-viewer-alignment/evidence/B17-agent-refresh-installed-pre-settled-turn-2026-11-30",
+        "screenshots": 13,
+        "finalPassingSuite": false
+      },
+      {
+        "path": "cc-viewer-alignment/evidence/B17-agent-refresh-pre-settled-turn-2026-11-30",
+        "screenshots": 29,
+        "finalPassingSuite": false
+      },
+      {
+        "path": "cc-viewer-alignment/evidence/B17-agent-refresh-probe-initial-2026-11-30",
+        "screenshots": 1,
+        "finalPassingSuite": false
+      },
+      {
+        "path": "cc-viewer-alignment/evidence/B17-agent-refresh-probe-snapshot-wait-2026-11-30",
+        "screenshots": 4,
+        "finalPassingSuite": false
+      },
+      {
+        "path": "cc-viewer-alignment/evidence/B17-agent-refresh-tabs-2026-11-30",
+        "screenshots": 4,
+        "finalPassingSuite": false
+      }
+    ],
+    "controlledAppServerProtocol": true,
+    "nativeBinaryRun": false
+  },
+  "artifact": {
+    "root": "/private/var/folders/zp/vk_f0h8548b7tsnvgl258fdc0000gn/T/cxv-b13-artifact-ZoN7NN",
+    "installed": "/private/var/folders/zp/vk_f0h8548b7tsnvgl258fdc0000gn/T/cxv-b13-artifact-ZoN7NN/install/node_modules/cx-viewer",
+    "version": "cx-viewer v1.2.0",
+    "filesByteIdentical": 829,
+    "packageVersion": "1.2.0",
+    "sha256": "058c7150d167f6d6d46eb9c8a26f42629b1daa32fe697c3e4977b86d21b174cc",
+    "globalInstallationChanged": false,
+    "finalSourceRecheck": 829
+  },
+  "unresolved": [
+    "installed WebKit log-v2 snapshot/object request error",
+    "B14 memory operation-scope choice"
+  ],
+  "scope": {
+    "B17Complete": false,
+    "B14Complete": false,
+    "version": "1.2.0",
+    "pushed": false,
+    "published": false,
+    "userInstancesRestarted": false,
+    "globalCodexConfigChanged": false,
+    "oldArchivesChanged": false,
+    "externalModelRequests": 0,
+    "D1Unchanged": true,
+    "D2Unchanged": true
+  },
+  "unverified": [
+    "current native Codex producer end-to-end",
+    "active GUI",
+    "physical devices",
+    "Electron",
+    "Windows"
+  ],
+  "archivedLogs": [
+    {
+      "path": "cc-viewer-alignment/evidence/B17-agent-refresh-logs-2026-11-30/cxv-b17-native-contract.log",
+      "sha256": "c4dcfe065bf683430c40ae8c0847f37499d6207e4dcb7483258601ad71d2eae4"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B17-agent-refresh-logs-2026-11-30/cxv-b17-web-contract.log",
+      "sha256": "d68612fe04c08346580f36c2df23cc97e008fd447239f8e95fc516547597438e"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B17-agent-refresh-logs-2026-11-30/cxv-b17-gui-before.log",
+      "sha256": "ae17d2f5e384a2ac39a93ab3b45ff06f57f2bf3bbeef7fb630e7de7bf6cb140f"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B17-agent-refresh-logs-2026-11-30/cxv-b17-gui-before-corrected.log",
+      "sha256": "d23c79b072c66755d305af10f27cacab22a46408e203bda90f92e3b24fa34696"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B17-agent-refresh-logs-2026-11-30/cxv-b17-gui-final.log",
+      "sha256": "32a779e59fe9adae828062e74e123d50373e2b4cdd88f73ed08f0b39ca3d1256"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B17-agent-refresh-logs-2026-11-30/cxv-b17-gui-focused.log",
+      "sha256": "c3d3b5db452623b89b03f33604f7de949391d83b65bb9439fbb4899567e534f5"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B17-agent-refresh-logs-2026-11-30/cxv-b17-gui-diagnostic.log",
+      "sha256": "2f0856ff1f96a85d10ef2c321a9faa328ed0641eefbee6d4a4789706731be15b"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B17-agent-refresh-logs-2026-11-30/cxv-b17-webkit-cancel-repro.log",
+      "sha256": "4f6bd5f7c663d58b150a52b9ab79f7492097b7dcc27c34bd0293e941bcb50a0e"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B17-agent-refresh-logs-2026-11-30/cxv-b17-gui-tabs.log",
+      "sha256": "587d551538ee5fb7ffefbd5c263cbb4a2fa2fe9debae847d5104d3df81df1249"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B17-agent-refresh-logs-2026-11-30/cxv-b17-gui-history.log",
+      "sha256": "d00ed215760a68ff6efea90adf3b684f1a3c9e82d5384925cfd268628c3d9a46"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B17-agent-refresh-logs-2026-11-30/cxv-b17-gui-final-complete.log",
+      "sha256": "6be8db61d157ba016aeb39941ca53ad115066ac87ad0832bd4fdbf1f0f712a5e"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B17-agent-refresh-logs-2026-11-30/cxv-b17-installed-gui.log",
+      "sha256": "71bf1948249541159c9cd1d926600c20195ef872a9be4f2485e4dd52ea18a5d0"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B17-agent-refresh-logs-2026-11-30/cxv-b17-gui-settled.log",
+      "sha256": "66980537b14b0a76b6b2013c5ce9e1d87a082e530ec8aad4731dfdfeadecb0c5"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B17-agent-refresh-logs-2026-11-30/cxv-b17-installed-gui-settled.log",
+      "sha256": "30d78e38c96f6b8f19355b3c3ec70ef3d1d58d6647095dcfa61c2bfa07971e18"
+    }
+  ],
+  "implementationCommit": "75b9c35"
+}
