@@ -1,0 +1,329 @@
+{
+  "artifactRetention": {
+    "date": "2026-11-30",
+    "screenshotsRetainedInRepository": false,
+    "rawLogsRetainedInRepository": false,
+    "historicalPathsAndSha256Only": true,
+    "note": "Validation images and raw logs introduced by the unpublished branch were removed from its commits at user request. Counts, filenames and hashes describe historical runs, not retained raw files. See branch-artifact-cleanup-2026-11-30.md."
+  },
+  "recordedAt": "2026-11-30T09:36:22.300Z",
+  "status": "B15-complete-local-isolated",
+  "baseline": "d3c1f7fbf47c0424226acbe064ab4135e7ebe3cd",
+  "upstream": [
+    "a87b61f572f7e38442094afc38e09fefac159c21",
+    "73b9a1d18ceaeb23b6b03a9089fb6008819bab5c"
+  ],
+  "implementation": {
+    "E1": "70cc2c1",
+    "E2": "1b9127f"
+  },
+  "tests": {
+    "passed": 2893,
+    "workspaceGroups": [
+      9,
+      7,
+      28,
+      836,
+      1767,
+      246
+    ],
+    "failed": 0,
+    "skipped": 0,
+    "targetedPassed": 166,
+    "boundaryFiles": 539,
+    "publishedSourceFiles": 605,
+    "stableTarballFiles": 630,
+    "log": "/tmp/cxv-b15-release-check-final.log",
+    "logSha256": "dae837c1781a8c8177643ecd240a93f98e68c453d1ffd6d4dad090e5c98770c3"
+  },
+  "source": {
+    "cssByteIdentical": true,
+    "helperByteIdentical": true,
+    "cssSha256": "e61f9956ae6b2445d17efffdecf7d1ade2c49f6d44b4401bcd2d00bff2aa8941",
+    "helperSha256": "4a3ee66abb3300ae20403638bcf734ae3d0bec2c4ea1f4a898cf3241e79b0d78"
+  },
+  "gui": {
+    "suites": [
+      {
+        "path": "cc-viewer-alignment/evidence/B15-navigation-2026-11-30",
+        "cases": 12,
+        "screenshots": 44,
+        "resultSha256": "8c65b8596589bcb06534d0b16dd71254c9e01681178940a3347bb9b5fa678049",
+        "runtime": {
+          "root": "/var/folders/zp/vk_f0h8548b7tsnvgl258fdc0000gn/T/cxv-b13-ui-vKTbuQ",
+          "port": 61637,
+          "appRoot": "/Users/sky/.npm-global/lib/node_modules/cx-viewer/packages/app/",
+          "results": [
+            {
+              "engine": "chromium",
+              "version": "158.0.8127.37",
+              "mode": "desktop",
+              "themeColor": "light",
+              "pageErrors": [],
+              "phase": "schedule",
+              "targetedNavigation": true,
+              "liveCountdown": true,
+              "sseDraftPreserved": true,
+              "closedAndCleaned": true,
+              "noTaskExecuted": true
+            },
+            {
+              "engine": "chromium",
+              "version": "158.0.8127.37",
+              "mode": "desktop",
+              "themeColor": "dark",
+              "pageErrors": [],
+              "phase": "schedule",
+              "targetedNavigation": true,
+              "liveCountdown": true,
+              "sseDraftPreserved": true,
+              "closedAndCleaned": true,
+              "noTaskExecuted": true
+            },
+            {
+              "engine": "chromium",
+              "version": "158.0.8127.37",
+              "mode": "pad",
+              "themeColor": "light",
+              "pageErrors": [],
+              "phase": "schedule",
+              "targetedNavigation": true,
+              "liveCountdown": true,
+              "sseDraftPreserved": true,
+              "closedAndCleaned": true,
+              "noTaskExecuted": true
+            },
+            {
+              "engine": "chromium",
+              "version": "158.0.8127.37",
+              "mode": "pad",
+              "themeColor": "dark",
+              "pageErrors": [],
+              "phase": "schedule",
+              "targetedNavigation": true,
+              "liveCountdown": true,
+              "sseDraftPreserved": true,
+              "closedAndCleaned": true,
+              "noTaskExecuted": true
+            },
+            {
+              "engine": "chromium",
+              "version": "158.0.8127.37",
+              "mode": "phone",
+              "themeColor": "light",
+              "pageErrors": [],
+              "phase": "schedule",
+              "targetedNavigation": false,
+              "existingPhoneEntry": true,
+              "sseDraftPreserved": true,
+              "closedAndCleaned": true,
+              "noTaskExecuted": true
+            },
+            {
+              "engine": "chromium",
+              "version": "158.0.8127.37",
+              "mode": "phone",
+              "themeColor": "dark",
+              "pageErrors": [],
+              "phase": "schedule",
+              "targetedNavigation": false,
+              "existingPhoneEntry": true,
+              "sseDraftPreserved": true,
+              "closedAndCleaned": true,
+              "noTaskExecuted": true
+            },
+            {
+              "engine": "webkit",
+              "version": "26.6",
+              "mode": "desktop",
+              "themeColor": "light",
+              "pageErrors": [],
+              "phase": "schedule",
+              "targetedNavigation": true,
+              "liveCountdown": true,
+              "sseDraftPreserved": true,
+              "closedAndCleaned": true,
+              "noTaskExecuted": true
+            },
+            {
+              "engine": "webkit",
+              "version": "26.6",
+              "mode": "desktop",
+              "themeColor": "dark",
+              "pageErrors": [],
+              "phase": "schedule",
+              "targetedNavigation": true,
+              "liveCountdown": true,
+              "sseDraftPreserved": true,
+              "closedAndCleaned": true,
+              "noTaskExecuted": true
+            },
+            {
+              "engine": "webkit",
+              "version": "26.6",
+              "mode": "pad",
+              "themeColor": "light",
+              "pageErrors": [],
+              "phase": "schedule",
+              "targetedNavigation": true,
+              "liveCountdown": true,
+              "sseDraftPreserved": true,
+              "closedAndCleaned": true,
+              "noTaskExecuted": true
+            },
+            {
+              "engine": "webkit",
+              "version": "26.6",
+              "mode": "pad",
+              "themeColor": "dark",
+              "pageErrors": [],
+              "phase": "schedule",
+              "targetedNavigation": true,
+              "liveCountdown": true,
+              "sseDraftPreserved": true,
+              "closedAndCleaned": true,
+              "noTaskExecuted": true
+            },
+            {
+              "engine": "webkit",
+              "version": "26.6",
+              "mode": "phone",
+              "themeColor": "light",
+              "pageErrors": [],
+              "phase": "schedule",
+              "targetedNavigation": false,
+              "existingPhoneEntry": true,
+              "sseDraftPreserved": true,
+              "closedAndCleaned": true,
+              "noTaskExecuted": true
+            },
+            {
+              "engine": "webkit",
+              "version": "26.6",
+              "mode": "phone",
+              "themeColor": "dark",
+              "pageErrors": [],
+              "phase": "schedule",
+              "targetedNavigation": false,
+              "existingPhoneEntry": true,
+              "sseDraftPreserved": true,
+              "closedAndCleaned": true,
+              "noTaskExecuted": true
+            }
+          ],
+          "externalModelRequests": 0
+        }
+      },
+      {
+        "path": "cc-viewer-alignment/evidence/B15-navigation-installed-2026-11-30",
+        "cases": 4,
+        "screenshots": 16,
+        "resultSha256": "1eb9482da315237e84aa4ce91e633e49d2f3b731d2c21d609eae52721f34fcd9",
+        "runtime": {
+          "root": "/var/folders/zp/vk_f0h8548b7tsnvgl258fdc0000gn/T/cxv-b13-ui-QrVkO7",
+          "port": 62314,
+          "appRoot": "/private/var/folders/zp/vk_f0h8548b7tsnvgl258fdc0000gn/T/cxv-b13-artifact-JvYJc6/install/node_modules/cx-viewer/",
+          "results": [
+            {
+              "engine": "chromium",
+              "version": "158.0.8127.37",
+              "mode": "pad",
+              "themeColor": "light",
+              "pageErrors": [],
+              "phase": "schedule",
+              "targetedNavigation": true,
+              "liveCountdown": true,
+              "sseDraftPreserved": true,
+              "closedAndCleaned": true,
+              "noTaskExecuted": true
+            },
+            {
+              "engine": "chromium",
+              "version": "158.0.8127.37",
+              "mode": "pad",
+              "themeColor": "dark",
+              "pageErrors": [],
+              "phase": "schedule",
+              "targetedNavigation": true,
+              "liveCountdown": true,
+              "sseDraftPreserved": true,
+              "closedAndCleaned": true,
+              "noTaskExecuted": true
+            },
+            {
+              "engine": "webkit",
+              "version": "26.6",
+              "mode": "pad",
+              "themeColor": "light",
+              "pageErrors": [],
+              "phase": "schedule",
+              "targetedNavigation": true,
+              "liveCountdown": true,
+              "sseDraftPreserved": true,
+              "closedAndCleaned": true,
+              "noTaskExecuted": true
+            },
+            {
+              "engine": "webkit",
+              "version": "26.6",
+              "mode": "pad",
+              "themeColor": "dark",
+              "pageErrors": [],
+              "phase": "schedule",
+              "targetedNavigation": true,
+              "liveCountdown": true,
+              "sseDraftPreserved": true,
+              "closedAndCleaned": true,
+              "noTaskExecuted": true
+            }
+          ],
+          "externalModelRequests": 0
+        }
+      }
+    ],
+    "passedConfigurations": 16,
+    "passedScreenshots": 60,
+    "correctiveRegression": {
+      "initialFunctionalRun": "cc-viewer-alignment/evidence/B15-navigation-initial-2026-11-30",
+      "initialFunctionalConfigurations": 12,
+      "initialScreenshotsNotCountedAsVisualPass": 44,
+      "focusedBefore": "cc-viewer-alignment/evidence/B15-navigation-popup-before-2026-11-30",
+      "realFailure": "WebKit pad dark hover reopened popover above task modal; new hidden assertion failed before fix",
+      "unitRedLog": "/tmp/cxv-b15-popup-red.log",
+      "guiRedLog": "/tmp/cxv-b15-popup-gui-before.log",
+      "fix": "parent modalOpen guard suppresses delayed hover and releases countdown interval",
+      "final": "12 working-tree and 4 production-installed configurations passed"
+    }
+  },
+  "artifact": {
+    "root": "/private/var/folders/zp/vk_f0h8548b7tsnvgl258fdc0000gn/T/cxv-b13-artifact-JvYJc6",
+    "installed": "/private/var/folders/zp/vk_f0h8548b7tsnvgl258fdc0000gn/T/cxv-b13-artifact-JvYJc6/install/node_modules/cx-viewer",
+    "version": "cx-viewer v1.2.0",
+    "filesByteIdentical": 829,
+    "packageVersion": "1.2.0",
+    "sha256": "066f4dcd9afdd53297ea4cb321b9a0c3ba71b93a89192348153f4c6d6014b973",
+    "globalInstallationChanged": false,
+    "finalSourceRecheck": 829
+  },
+  "scope": {
+    "version": "1.2.0",
+    "versionCommandRun": false,
+    "pushed": false,
+    "published": false,
+    "userInstanceRestarted": false,
+    "globalCodexConfigChanged": false,
+    "oldArchivesChanged": false,
+    "externalModelRequests": 0,
+    "noFixtureTaskExecuted": true,
+    "D1DefaultsUnchanged": true,
+    "D2SameCwdPolicyUnchanged": true,
+    "B14Complete": false,
+    "B14Pending": "user memory operation-scope choice"
+  },
+  "unverified": [
+    "active user GUI",
+    "physical iPad/phone",
+    "Electron",
+    "Windows"
+  ]
+}

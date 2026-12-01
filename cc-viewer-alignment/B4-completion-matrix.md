@@ -35,7 +35,7 @@ CUA inventory和直接iab创建此前均不可用；用户通过交互明确回�
 | G4 占位说明 | 两引擎SDK详情系统指令原slot显示准确占位/HTTP说明，切Raw只见You are Codex；自定义实际指令及HTTP形状记录同文本均无说明 | 通过 |
 | G5 分类不可用 | 两引擎顺序Context→Context Usage→MCP，原居中Empty与准确不可用文案、无刷新控件；反复切换0次分类控制请求。Chromium普通PTY与新窗口打开的本地日志仅Request/Response/Context，离线无composer；现有用量条保持 | 通过 |
 
-原始截图：[分叉刷新](./evidence/B4-final-gui-2026-11-21/webkit-g1-merge-reload.png)、[审批预抢刷新](./evidence/B4-final-gui-2026-11-21/webkit-g1-send-now-reload.png)、[原生滚动条](./evidence/B4-final-gui-2026-11-21/chromium-g2-classic-scrollbar-drag.png)、[HUD与队列](./evidence/B4-final-gui-2026-11-21/chromium-g2-hud-queue.png)、[phone多行](./evidence/B4-final-gui-2026-11-21/webkit-g2-phone-multiline.png)、[pad多行](./evidence/B4-final-gui-2026-11-21/webkit-g2-pad-multiline.png)、[压缩提示](./evidence/B4-final-gui-2026-11-21/webkit-g3-compact.png)、[SDK说明](./evidence/B4-final-gui-2026-11-21/webkit-g4-sdk-notice.png)、[分类不可用](./evidence/B4-final-gui-2026-11-21/webkit-g5-context-unavailable.png)。
+原始截图：分叉刷新（历史图片已清理）、审批预抢刷新（历史图片已清理）、原生滚动条（历史图片已清理）、HUD与队列（历史图片已清理）、phone多行（历史图片已清理）、pad多行（历史图片已清理）、压缩提示（历史图片已清理）、SDK说明（历史图片已清理）、分类不可用（历史图片已清理）。
 
 边界：使用合成HOME/日志与fake Codex stdio子进程；HTTP变体是合成的捕获形状记录，不声称真实模型HTTP捕获。phone/pad是WebKit设备仿真，不是物理设备；10条提示保留上限来自既有实际组件测试，视觉核验只确认最新一条。仍保留真实外部模型/慢网、实际command/file/permissions/dynamic图像、OAuth/远端MCP、物理音频/设备、Windows/Linux/最低Node等原未验边界，不扩大为跨平台全通过。所有自有临时浏览器和4个fixture均已停止。
 

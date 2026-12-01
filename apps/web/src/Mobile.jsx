@@ -799,7 +799,7 @@ class Mobile extends AppBase {
                     uploadingDrop={this.state.uploadingDrop}
                     onMobileOpenFile={this._handleMobileOpenFile}
                     onClearContextOptimistic={this.handleClearContextOptimistic}
-                    onUserMessageSent={this.handleUserMessageSent}
+                    onLaunchWorkspace={this.handleWorkspaceLaunch} onUserMessageSent={this.handleUserMessageSent}
                   />
                 </div>
           </>

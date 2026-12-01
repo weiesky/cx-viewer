@@ -1,0 +1,72 @@
+{
+  "root": "/var/folders/zp/vk_f0h8548b7tsnvgl258fdc0000gn/T/cxv-b13-ui-9N1WhP",
+  "port": 59236,
+  "appRoot": "/Users/sky/.npm-global/lib/node_modules/cx-viewer/packages/app/",
+  "results": [
+    {
+      "engine": "chromium",
+      "version": "158.0.8127.37",
+      "mode": "desktop",
+      "themeColor": "light",
+      "pageErrors": [],
+      "phase": "git"
+    },
+    {
+      "engine": "chromium",
+      "version": "158.0.8127.37",
+      "mode": "desktop",
+      "themeColor": "dark",
+      "pageErrors": [],
+      "phase": "git"
+    },
+    {
+      "engine": "chromium",
+      "version": "158.0.8127.37",
+      "mode": "narrow",
+      "themeColor": "light",
+      "pageErrors": [],
+      "phase": "git"
+    },
+    {
+      "engine": "chromium",
+      "version": "158.0.8127.37",
+      "mode": "narrow",
+      "themeColor": "dark",
+      "pageErrors": [],
+      "phase": "git"
+    },
+    {
+      "engine": "webkit",
+      "version": "26.6",
+      "mode": "desktop",
+      "themeColor": "light",
+      "pageErrors": [],
+      "phase": "git"
+    },
+    {
+      "engine": "webkit",
+      "version": "26.6",
+      "mode": "desktop",
+      "themeColor": "dark",
+      "pageErrors": [],
+      "phase": "git"
+    },
+    {
+      "engine": "webkit",
+      "version": "26.6",
+      "mode": "narrow",
+      "themeColor": "light",
+      "pageErrors": [],
+      "phase": "git"
+    },
+    {
+      "engine": "webkit",
+      "version": "26.6",
+      "mode": "narrow",
+      "themeColor": "dark",
+      "pageErrors": [],
+      "phase": "git"
+    }
+  ],
+  "externalModelRequests": 0
+}

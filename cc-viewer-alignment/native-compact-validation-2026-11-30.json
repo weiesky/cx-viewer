@@ -1,0 +1,324 @@
+{
+  "artifactRetention": {
+    "date": "2026-11-30",
+    "screenshotsRetainedInRepository": false,
+    "rawLogsRetainedInRepository": false,
+    "historicalPathsAndSha256Only": true,
+    "note": "Validation images and raw logs introduced by the unpublished branch were removed from its commits at user request. Counts, filenames and hashes describe historical runs, not retained raw files. See branch-artifact-cleanup-2026-11-30.md."
+  },
+  "recordedAt": "2026-11-30T11:44:08.743015+00:00",
+  "status": "manual-native-compaction-implemented-and-final-installed-validated",
+  "ccViewerBaseline": "d3c1f7fbf47c0424226acbe064ab4135e7ebe3cd",
+  "upstreamNoticeOrigin": "efc7f8eab199a04f3b8dcb660a5bfde593138f66",
+  "codexSource": {
+    "version": "0.169.0",
+    "tag": "rust-v0.169.0",
+    "commit": "d32063f96c2dff1dc96af839b3952abb6acfeda4"
+  },
+  "tests": {
+    "fullGroups": [
+      12,
+      7,
+      28,
+      856,
+      1775,
+      246
+    ],
+    "passed": 2924,
+    "failed": 0,
+    "skipped": 0,
+    "finalTargetedWebWithNativeCommandPrecedence": 182,
+    "build": true,
+    "boundaryFiles": 540,
+    "publishedSourceFiles": 605,
+    "stableTarballFiles": 630,
+    "finalTargetedWeb": 182,
+    "pidFixtureTargeted": 2,
+    "pidFixtureCommit": "a94f5f8",
+    "lastFullBeforeFixtureCorrectionFailed": 2,
+    "priorTargetedBackend": 60,
+    "priorTransportAndWebBeforeExactCommandCase": 210
+  },
+  "gui": [
+    {
+      "path": "cc-viewer-alignment/evidence/Native-compact-exec-installed-2026-11-30/result.json",
+      "transport": "exec",
+      "installed": true,
+      "configurations": 12,
+      "screenshots": 60,
+      "pageErrors": 0,
+      "externalModelRequests": 0,
+      "delayedModeHydration": true,
+      "sameNameSkillCollision": true
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/Native-compact-appserver-installed-2026-11-30/result.json",
+      "transport": "appserver",
+      "installed": true,
+      "configurations": 12,
+      "screenshots": 60,
+      "pageErrors": 0,
+      "externalModelRequests": 0,
+      "delayedModeHydration": true,
+      "sameNameSkillCollision": true
+    }
+  ],
+  "installation": {
+    "root": "/private/var/folders/zp/vk_f0h8548b7tsnvgl258fdc0000gn/T/cxv-b13-artifact-BmJ4UV",
+    "installed": "/private/var/folders/zp/vk_f0h8548b7tsnvgl258fdc0000gn/T/cxv-b13-artifact-BmJ4UV/install/node_modules/cx-viewer",
+    "version": "cx-viewer v1.2.0",
+    "filesByteIdentical": 829,
+    "packageVersion": "1.2.0",
+    "sha256": "b63bbbdb183667cd64abc85b728fffac18074f0c27e969210ba02c5dc285c4e4",
+    "globalInstallationChanged": false,
+    "postGuiAllFilesRechecked": 829
+  },
+  "realNativeExecution": "native-compact-execution-2026-11-30.json",
+  "realNativeExecutionSummary": {
+    "transports": [
+      "exec",
+      "appserver"
+    ],
+    "loopbackResponsesRequests": 10,
+    "externalModelRequests": 0,
+    "sameThreadAndSummaryUsedAfterwards": true,
+    "viewerHistoryPreserved": true,
+    "nativeConfigRead": {
+      "tokenLimit": 50000,
+      "scope": "total",
+      "fixtureOnlyNotProductDefault": true
+    },
+    "nativeStopAndContinuationBothTransports": true
+  },
+  "bannerCssSha256": "8a04eeaef2049dd4f67731c000a7606295940e792929e4090cae97dc065b38a3",
+  "logs": [
+    {
+      "path": "cc-viewer-alignment/evidence/Native-compact-logs-2026-11-30/cxv-compact-backend-tests-final.log",
+      "sha256": "4d4299089704f790c059b3183ab7e9fc8765ae36529ddf801af32084a5891b42"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/Native-compact-logs-2026-11-30/cxv-compact-backend-tests-final2.log",
+      "sha256": "900fefa3c23faddf21fd3bcc60f613b612594bb0213c9a5f0c823c708c4ab0d3"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/Native-compact-logs-2026-11-30/cxv-compact-backend-tests.log",
+      "sha256": "d46634045ff7376a3140d7b00fe9d0619f3fc72e10711979dadecd811bc08cbb"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/Native-compact-logs-2026-11-30/cxv-compact-exec-debug.log",
+      "sha256": "f4953371c186d34fd1ca01821fdda3bfb9e2a9d2bb69059f775e80462559cd88"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/Native-compact-logs-2026-11-30/cxv-compact-final-boundaries.log",
+      "sha256": "320fd0421c91bbb2587faf8dd9f0b71ee764f511d51c57a988f56ef3ef15e29d"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/Native-compact-logs-2026-11-30/cxv-compact-gui-appserver-final.log",
+      "sha256": "d4024f5b652876a7d01aa2572a99f3a6f9bd2873a18c3c86022a37950b05e889"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/Native-compact-logs-2026-11-30/cxv-compact-gui-before-progress.log",
+      "sha256": "ac0a60587e68a474f11cfda2462d472a28bc63f277b4168baa632c4426646f42"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/Native-compact-logs-2026-11-30/cxv-compact-gui-exec-final.log",
+      "sha256": "b9ac92dce974e78dcea93c64ffa6ee66e9e98f10b9cdc4048d4c046eeccecb66"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/Native-compact-logs-2026-11-30/cxv-compact-hydration-red.log",
+      "sha256": "85a25203b62ef8a295bf4436780f5c6f2d829e05b4ff0ff81dd036bdc2297011"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/Native-compact-logs-2026-11-30/cxv-compact-installed-appserver-before-control-frame.log",
+      "sha256": "b068d13a367507e03c624b06d386ed7174f81b4e7bcf105e814ac40c927012b3"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/Native-compact-logs-2026-11-30/cxv-compact-installed-appserver-before-hydration.log",
+      "sha256": "05a2d2090f2be38d2f73c9c1b192be1d1e41545fd36303ab805c0d4eae8d198c"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/Native-compact-logs-2026-11-30/cxv-compact-installed-appserver-hydration-final.log",
+      "sha256": "826c6dcbad7c1903e0ef979cab8e1bd612becc1474cbde1120bbaf59f91af7fd"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/Native-compact-logs-2026-11-30/cxv-compact-installed-appserver.log",
+      "sha256": "b068d13a367507e03c624b06d386ed7174f81b4e7bcf105e814ac40c927012b3"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/Native-compact-logs-2026-11-30/cxv-compact-installed-artifact-final.log",
+      "sha256": "0f1372496bd3b6a2e1c00c845779aaf8d789142a9423c9ad61d86e42e90039aa"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/Native-compact-logs-2026-11-30/cxv-compact-installed-artifact.log",
+      "sha256": "c27f3feb5426cbc7a54b98ff480a749463a25c8fc5ae275c0c2285b43efb92e0"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/Native-compact-logs-2026-11-30/cxv-compact-installed-exec-before-control-frame.log",
+      "sha256": "d2030c7450b8626e5b0a3f3998a6dc7cf136aaec769864965bc438547629f197"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/Native-compact-logs-2026-11-30/cxv-compact-installed-exec-before-hydration.log",
+      "sha256": "54aab46b85c339c2bac5f9234997e969e5b48dfea761c7123c53ac9b07c71194"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/Native-compact-logs-2026-11-30/cxv-compact-installed-exec-hydration-final.log",
+      "sha256": "a0edd64666a4f2402a48c5216b3f1528000084f976262a8154e185acd6684fcc"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/Native-compact-logs-2026-11-30/cxv-compact-installed-exec.log",
+      "sha256": "d2030c7450b8626e5b0a3f3998a6dc7cf136aaec769864965bc438547629f197"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/Native-compact-logs-2026-11-30/cxv-compact-installed-hydration-final.log",
+      "sha256": "a524aa20efa0347c02ccea46cbf163d2fa4f82ca0742316b988c0d108832b228"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/Native-compact-logs-2026-11-30/cxv-compact-native-execution-final.log",
+      "sha256": "79f4007e5dc5aebdb846cd9bcd1ff930c40c18c00dc7f6a5b95b255575103064"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/Native-compact-logs-2026-11-30/cxv-compact-native-execution.log",
+      "sha256": "522fb5bccf4cf8c8b72e5e1f4fbd0590b887bd96667e10ebda62f3131ff2743e"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/Native-compact-logs-2026-11-30/cxv-compact-native-stop.log",
+      "sha256": "8adec6a8414cf9764ce83382668f03e029c9fb166c61d8306a10d404abd72d88"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/Native-compact-logs-2026-11-30/cxv-compact-pid-race-green-final.log",
+      "sha256": "0ae3a9add5492623687ba13de5d677410d78b5699d89d09250a65d37a1678c06"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/Native-compact-logs-2026-11-30/cxv-compact-pid-race-green.log",
+      "sha256": "7fa3a1267f448a1c2b1a88a389093921ee945c151f51d061107fcd4c5f975a47"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/Native-compact-logs-2026-11-30/cxv-compact-release-check-delivery-control.log",
+      "sha256": "b1d585cb0fd587a3faaf8ff089fd6f89dce9db509be3c0f2661c78ad12820ed6"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/Native-compact-logs-2026-11-30/cxv-compact-release-check-delivery.log",
+      "sha256": "a6641052726769eab7b34064df6bd6b87d1151735bf79a03a3b164def3ae4cb2"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/Native-compact-logs-2026-11-30/cxv-compact-release-check-final-verified.log",
+      "sha256": "4066d9c9a6a4f45df4292f25b1afa774d0226dbd0a2a577032bfc26ae64cd6f6"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/Native-compact-logs-2026-11-30/cxv-compact-release-check-final.log",
+      "sha256": "0e414e2a1d83c217368fd74015ac5453a0c78bb899155a397d88c49fd8262e6d"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/Native-compact-logs-2026-11-30/cxv-compact-release-check-hydration-final.log",
+      "sha256": "81fcff815db3b394d85bb4fb7533428ef65ff71393529ee8204a9bc54f2a5fc2"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/Native-compact-logs-2026-11-30/cxv-compact-release-check.log",
+      "sha256": "9bb2168e054bfb01f619a042855bda19af38cfc6d2863f94ed4161959e928fa2"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/Native-compact-logs-2026-11-30/cxv-compact-transport-green.log",
+      "sha256": "4f89cf50980e1e62df0d147f2a8cdcccf2928f8ab31de1c20e83d8a6cea89a57"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/Native-compact-logs-2026-11-30/cxv-compact-transport-red.log",
+      "sha256": "a7586a5e4238c9814c6aaac59ae4d5783ef5cded68f3d9b802405f8cd1c75049"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/Native-compact-logs-2026-11-30/cxv-compact-web-hydration-green.log",
+      "sha256": "ffbe6c6c0ffad01b9d63a6a3ef861ed8fbc1e19a0d4a9124cd6dafd7dcd840d7"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/Native-compact-logs-2026-11-30/cxv-compact-web-native-controls.log",
+      "sha256": "591f5596b02bcb828fec3031f47117ce5ca96f683245e9ab326d139059cc455c"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/Native-compact-logs-2026-11-30/cxv-compact-web-tests-final.log",
+      "sha256": "40fd893b964e9b7066bdd3c219872c590312e1da68aa8c3648ba53b4fbe36400"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/Native-compact-logs-2026-11-30/cxv-compact-web-tests.log",
+      "sha256": "84e3fc83418b2d5835792e32c693014dffa5ea51cd3af727fb55e45b7e8c30e6"
+    }
+  ],
+  "scope": {
+    "manualCompact": true,
+    "automaticCompactionOwnedByCodex": true,
+    "automaticConfigInherited": true,
+    "thresholdEditorAdded": false,
+    "thresholdEditorQuestionUnanswered": true,
+    "transportChanged": false,
+    "globalConfigChanged": false,
+    "version": "1.2.0",
+    "pushed": false,
+    "published": false,
+    "userInstancesRestarted": false,
+    "oldArchivesChanged": false,
+    "baselineAllComplete": false,
+    "dedicatedControlFrame": true
+  },
+  "priorFailures": [
+    "exec completion notice blocked by old appserver-only guard",
+    "fake exec working-directory simulation",
+    "direct test invocation without CXV_TEST left watcher alive; isolated runners stopped and correct package environment used",
+    "test assigned getter instead of fixture socket",
+    "initial GUI expected a shell-specific progress card; existing notice row reused for actual compact progress",
+    "owned compact progress cleared by first CLI-mode hydration: reproduced and fixed with exact thread ID guard",
+    "two existing PID fixtures exposed empty-file reads under load; a94f5f8 atomically publishes PID files, 2/2 actual process tests and final full pass"
+  ],
+  "unverified": [
+    "active user GUI",
+    "Electron native GUI",
+    "Windows",
+    "physical devices",
+    "ordinary PTY actual compaction this iteration",
+    "external real model",
+    "automatic threshold firing time",
+    "older unsupported native Codex versions"
+  ],
+  "priorGuiRuns": [
+    {
+      "path": "cc-viewer-alignment/evidence/Native-compact-appserver-2026-11-30",
+      "configurations": 8,
+      "screenshots": 40,
+      "notFinalCodeValidation": true
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/Native-compact-appserver-installed-before-control-frame-2026-11-30",
+      "configurations": 12,
+      "screenshots": 60,
+      "notFinalCodeValidation": true
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/Native-compact-appserver-installed-before-hydration-guard-2026-11-30",
+      "configurations": 12,
+      "screenshots": 60,
+      "notFinalCodeValidation": true
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/Native-compact-exec-2026-11-30",
+      "configurations": 8,
+      "screenshots": 40,
+      "notFinalCodeValidation": true
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/Native-compact-exec-before-progress-feedback-2026-11-30",
+      "configurations": 0,
+      "screenshots": 1,
+      "notFinalCodeValidation": true
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/Native-compact-exec-installed-before-control-frame-2026-11-30",
+      "configurations": 12,
+      "screenshots": 60,
+      "notFinalCodeValidation": true
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/Native-compact-exec-installed-before-hydration-guard-2026-11-30",
+      "configurations": 12,
+      "screenshots": 60,
+      "notFinalCodeValidation": true
+    }
+  ],
+  "implementationCommit": "c1580e8"
+}

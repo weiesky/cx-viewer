@@ -276,7 +276,7 @@
 - E30本地`2d26452`。E31普通队列UI验收中，真实Codex0.169收到自有本机SSE回复，但网页会话区为空；追bridge→V2→normalize→isMainAgent/shouldExclude，证实合成turn沿用真实api.openai.com URL，命中B2已有Master传输veto。假SDK fixture的codex://地址未覆盖此问题，旧测试不能代替实际CLI证据。
 - 用户通过提问工具明确选择：合成AppServer会话使用`codex://app-server/turn`，真实HTTP继续Master。仅改原生合成turn producer，删除不再使用的URL拼装与imports；codex事件清洗保留新turn的原生主/子agent身份。未放宽原HTTP过滤、未改变请求路由、未迁改历史记录或UI布局。该笔为原生差异适配，对应原PTY/输入基线`eb2e9703a2`，不把此修复当整条混合提交完成。
 - 91/91、0skip：完整bridge、双实例protocol进程、native projection、frontend分类回归，`/tmp/cxv-b7-e31a-final-tests.log`。新增实际producer输出→MainAgent谓词/只读投影断言及原HTTP仍排除；原subagent/title测试保持。首次断言选中另一现有root fixture，其答文为root answer，纠正测试期望后全通过。
-- 专用真实CLI新HOME/CODEX_HOME、自有本机HTTP/SSE模型服务，Chromium159实际Enter→Codex0.169→本机POST→原生agentMessage→网页用户/助手各一行；原生辅助标题独立过滤。见[原生回执](./B7-E31a-native-transcript.json)、[截图](./B7-native-transcript/chromium-native-reply.png)。本机服务仅返回合成文本，不声称外部模型、工具或技能执行已验。
+- 专用真实CLI新HOME/CODEX_HOME、自有本机HTTP/SSE模型服务，Chromium159实际Enter→Codex0.169→本机POST→原生agentMessage→网页用户/助手各一行；原生辅助标题独立过滤。见[原生回执](./B7-E31a-native-transcript.json)、截图（历史图片已清理）。本机服务仅返回合成文本，不声称外部模型、工具或技能执行已验。
 - 之前夹具`CXV_TEST=1`使proxy跳过interceptor/profile初始化，dummy key的默认外部请求超时；loopback global URL又被既有readOriginal过滤，均为失败尝试不计通过。修正夹具为实际初始化后请求均到本机profile。按捕获身份先后回收自有父27356/64466/21324/41962及其3/3/4/3后代，残留0；生产7008/PID72817保持。新自有fixture仍运行供E31后续验证。
 - 普通队列UI仍未提交/未验完，74候选与最终整体验收继续，B7未完成。本节所在独立commit为本地实现映射。
 

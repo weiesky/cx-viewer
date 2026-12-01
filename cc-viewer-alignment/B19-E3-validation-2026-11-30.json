@@ -1,0 +1,100 @@
+{
+  "artifactRetention": {
+    "date": "2026-11-30",
+    "screenshotsRetainedInRepository": false,
+    "rawLogsRetainedInRepository": false,
+    "historicalPathsAndSha256Only": true,
+    "note": "Validation images and raw logs introduced by the unpublished branch were removed from its commits at user request. Counts, filenames and hashes describe historical runs, not retained raw files. See branch-artifact-cleanup-2026-11-30.md."
+  },
+  "recordedAt": "2026-11-30T10:35:48.111Z",
+  "status": "B19-E3-contracts-complete-native-GUI-unavailable",
+  "upstream": "b8d5924bc016f299dbfa13ef9cffb45e9111348c",
+  "tests": {
+    "passed": 12,
+    "failed": 0,
+    "skipped": 0,
+    "initialActualRegressions": 3,
+    "initialUnchangedPasses": 2,
+    "build": true,
+    "boundaryFiles": 540,
+    "publishedSourceFiles": 605,
+    "stableTarballFiles": 630,
+    "fullSuiteNotRepeated": true
+  },
+  "assembledRuntime": [
+    {
+      "source": "apps/electron/electron/main.js",
+      "assembled": "packages/app/electron/main.js",
+      "sha256": "d4900b015b7448961b90e9710e427f8feb65df92c71737c2aecaf48bc764da53"
+    },
+    {
+      "source": "apps/electron/electron/tab-content-preload.js",
+      "assembled": "packages/app/electron/tab-content-preload.js",
+      "sha256": "dc97d1812d2a31e35382600271d0b7082ef833eef9d705f58ccf7aec98a814af"
+    },
+    {
+      "source": "apps/electron/electron/tab-worker.js",
+      "assembled": "packages/app/electron/tab-worker.js",
+      "sha256": "5d720ddfaf2338cd8518778134d15c410e741934ea0ef6c685288e7805f902db"
+    }
+  ],
+  "electronAttempt": {
+    "command": "pnpm --filter @cxv/electron exec electron --version",
+    "exitCode": 1,
+    "moduleVersion": "35.7.5",
+    "error": "native Electron executable missing",
+    "guiVerified": false,
+    "requiredEnvironment": "matching native Electron runtime plus isolated HOME/CODEX_HOME and controlled Codex",
+    "expected": "tab IPC opens or reuses another directory tab; current root unchanged; bad paths do not create tabs; worker records registry before PTY/ready"
+  },
+  "logs": [
+    {
+      "path": "cc-viewer-alignment/evidence/B19-electron-launch-2026-11-30/cxv-b19-e3-red.log",
+      "sha256": "3f2e4169ba6d9b21c0034d7b3c6f0927d67e72a98808bc2676cd2465b5b2ce01"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B19-electron-launch-2026-11-30/cxv-b19-e3-tests.log",
+      "sha256": "ee5ec197180541f530c8ca29af8c992141d0ea1a9ca9af3ed144c6c017aa09e3"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B19-electron-launch-2026-11-30/cxv-b19-e3-build.log",
+      "sha256": "c95b9c7208de4a12dd673d5e39989f1ff7118255bdd42db215d8ab56d294c6b4"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B19-electron-launch-2026-11-30/cxv-b19-e3-boundary.log",
+      "sha256": "fb3a4b686f2eed62f819e2614a4c292905e77c3b1ce18e3fcdcd5ff7922140f7"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B19-electron-launch-2026-11-30/cxv-b19-e3-source.log",
+      "sha256": "f941c33c988f7890d1780f2d9ddc3c8e3abd4b34d1f8fc4fa1e951892a339636"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B19-electron-launch-2026-11-30/cxv-b19-e3-tarball.log",
+      "sha256": "ca2c7af67dd0b6023a7d442e42364920cbfaf9bb14c50ae9b2abf03da0e25bf1"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B19-electron-launch-2026-11-30/cxv-b19-e3-electron-attempt.log",
+      "sha256": "1f8ada5681550233800d1f700ee82b65d2990934b21809675f6e350d15b258dd"
+    }
+  ],
+  "scope": {
+    "version": "1.2.0",
+    "B19Complete": false,
+    "folderMenuEnabled": false,
+    "forceNewEnabled": false,
+    "D2Unchanged": true,
+    "pushed": false,
+    "published": false,
+    "userInstancesRestarted": false,
+    "globalCodexConfigChanged": false,
+    "oldArchivesChanged": false,
+    "userElectronInstallationChanged": false
+  },
+  "unverified": [
+    "Electron native GUI",
+    "Windows",
+    "active GUI",
+    "physical devices"
+  ],
+  "implementationCommit": "5b1b942"
+}

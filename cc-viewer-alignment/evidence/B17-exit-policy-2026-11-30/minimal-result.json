@@ -1,0 +1,53 @@
+{
+  "noProductCode": true,
+  "externalRequests": 0,
+  "results": [
+    {
+      "engine": "webkit",
+      "version": "26.6",
+      "kind": "direct",
+      "reloads": 4,
+      "errors": [],
+      "messages": [
+        "CAUGHT",
+        "CAUGHT",
+        "CAUGHT",
+        "CAUGHT"
+      ]
+    },
+    {
+      "engine": "webkit",
+      "version": "26.6",
+      "kind": "deferred",
+      "reloads": 4,
+      "errors": [
+        "/127.0.0.1:64685/read due to access control checks.",
+        "/127.0.0.1:64685/read due to access control checks.",
+        "/127.0.0.1:64685/read due to access control checks.",
+        "/127.0.0.1:64685/read due to access control checks."
+      ],
+      "messages": [
+        "CAUGHT",
+        "CAUGHT",
+        "CAUGHT",
+        "CAUGHT"
+      ]
+    },
+    {
+      "engine": "chromium",
+      "version": "158.0.8127.37",
+      "kind": "direct",
+      "reloads": 4,
+      "errors": [],
+      "messages": []
+    },
+    {
+      "engine": "chromium",
+      "version": "158.0.8127.37",
+      "kind": "deferred",
+      "reloads": 4,
+      "errors": [],
+      "messages": []
+    }
+  ]
+}

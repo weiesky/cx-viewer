@@ -87,6 +87,9 @@ async function launch({ path: projectPath, extraArgs = [], codexPath, isNpmVersi
   const { initForWorkspace } = await importAbs(runtimeFile('interceptor.js'));
   const result = initForWorkspace(projectPath, { forceNew: false });
 
+  const { registerWorkspace } = await importAbs(runtimeFile('workspace-registry.js'));
+  await registerWorkspace(projectPath);
+
   // 7b. Mark workspace as launched so React app shows chat view instead of workspace selector
   serverMod.setWorkspaceLaunched(true);
 

@@ -8,12 +8,12 @@
 
 .proxyChip {
   border-radius: 12px;
-  background: var(--border-secondary);
-  border: 1px solid var(--border-light);
+  background: transparent;
+  border: 1px solid transparent;
   color: var(--text-tertiary);
   font-size: 12px;
   cursor: pointer;
-  transition: color 0.2s, border-color 0.2s;
+  transition: color 0.2s, border-color 0.2s, background-color 0.2s;
   margin-inline-end: 0;
   max-width: 100%;
   overflow: hidden;
@@ -21,15 +21,16 @@
   white-space: nowrap;
 }
 .proxyChip:hover {
+  background: var(--border-secondary);
+  border-color: var(--border-light);
   color: var(--text-secondary);
-  border-color: var(--text-disabled);
 }
 
 /* Preserve the original SDK pill geometry in its existing composer slot. */
 .sdkChip {
   border-radius: 12px;
-  background: var(--border-secondary);
-  border: 1px solid var(--border-light);
+  background: transparent;
+  border: 1px solid transparent;
   color: var(--text-tertiary);
   font-size: 12px;
   cursor: default;

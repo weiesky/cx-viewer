@@ -53,6 +53,15 @@ For SDK mode, `cxv --sdk` keeps the existing exec transport. To opt into the
 native App Server transport, use `cxv --sdk --sdk-transport=appserver` (tested
 with Codex CLI 0.169.0). The selection also applies to workspaces opened from
 that viewer; `--sdk-transport=exec` selects the original transport explicitly.
+In an idle SDK conversation, send `/compact` to compact the current native
+thread. Both transports preserve the conversation and support Stop during
+compaction; pending replies or queued inputs must finish first. The command
+accepts no arguments or attachments. This control path is tested with Codex
+CLI 0.169.0. Automatic compaction follows Codex's effective configuration,
+including `model_auto_compact_token_limit` and
+`model_auto_compact_token_limit_scope`; existing `-c` overrides apply without
+changing global configuration files.
+
 Native mode supports model, cwd, sandbox, approval, `-c` TOML overrides,
 search and feature flags. It currently rejects profile, image-input and
 `--add-dir` options; configure writable roots in Codex instead. Use `--` before

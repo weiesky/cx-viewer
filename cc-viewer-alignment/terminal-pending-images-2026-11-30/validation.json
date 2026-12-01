@@ -1,0 +1,102 @@
+{
+  "artifactRetention": {
+    "date": "2026-11-30",
+    "screenshotsRetainedInRepository": false,
+    "rawLogsRetainedInRepository": false,
+    "historicalPathsAndSha256Only": true,
+    "note": "Validation images and raw logs introduced by the unpublished branch were removed from its commits at user request. Counts, filenames and hashes describe historical runs, not retained raw files. See branch-artifact-cleanup-2026-11-30.md."
+  },
+  "date": "2026-11-30",
+  "implementation": "2fc7b00",
+  "base": "3a0e55f",
+  "upstream": "d3c1f7fbf47c0424226acbe064ab4135e7ebe3cd",
+  "nativeCodex": "0.169.0",
+  "tests": {
+    "targeted": 1,
+    "componentAndClipboard": 183,
+    "failed": 0,
+    "skipped": 0
+  },
+  "build": "passed",
+  "boundaries": {
+    "files": 540,
+    "violations": 0
+  },
+  "sourceGate": {
+    "files": 605,
+    "status": "passed"
+  },
+  "native": {
+    "browser": "Chromium 156.0.8078.4",
+    "alternateScreen": true,
+    "bracketedPaste": true,
+    "singleImage": true,
+    "twoImages": true,
+    "firstEnterSubmits": false,
+    "secondEnterHasNativeInputImages": true,
+    "pageErrors": 0,
+    "externalModelRequests": 0,
+    "finalLoopbackRequestCount": 6,
+    "requests": [
+      {
+        "endpoint": "/v1/responses",
+        "lastUserContentTypes": [
+          "input_image",
+          "input_text"
+        ]
+      },
+      {
+        "endpoint": "/v1/responses",
+        "lastUserContentTypes": [
+          "input_text"
+        ]
+      },
+      {
+        "endpoint": "/v1/responses",
+        "lastUserContentTypes": [
+          "input_image",
+          "input_image",
+          "input_text"
+        ]
+      },
+      {
+        "endpoint": "/v1/responses",
+        "lastUserContentTypes": [
+          "input_text"
+        ]
+      },
+      {
+        "endpoint": "/v1/responses",
+        "lastUserContentTypes": [
+          "input_image",
+          "input_image",
+          "input_text"
+        ]
+      },
+      {
+        "endpoint": "/v1/responses",
+        "lastUserContentTypes": [
+          "input_text"
+        ]
+      }
+    ]
+  },
+  "limits": [
+    "No active user instance operated or restarted",
+    "No WebKit/Electron/Windows/physical-device runtime verification",
+    "No full repository suite or package publication",
+    "Virtual-key Enter path unchanged"
+  ],
+  "attempts": [
+    "Sandbox process inspection failed with EPERM; repeated the isolated fixture with approved escalation",
+    "Original temporary Playwright installation was incomplete; installed tools under /tmp and used existing Chromium executable",
+    "First multi-image probe counted all historical images; corrected it to assert the newest user message has two input_image items"
+  ],
+  "evidence": {
+    "result.json": "facb20c88fff7da26f1b65e68fa89095bbe3d5805dd0bf22621a2f0b632e201f",
+    "multiple-result.json": "9aded1373a99d3dd1e8f2235e25bf97f1c79c4cf3b06feb23d500efdc5a9d17d"
+  },
+  "removedArtifactSha256": {
+    "staged.png": "4cc58621e6317d00f64642c9499e228a75a2bb5c90d19a217dc5872667972d3e"
+  }
+}

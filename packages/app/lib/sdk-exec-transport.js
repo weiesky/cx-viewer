@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { createSdkExecContextReader } from './sdk-exec-context.js';
 import { createCodexAppServerClient } from './codex-appserver-client.js';
-import { serializeAppServerConfig } from './sdk-appserver-transport.js';
+import { createSdkAppServerTransport, serializeAppServerConfig } from './sdk-appserver-transport.js';
 
 const SDK_EXEC_LAUNCHER = fileURLToPath(new URL('./sdk-exec-launcher.sh', import.meta.url));
 const SDK_EXEC_RUNNER = fileURLToPath(new URL('./sdk-exec-runner.mjs', import.meta.url));
@@ -39,6 +39,25 @@ export function createSdkExecTransport({ Codex, cwd, instanceKey, codexPath, cod
   }
   let thread = null;
   let pendingServiceTier = threadOptions.serviceTier;
+  function withContext(streamed, { signal, startedAt, close } = {}) {
+    return { events: (async function* () {
+        let reader, context, revision;
+        try {
+          for await (const event of streamed.events) {
+            if (event.type === 'thread.started' && !reader) reader = contextReaderFactory({
+              threadId: event.thread_id, cwd, codexPath: executable, env: options.env, startedAt, signal });
+            // Publish thread ownership before the first context update.
+            if (event.type === 'thread.started') { yield event; continue; }
+            context = await reader?.read({ complete: event.type === 'turn.completed' });
+            const next = context && JSON.stringify(context);
+            if (next && next !== revision) { revision = next; yield { type: 'context.updated', ...context }; }
+            yield event.type === 'turn.completed'
+              ? { ...event, context_usage: context?.usage || null, context_window: context?.context_window ?? null }
+              : event;
+          }
+        } finally { await reader?.close(); await close?.(); }
+      })() };
+  }
   return {
     get threadId() { return thread?.id || null; },
     setModel(model, reasoningEffort, serviceTier) {
@@ -52,6 +71,22 @@ export function createSdkExecTransport({ Codex, cwd, instanceKey, codexPath, cod
       // The public SDK captures options on Thread construction. Resume the same
       // native thread with fresh options; never replay its accumulated messages.
       if (thread) thread = thread.id ? codex.resumeThread(thread.id, threadOptions) : null;
+    },
+    async compactStreamed({ signal, threadId } = {}) {
+      const resumeId = thread?.id || threadId;
+      if (!resumeId) throw new Error('Compaction requires an existing thread');
+      // A short-lived control client changes this exact native thread only.
+      // Subsequent prompts still use exec resume and its compacted rollout.
+      const control = createSdkAppServerTransport({ cwd, instanceKey, codexPath: executable,
+        codexOptions: { ...activeOptions, env: options.env }, threadOptions, proxyPort });
+      if (threadOptions.model || threadOptions.modelReasoningEffort || pendingServiceTier !== undefined) {
+        control.setModel(threadOptions.model, threadOptions.modelReasoningEffort, pendingServiceTier);
+      }
+      try {
+        const startedAt = Date.now();
+        const stream = await control.compactStreamed({ signal, threadId: resumeId });
+        return withContext(stream, { signal, startedAt, close: () => control.stop() });
+      } catch (error) { await control.stop(); throw error; }
     },
     async runStreamed(text, { signal, threadId }) {
       const resumeId = thread?.id || threadId;
@@ -79,23 +114,7 @@ export function createSdkExecTransport({ Codex, cwd, instanceKey, codexPath, cod
         : codex.startThread(threadOptions);
       const startedAt = Date.now();
       const streamed = await thread.runStreamed(text, { signal });
-      return { events: (async function* () {
-        let reader, context, revision;
-        try {
-          for await (const event of streamed.events) {
-            if (event.type === 'thread.started' && !reader) reader = contextReaderFactory({
-              threadId: event.thread_id, cwd, codexPath: executable, env: options.env, startedAt, signal });
-            // Publish thread ownership before the first context update.
-            if (event.type === 'thread.started') { yield event; continue; }
-            context = await reader?.read({ complete: event.type === 'turn.completed' });
-            const next = context && JSON.stringify(context);
-            if (next && next !== revision) { revision = next; yield { type: 'context.updated', ...context }; }
-            yield event.type === 'turn.completed'
-              ? { ...event, context_usage: context?.usage || null, context_window: context?.context_window ?? null }
-              : event;
-          }
-        } finally { await reader?.close(); }
-      })() };
+      return withContext(streamed, { signal, startedAt });
     },
   };
 }

@@ -1,0 +1,57 @@
+{
+  "recordedAt": "2026-11-30T09:14:04.042Z",
+  "status": "prerequisite-only",
+  "upstream": [
+    "bdf4257f55068693dff10012291abf8a75fe5b4c",
+    "495931dfb0f081032b0137bfed27f5932c17e917"
+  ],
+  "tests": {
+    "passed": 16,
+    "failed": 0,
+    "skipped": 0,
+    "boundaryFiles": 537,
+    "publishedSourceFiles": 605,
+    "log": "/tmp/cxv-b14-e1-tests-final.log",
+    "initialOracleFailure": "localeCompare file ordering; corrected set/directory-order oracle, product sort unchanged"
+  },
+  "runtime": {
+    "root": "/var/folders/zp/vk_f0h8548b7tsnvgl258fdc0000gn/T/cxv-b14-memory-G6Azwo",
+    "port": 54967,
+    "existingNativeOverviewAndDetail": true,
+    "filteredDirectoryMetadata": true,
+    "rawMemoryRejected": true,
+    "hostileOriginRejected": true,
+    "filesUnchanged": true,
+    "externalModelRequests": 0,
+    "browserEntryEnabled": false
+  },
+  "initialRuntimeFailure": "HTTP client used against fixture auto-HTTPS; fixture corrected to real CLI HTTP mode without product TLS changes",
+  "sourceSha256": "2990ebe8aef6357febf356b6666057a21eddd1aa7267556175dfda830e7b1d4d",
+  "scope": {
+    "browserEntryEnabled": false,
+    "memoryTargetEnabled": false,
+    "writeOperationsEnabled": false,
+    "missingDirectoryCreated": false,
+    "userInstanceRestarted": false,
+    "globalConfigChanged": false
+  },
+  "pending": "B14 operation-scope choice and browser/target integration",
+  "productionInstalledVerification": {
+    "artifactSha256": "066f4dcd9afdd53297ea4cb321b9a0c3ba71b93a89192348153f4c6d6014b973",
+    "filesByteIdentical": 829,
+    "runtime": {
+      "root": "/var/folders/zp/vk_f0h8548b7tsnvgl258fdc0000gn/T/cxv-b14-memory-dVdZDT",
+      "port": 62313,
+      "appRoot": "/private/var/folders/zp/vk_f0h8548b7tsnvgl258fdc0000gn/T/cxv-b13-artifact-JvYJc6/install/node_modules/cx-viewer/",
+      "existingNativeOverviewAndDetail": true,
+      "filteredDirectoryMetadata": true,
+      "rawMemoryRejected": true,
+      "hostileOriginRejected": true,
+      "filesUnchanged": true,
+      "externalModelRequests": 0,
+      "browserEntryEnabled": false
+    },
+    "log": "/tmp/cxv-b14-e1-native-installed.log",
+    "browserEntryEnabled": false
+  }
+}

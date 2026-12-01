@@ -39,7 +39,7 @@
 | HTTP SSE | 4 场均额外连接真实 `/events`，在无后续事件时验证回放当前实例的 partial output |
 | 实际 Codex | 本机 Codex CLI 0.169.0 + 官方 SDK，exec/AppServer 各一轮，真实执行共 6 次 shell（每轮第二次 exit 1）；各 4 个 loopback Responses 请求、9 个进度帧，每次 start 均在规范 MainAgent 前可见，最终记录各一次；0 外部模型请求，无真实凭据读取 |
 
-浏览器[结果](./evidence/SDK-live-tools-2026-11-24/result.json)、[运行中](./evidence/SDK-live-tools-2026-11-24/chromium-desktop-running.png)、[最终条目前三步状态](./evidence/SDK-live-tools-2026-11-24/chromium-desktop-settled-before-final.png)、[最终替换](./evidence/SDK-live-tools-2026-11-24/chromium-desktop-canonical.png)；真实 Codex [回执](./SDK-live-tools-native-2026-11-24.json)。完整机器索引见[验证 JSON](./SDK-live-tools-2026-11-24.json)。
+浏览器[结果](./evidence/SDK-live-tools-2026-11-24/result.json)、运行中（历史图片已清理）、最终条目前三步状态（历史图片已清理）、最终替换（历史图片已清理）；真实 Codex [回执](./SDK-live-tools-native-2026-11-24.json)。完整机器索引见[验证 JSON](./SDK-live-tools-2026-11-24.json)。
 
 首次失败均保留：Web 回归先暴露 text-only 与首轮空面板问题，修复后通过；第一次全量因根进程自定义 CXV_LOG_DIR 与 content 既有测试默认日志根预期冲突而失败，清除该根级环境、保留各 workspace 自身测试环境后全量通过，未为它修改产品；GUI 初始缺浏览器缓存路径、随后 fixture 错用 process.cwd 而非 SDK --cd，补齐测试环境后通过；原生探针首跑缺少自有 CODEX_HOME 目录，创建后双 transport 通过。初始 fixture 错误截图单独标记，不计入通过截图。GUI stopViewer 的既有 Stats worker code 1 关闭日志保留，不作为新产品故障或静默删除。
 

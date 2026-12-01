@@ -1,0 +1,267 @@
+{
+  "artifactRetention": {
+    "date": "2026-11-30",
+    "screenshotsRetainedInRepository": false,
+    "rawLogsRetainedInRepository": false,
+    "historicalPathsAndSha256Only": true,
+    "note": "Validation images and raw logs introduced by the unpublished branch were removed from its commits at user request. Counts, filenames and hashes describe historical runs, not retained raw files. See branch-artifact-cleanup-2026-11-30.md."
+  },
+  "recordedAt": "2026-11-30T10:29:47.794Z",
+  "status": "B19-E2-complete-B19-not-complete",
+  "upstream": "b8d5924bc016f299dbfa13ef9cffb45e9111348c",
+  "tests": {
+    "passed": 165,
+    "failed": 0,
+    "skipped": 0,
+    "build": true,
+    "boundaryFiles": 540,
+    "publishedSourceFiles": 605,
+    "stableTarballFiles": 630,
+    "fullSuiteNotRepeated": true
+  },
+  "gui": {
+    "path": "cc-viewer-alignment/evidence/B19-picker-launch-2026-11-30",
+    "root": "/var/folders/zp/vk_f0h8548b7tsnvgl258fdc0000gn/T/cxv-b13-ui-TDLQVt",
+    "port": 49705,
+    "appRoot": "/Users/sky/.npm-global/lib/node_modules/cx-viewer/packages/app/",
+    "results": [
+      {
+        "engine": "chromium",
+        "version": "158.0.8127.37",
+        "mode": "desktop",
+        "themeColor": "light",
+        "pageErrors": [],
+        "phase": "launch",
+        "realHttpLaunch": true,
+        "nativeInstanceNavigation": true,
+        "failedLaunchKeptPicker": true,
+        "codexHistoryArgs": true,
+        "sameCwdReused": true,
+        "otherSessionPreserved": true,
+        "electronGui": false
+      },
+      {
+        "engine": "chromium",
+        "version": "158.0.8127.37",
+        "mode": "desktop",
+        "themeColor": "dark",
+        "pageErrors": [],
+        "phase": "launch",
+        "realHttpLaunch": true,
+        "nativeInstanceNavigation": true,
+        "failedLaunchKeptPicker": true,
+        "codexHistoryArgs": true,
+        "sameCwdReused": true,
+        "otherSessionPreserved": true,
+        "electronGui": false
+      },
+      {
+        "engine": "chromium",
+        "version": "158.0.8127.37",
+        "mode": "pad",
+        "themeColor": "light",
+        "pageErrors": [],
+        "phase": "launch",
+        "realHttpLaunch": true,
+        "nativeInstanceNavigation": true,
+        "failedLaunchKeptPicker": true,
+        "codexHistoryArgs": true,
+        "sameCwdReused": true,
+        "otherSessionPreserved": true,
+        "electronGui": false
+      },
+      {
+        "engine": "chromium",
+        "version": "158.0.8127.37",
+        "mode": "pad",
+        "themeColor": "dark",
+        "pageErrors": [],
+        "phase": "launch",
+        "realHttpLaunch": true,
+        "nativeInstanceNavigation": true,
+        "failedLaunchKeptPicker": true,
+        "codexHistoryArgs": true,
+        "sameCwdReused": true,
+        "otherSessionPreserved": true,
+        "electronGui": false
+      },
+      {
+        "engine": "chromium",
+        "version": "158.0.8127.37",
+        "mode": "phone",
+        "themeColor": "light",
+        "pageErrors": [],
+        "phase": "launch",
+        "realHttpLaunch": true,
+        "nativeInstanceNavigation": true,
+        "failedLaunchKeptPicker": true,
+        "codexHistoryArgs": true,
+        "sameCwdReused": true,
+        "otherSessionPreserved": true,
+        "electronGui": false
+      },
+      {
+        "engine": "chromium",
+        "version": "158.0.8127.37",
+        "mode": "phone",
+        "themeColor": "dark",
+        "pageErrors": [],
+        "phase": "launch",
+        "realHttpLaunch": true,
+        "nativeInstanceNavigation": true,
+        "failedLaunchKeptPicker": true,
+        "codexHistoryArgs": true,
+        "sameCwdReused": true,
+        "otherSessionPreserved": true,
+        "electronGui": false
+      },
+      {
+        "engine": "webkit",
+        "version": "26.6",
+        "mode": "desktop",
+        "themeColor": "light",
+        "pageErrors": [],
+        "phase": "launch",
+        "realHttpLaunch": true,
+        "nativeInstanceNavigation": true,
+        "failedLaunchKeptPicker": true,
+        "codexHistoryArgs": true,
+        "sameCwdReused": true,
+        "otherSessionPreserved": true,
+        "electronGui": false
+      },
+      {
+        "engine": "webkit",
+        "version": "26.6",
+        "mode": "desktop",
+        "themeColor": "dark",
+        "pageErrors": [],
+        "phase": "launch",
+        "realHttpLaunch": true,
+        "nativeInstanceNavigation": true,
+        "failedLaunchKeptPicker": true,
+        "codexHistoryArgs": true,
+        "sameCwdReused": true,
+        "otherSessionPreserved": true,
+        "electronGui": false
+      },
+      {
+        "engine": "webkit",
+        "version": "26.6",
+        "mode": "pad",
+        "themeColor": "light",
+        "pageErrors": [],
+        "phase": "launch",
+        "realHttpLaunch": true,
+        "nativeInstanceNavigation": true,
+        "failedLaunchKeptPicker": true,
+        "codexHistoryArgs": true,
+        "sameCwdReused": true,
+        "otherSessionPreserved": true,
+        "electronGui": false
+      },
+      {
+        "engine": "webkit",
+        "version": "26.6",
+        "mode": "pad",
+        "themeColor": "dark",
+        "pageErrors": [],
+        "phase": "launch",
+        "realHttpLaunch": true,
+        "nativeInstanceNavigation": true,
+        "failedLaunchKeptPicker": true,
+        "codexHistoryArgs": true,
+        "sameCwdReused": true,
+        "otherSessionPreserved": true,
+        "electronGui": false
+      },
+      {
+        "engine": "webkit",
+        "version": "26.6",
+        "mode": "phone",
+        "themeColor": "light",
+        "pageErrors": [],
+        "phase": "launch",
+        "realHttpLaunch": true,
+        "nativeInstanceNavigation": true,
+        "failedLaunchKeptPicker": true,
+        "codexHistoryArgs": true,
+        "sameCwdReused": true,
+        "otherSessionPreserved": true,
+        "electronGui": false
+      },
+      {
+        "engine": "webkit",
+        "version": "26.6",
+        "mode": "phone",
+        "themeColor": "dark",
+        "pageErrors": [],
+        "phase": "launch",
+        "realHttpLaunch": true,
+        "nativeInstanceNavigation": true,
+        "failedLaunchKeptPicker": true,
+        "codexHistoryArgs": true,
+        "sameCwdReused": true,
+        "otherSessionPreserved": true,
+        "electronGui": false
+      }
+    ],
+    "externalModelRequests": 0,
+    "passedConfigurations": 12,
+    "passedScreenshots": 48
+  },
+  "nativeAdaptation": [
+    "resume --last via existing buildWorkspaceCodexArgs",
+    "preserve sdkMode/ptyMode/instanceKey/reused response",
+    "same-cwd reuse remains"
+  ],
+  "cssUnchanged": true,
+  "cssSha256": "724c89049ff4be625b20e86b737d27db3bf1fd7adede9f9a83e8c9bb6b54376c",
+  "logs": [
+    {
+      "path": "cc-viewer-alignment/evidence/B19-picker-launch-logs-2026-11-30/cxv-b19-e2-tests.log",
+      "sha256": "0e52311a1c077a8e562b8db0ab61186bc5290ef74d8e55b9733c7b10eb8b36ea"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B19-picker-launch-logs-2026-11-30/cxv-b19-e2-build.log",
+      "sha256": "9d060de8693b006008616fda22559056214789301ac060dbbac529618e82fc13"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B19-picker-launch-logs-2026-11-30/cxv-b19-e2-gui.log",
+      "sha256": "8f6cb2e928f55884d9b41b2841fc23eaeb9f336a419845643f02809ae9a560e6"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B19-picker-launch-logs-2026-11-30/cxv-b19-e2-boundary.log",
+      "sha256": "fb3a4b686f2eed62f819e2614a4c292905e77c3b1ce18e3fcdcd5ff7922140f7"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B19-picker-launch-logs-2026-11-30/cxv-b19-e2-source.log",
+      "sha256": "f941c33c988f7890d1780f2d9ddc3c8e3abd4b34d1f8fc4fa1e951892a339636"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B19-picker-launch-logs-2026-11-30/cxv-b19-e2-tarball.log",
+      "sha256": "ca2c7af67dd0b6023a7d442e42364920cbfaf9bb14c50ae9b2abf03da0e25bf1"
+    }
+  ],
+  "scope": {
+    "version": "1.2.0",
+    "B19Complete": false,
+    "fileMenuLaunchEnabled": false,
+    "forceNewEnabled": false,
+    "newTabBridgeApiExposed": false,
+    "newProductionInstall": false,
+    "pushed": false,
+    "published": false,
+    "userInstancesRestarted": false,
+    "globalCodexConfigChanged": false,
+    "oldArchivesChanged": false
+  },
+  "unverified": [
+    "fresh production install for B19",
+    "Electron GUI",
+    "active GUI",
+    "physical devices",
+    "Windows"
+  ],
+  "implementationCommit": "9f87d7d"
+}

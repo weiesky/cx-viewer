@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { getSdkTaskState, getSdkSessionInfo, initSdkSession, sendUserMessage, stopSession,
@@ -15,10 +15,21 @@ async function fixture(run) {
   const script = join(root, 'codex.mjs');
   writeFileSync(script, `import { createInterface } from 'node:readline';
 import { randomUUID } from 'node:crypto';
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+process.chdir(process.env.CXV_PROJECT_DIR || process.cwd());
 appendFileSync('native-calls.jsonl', JSON.stringify({ argv: process.argv }) + '\\n');
 const send = frame => process.stdout.write(JSON.stringify(frame) + '\\n');
+if (!process.argv.includes('app-server')) {
+ let text = ''; for await (const chunk of process.stdin) text += chunk;
+ const resume = process.argv.indexOf('resume');
+ const threadId = resume < 0 ? randomUUID() : process.argv.slice(resume + 1).find(arg => /^[0-9a-f-]{36}$/.test(arg));
+ appendFileSync('native-inputs.jsonl', JSON.stringify({ threadId, text, exec: true }) + '\\n');
+ send({ type: 'thread.started', thread_id: threadId }); send({ type: 'turn.started' });
+ send({ type: 'item.completed', item: { id: 'answer', type: 'agent_message', text: 'reply: ' + text } });
+ send({ type: 'turn.completed', usage: { input_tokens: 3, output_tokens: 2 } }); process.exit(0);
+}
 let threadId, turnId;
+
 for await (const line of createInterface({ input: process.stdin })) {
  const f = JSON.parse(line), p = f.params || {};
  if (!f.method || f.method === 'initialized') continue;
@@ -29,6 +40,24 @@ for await (const line of createInterface({ input: process.stdin })) {
  }
  if (f.method === 'turn/interrupt') {
   send({ id: f.id, result: {} }); send({ method: 'turn/completed', params: { threadId, turn: { id: p.turnId, status: 'interrupted' } } }); continue;
+ }
+ if (f.method === 'thread/settings/update') { send({ id: f.id, result: {} }); continue; }
+ if (f.method === 'thread/compact/start') {
+  appendFileSync('native-calls.jsonl', JSON.stringify({ method: f.method, params: p }) + '\\n');
+  turnId = randomUUID(); send({ id: f.id, result: {} });
+  send({ method: 'turn/started', params: { threadId, turn: { id: turnId } } });
+  const item = { id: 'manual-' + turnId, type: 'contextCompaction' };
+  send({ method: 'item/started', params: { threadId, turnId, item } });
+  if (existsSync('compact-mode')) {
+   const mode = readFileSync('compact-mode', 'utf8');
+   if (mode === 'hold') continue;
+   if (mode === 'fail') {
+    send({ method: 'error', params: { threadId, turnId, error: { message: 'compact failed' } } });
+    send({ method: 'turn/completed', params: { threadId, turn: { id: turnId, status: 'completed', items: [] } } }); continue;
+   }
+  }
+  send({ method: 'item/completed', params: { threadId, turnId, item } });
+  send({ method: 'turn/completed', params: { threadId, turn: { id: turnId, status: 'completed', items: [] } } }); continue;
  }
  if (f.method !== 'turn/start') { send({ id: f.id, error: { code: -32601, message: 'unsupported' } }); continue; }
  turnId = randomUUID(); const text = p.input[0].text;
@@ -369,3 +398,62 @@ test('native retry notices and children do not end the accepted root loop; failu
     assert.equal(loops[3].reason, 'success'); assert.notEqual(loops[0].turnId, loops[2].turnId);
   });
 });
+
+
+for (const transport of ['exec', 'appserver']) {
+  test(`${transport} manual compact preserves native thread/history and never submits the command as model input`, async () => {
+    await fixture(async ({ a, b, script }) => {
+      const frames = [], entries = [], accepted = [];
+      const view = initSdkSession(a, 'same', { transport, codexPath: script,
+        codexArgs: ['-c', 'model_auto_compact_token_limit=12000', '-c', 'model_auto_compact_token_limit_scope="total"'],
+        onEntry: entry => entries.push(entry), broadcastWs: frame => frames.push(frame) });
+      const sibling = initSdkSession(b, 'same', { transport, codexPath: script });
+      await assert.rejects(sendUserMessage('/compact', view), { code: 'SDK_COMPACT_EMPTY' });
+      await sendUserMessage('before compact', view);
+      const id = getSdkSessionInfo(view).sessionId;
+      await sendUserMessage('/compact', view, { onAccepted: value => accepted.push(value) });
+      assert.equal(getSdkSessionInfo(view).sessionId, id); assert.equal(getSdkSessionInfo(view).transport, transport);
+      assert.deepEqual(accepted, [{ queued: false, control: 'compact' }]);
+      assert.equal(getSdkSessionInfo(sibling).sessionId, null);
+      assert.equal(frames.filter(f => f.type === 'sdk-compact').length, 1);
+      assert.equal(frames.filter(f => f.type === 'sdk-compact')[0].sessionId, id);
+      await sendUserMessage('after compact', view);
+      const inputs = readFileSync(join(a, 'native-inputs.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+      assert.deepEqual(inputs.map(i => i.text), ['before compact', 'after compact']);
+      assert.ok(inputs.every(i => i.threadId === id));
+      assert.equal(JSON.stringify(entries.filter(e => e.mainAgent).at(-1)).includes('before compact'), true);
+      assert.equal(JSON.stringify(entries).includes('"content":"/compact"'), false);
+      const controls = readFileSync(join(a, 'native-calls.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+      assert.equal(controls.filter(c => c.method === 'thread/compact/start').length, 1);
+      const argv = controls.filter(c => c.argv).flatMap(c => c.argv);
+      assert.ok(argv.includes('model_auto_compact_token_limit=12000'));
+      assert.ok(argv.includes('model_auto_compact_token_limit_scope="total"'));
+    });
+  });
+  test(`${transport} compact rejects arguments and overlap, Stop parks queued follow-ups and failure permits retry`, async () => {
+    await fixture(async ({ a, script }) => {
+      const frames = [], view = initSdkSession(a, 'same', { transport, codexPath: script, broadcastWs: f => frames.push(f) });
+      await sendUserMessage('seed', view);
+      await assert.rejects(sendUserMessage('/compact instructions', view), { code: 'SDK_COMPACT_ARGUMENTS' });
+      writeFileSync(join(a, 'compact-mode'), 'hold');
+      const running = sendUserMessage('/compact', view);
+      await assert.rejects(sendUserMessage('/compact', view), { code: 'SDK_SESSION_BUSY' });
+      const queued = await sendUserMessage('queued after compact', view);
+      const deadline = Date.now() + 3000;
+      while (!frames.some(f => f.type === 'sdk-task-snapshot') || !existsSync(join(a, 'native-calls.jsonl'))
+        || !readFileSync(join(a, 'native-calls.jsonl'), 'utf8').includes('thread/compact/start')) {
+        assert.ok(Date.now() < deadline); await new Promise(r => setTimeout(r, 10));
+      }
+      interruptTurn(view); await running;
+      assert.equal(getSdkSessionInfo(view).busy, false);
+      assert.equal(getSdkQueueState(view).items[0].id, queued.id);
+      await assert.rejects(sendUserMessage('/compact', view), { code: 'SDK_SESSION_BUSY' });
+      await sendSdkQueuedNow(queued.id, view);
+      writeFileSync(join(a, 'compact-mode'), 'fail'); await sendUserMessage('/compact', view);
+      assert.equal(frames.filter(f => f.type === 'sdk-compact').length, 0);
+      assert.ok(frames.some(f => f.type === 'sdk-error' && f.message === 'compact failed'));
+      writeFileSync(join(a, 'compact-mode'), 'ok'); await sendUserMessage('/compact', view);
+      assert.equal(frames.filter(f => f.type === 'sdk-compact').length, 1);
+    });
+  });
+}

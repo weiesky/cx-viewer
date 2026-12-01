@@ -83,7 +83,7 @@ export function readCodexGlobalConfig(env = process.env) {
   return { ...values, configDir, configPath };
 }
 
-function updateTopLevelTomlValues(content, patch) {
+export function updateTopLevelTomlValues(content, patch) {
   const lines = String(content || '').split(/\r?\n/);
   const firstSection = lines.findIndex(line => /^\s*\[/.test(line));
   const topEnd = firstSection >= 0 ? firstSection : lines.length;
@@ -92,12 +92,14 @@ function updateTopLevelTomlValues(content, patch) {
   for (let i = 0; i < topEnd; i++) {
     const match = lines[i].match(/^(\s*)([A-Za-z0-9_.-]+)(\s*=\s*)(.*)$/);
     if (!match || !pending.has(match[2])) continue;
-    lines[i] = `${match[1]}${match[2]}${match[3]}${tomlScalar(pending.get(match[2]))}`;
+    const value = pending.get(match[2]);
+    const comment = match[4].slice(stripTomlComment(match[4]).length);
+    lines[i] = value === null ? comment : `${match[1]}${match[2]}${match[3]}${tomlScalar(value)}${comment ? ` ${comment}` : ''}`;
     pending.delete(match[2]);
   }
 
   if (pending.size > 0) {
-    const additions = Array.from(pending, ([key, value]) => `${key} = ${tomlScalar(value)}`);
+    const additions = Array.from(pending).filter(([, value]) => value !== null).map(([key, value]) => `${key} = ${tomlScalar(value)}`);
     if (firstSection >= 0) {
       const insertAt = firstSection > 0 && lines[firstSection - 1].trim() === '' ? firstSection - 1 : firstSection;
       lines.splice(insertAt, 0, ...additions, '');

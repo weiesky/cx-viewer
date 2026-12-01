@@ -190,9 +190,10 @@ test('headless shutdown stops its owned configuration probe before native exec c
   mkdirSync(join(home, '.codex'), { recursive: true }); mkdirSync(bin);
   const fakeCodex = join(bin, 'codex');
   writeFileSync(fakeCodex, `#!/usr/bin/env node
-const { writeFileSync } = await import('node:fs');
+const { writeFileSync, renameSync } = await import('node:fs');
 if (!process.argv.includes('app-server')) { writeFileSync(${JSON.stringify(join(root, 'unexpected-exec'))}, 'started'); process.exit(99); }
-writeFileSync(${JSON.stringify(pidFile)}, String(process.pid));
+writeFileSync(${JSON.stringify(pidFile + '.tmp')}, String(process.pid));
+renameSync(${JSON.stringify(pidFile + '.tmp')}, ${JSON.stringify(pidFile)});
 process.stdin.resume();
 setInterval(() => {}, 1000);
 `);

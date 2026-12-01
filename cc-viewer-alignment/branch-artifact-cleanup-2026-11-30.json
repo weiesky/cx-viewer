@@ -1,0 +1,192 @@
+{
+  "date": "2026-11-30",
+  "scope": "All 35 unpublished commits after local main e292f4f, before this cleanup metadata commit",
+  "base": "e292f4fe5709dc742b76be01fd110535d942a79d",
+  "beforeHead": "06c7f73e8a6fd5045871eb60dac11e0c06bdb007",
+  "rewrittenHead": "5e1e889035c0923bdc979dc715ce78f0fa9dfa81",
+  "affectedCommits": 18,
+  "rewrittenCommits": 35,
+  "removedImages": 1039,
+  "removedRawLogs": 61,
+  "removedFiles": 1100,
+  "removedBytes": 34575679,
+  "preservedFilesByteIdentical": true,
+  "publishedHistoryChanged": false,
+  "pushed": false,
+  "backupRef": "refs/codex-backups/2026-11-30-branch-validation-artifacts-06c7f73",
+  "backupDirectory": "/private/tmp/cxv-branch-artifacts-before-cleanup-lrv4ms85",
+  "mapping": {
+    "d04dd4e709bfaf90bdfa121da6e9c05f0076aa62": "4b70aaefe662f3d55329ea3e964bceea9c42c1c2",
+    "120e4b9ba33a49934646505c3bd1bc19b066a305": "44d790f7daeef8dbc489db41e36d9876ed000bd0",
+    "c717da6347fe237a188a37c70358d55a3a7e4a76": "46ad5dda2e89d119af46a5d5bd3eee09ed16c725",
+    "b411ed629d9b8016569250726daeaaec155424cd": "fa4b8e1ec6ec003bb10e7bf45f1937c6786fe830",
+    "88f32efab477c393560a507d0ef64f69878b0379": "7356b269e075d02ec328c11d6a5689c00abe49b1",
+    "681fcd9cf4b0a75c08f1a65f5db05b4ba452af61": "01c25832630f3a4919543758a4d762cfd8c27003",
+    "21e9fa76428892a6e2af1031df93f1bdc1528dcb": "e7948152a0614456a1e7cb2d8101ded38bca8fb7",
+    "65ea581bd24f111e777809b941699b6e9ce94d9e": "2c73662c08dfb73221c4c55a7f7fd178d2f2edf8",
+    "f1a2682a5bffeb0d679b37ce1e4e973bdc7fcf0a": "ce7b1eac5d62ded70bff352a3d5ff71a4da97e8a",
+    "9cf01f6fe200491036e45bed4f6cebf8c3ffca82": "1b9c99520a2a386f22a2f3dc4c8fa97b48a85d8b",
+    "ed3c93a52142404c4058130581a8b9854bf8b261": "13674c83f049bf2ca750c9f015d6fa04480e3ae1",
+    "b6a61cb164234c279be80c51989d3a6dc6b19724": "093f26275cf153448190f1777554112bd9aa3d2a",
+    "742854f52921bc1179602220b485c0f5f0a3d162": "6a546c38746746ae5b0a29b0acd65de28783c266",
+    "f24c28147b630032375ea7740ab04b3f47b32718": "70cc2c182dab4aaa8ef8b53bd3bfe1304fefeda6",
+    "61762892f9b7ad9a42be28a50f03671be94500d8": "1b9127f8eafa1d9b9048ea778da9fee33612785b",
+    "1d9b8ea5ffa903818bdd81edbf958f1d683864e9": "2c9fc50d74d60897b7e8b640287fdde27f6da4b0",
+    "11da290a092b9bc4c306c226517f3a18c653b4e7": "75b9c3567aaad4b9e68e2b7ca3a6fcbf696a2beb",
+    "bf1c53515e89e4941a85af2b30af939b891e0300": "ce62456b9827882585b315226e5797f3f10f3f36",
+    "d1f1591e467f7be113ef1d4e3ff49b7e39073c4c": "0cdd714ae54b9ad187cd73c24a8e62b280d05621",
+    "7e7ab0d0ea8b56958b7e4e716b46870c6a37c3b6": "9743f241a20e5126105896902bc4725776330295",
+    "62bb72e3f3925dbe3fe4e12c8cf757d556d8d9c1": "4b380c76a3df1556b529640482f9bf0146084d15",
+    "e884ece1fc53e5c2ac4e99a6c7fcbde582fa9e33": "9f87d7d9a8763dc0c4b83097db009d5b2efc677c",
+    "691f909c274cdf420bfcdda4bf1bcd442d9e125f": "db37cc96169267f0f8a23b7545c3763bf503cf8e",
+    "cf57e61899b518ae314004e4df8980de47873bd2": "5b1b94297b1424fa58f307d17fdecbcc5bdaca76",
+    "21f3b645cbdb4f13adcc9a590a0d631b3037b0f0": "14d111839bd2b425555b2951f672e9d07aa0eef7",
+    "a14dc11d07b908712118af91104a5a6d397631ca": "942d1e1178c7de3552c31a4bb4eb2060c2e46660",
+    "5da00937b2cd2df71ccb125e30dd2f4806ad6373": "dcea8ddf23475f8fe1cde35b58ee17f05db34d6a",
+    "890dd405174b8d3eeb4cf5bcf8826821ee89389d": "b4197141c5227d7cb187e828de6e175c026cfa9c",
+    "55c52d4f15ca9c05e36a1d4f439ceb211ee50b61": "d72cb30522eb763e2c52da9272747233bd3a3b45",
+    "10785fb8925223f3d2b0bb04c5c5f52bbb749153": "a94f5f84500110102f06ec2ca543c59eb83907fd",
+    "b0dc20f2aabed72907bca55a26c4b8cb43d1881e": "c1580e8299ca63217e061b12284b9c5bf3f6ebe4",
+    "e5d7b2e50ab26b03ef727b270863a1a2b16a3b6b": "3a0e55f908e4a8f029e8c6b18bff6a0869e899d5",
+    "e7f9d8752e1d906376c4dc836654c0c6c6962f3b": "2fc7b004c88eb1400e28e94563d1fecf6ca0697e",
+    "4a83754096cc87f7bfcc65e84deebddb27eaa20f": "f4456ebb787180f2ff7a32dd5279be8b32cf9fa8",
+    "06c7f73e8a6fd5045871eb60dac11e0c06bdb007": "5e1e889035c0923bdc979dc715ce78f0fa9dfa81"
+  },
+  "affected": [
+    {
+      "before": "d04dd4e709bfaf90bdfa121da6e9c05f0076aa62",
+      "after": "4b70aaefe662f3d55329ea3e964bceea9c42c1c2",
+      "subject": "feat(alignment): align composer navigation order and avatar size",
+      "imagePathsInCommitDiff": 12,
+      "logPathsInCommitDiff": 0
+    },
+    {
+      "before": "120e4b9ba33a49934646505c3bd1bc19b066a305",
+      "after": "44d790f7daeef8dbc489db41e36d9876ed000bd0",
+      "subject": "feat(alignment): copy Markdown source from documentation dialogs",
+      "imagePathsInCommitDiff": 38,
+      "logPathsInCommitDiff": 0
+    },
+    {
+      "before": "c717da6347fe237a188a37c70358d55a3a7e4a76",
+      "after": "46ad5dda2e89d119af46a5d5bd3eee09ed16c725",
+      "subject": "fix(alignment): improve selected Dropdown text in dark mode",
+      "imagePathsInCommitDiff": 18,
+      "logPathsInCommitDiff": 0
+    },
+    {
+      "before": "b411ed629d9b8016569250726daeaaec155424cd",
+      "after": "fa4b8e1ec6ec003bb10e7bf45f1937c6786fe830",
+      "subject": "feat(alignment): use lightning glyph for quick commands",
+      "imagePathsInCommitDiff": 48,
+      "logPathsInCommitDiff": 0
+    },
+    {
+      "before": "88f32efab477c393560a507d0ef64f69878b0379",
+      "after": "7356b269e075d02ec328c11d6a5689c00abe49b1",
+      "subject": "style(alignment): align transparent proxy and model chips",
+      "imagePathsInCommitDiff": 38,
+      "logPathsInCommitDiff": 0
+    },
+    {
+      "before": "681fcd9cf4b0a75c08f1a65f5db05b4ba452af61",
+      "after": "01c25832630f3a4919543758a4d762cfd8c27003",
+      "subject": "fix(alignment): give mobile expert editor full width",
+      "imagePathsInCommitDiff": 24,
+      "logPathsInCommitDiff": 0
+    },
+    {
+      "before": "21e9fa76428892a6e2af1031df93f1bdc1528dcb",
+      "after": "e7948152a0614456a1e7cb2d8101ded38bca8fb7",
+      "subject": "style(alignment): remove embedded UltraPlan input margin",
+      "imagePathsInCommitDiff": 25,
+      "logPathsInCommitDiff": 0
+    },
+    {
+      "before": "65ea581bd24f111e777809b941699b6e9ce94d9e",
+      "after": "2c73662c08dfb73221c4c55a7f7fd178d2f2edf8",
+      "subject": "chore(alignment): align question-hosting setting name",
+      "imagePathsInCommitDiff": 8,
+      "logPathsInCommitDiff": 0
+    },
+    {
+      "before": "f1a2682a5bffeb0d679b37ce1e4e973bdc7fcf0a",
+      "after": "ce7b1eac5d62ded70bff352a3d5ff71a4da97e8a",
+      "subject": "docs(alignment): close B13 with full and installed-package acceptance",
+      "imagePathsInCommitDiff": 12,
+      "logPathsInCommitDiff": 0
+    },
+    {
+      "before": "9cf01f6fe200491036e45bed4f6cebf8c3ffca82",
+      "after": "1b9c99520a2a386f22a2f3dc4c8fa97b48a85d8b",
+      "subject": "feat(alignment): show current Git branch in changes panel",
+      "imagePathsInCommitDiff": 109,
+      "logPathsInCommitDiff": 0
+    },
+    {
+      "before": "61762892f9b7ad9a42be28a50f03671be94500d8",
+      "after": "1b9127f8eafa1d9b9048ea778da9fee33612785b",
+      "subject": "feat(schedule): add native-scoped pending-task sidebar navigation",
+      "imagePathsInCommitDiff": 119,
+      "logPathsInCommitDiff": 0
+    },
+    {
+      "before": "11da290a092b9bc4c306c226517f3a18c653b4e7",
+      "after": "75b9c3567aaad4b9e68e2b7ca3a6fcbf696a2beb",
+      "subject": "style(agents): align baseline chevrons and record refresh verification gaps",
+      "imagePathsInCommitDiff": 167,
+      "logPathsInCommitDiff": 14
+    },
+    {
+      "before": "d1f1591e467f7be113ef1d4e3ff49b7e39073c4c",
+      "after": "0cdd714ae54b9ad187cd73c24a8e62b280d05621",
+      "subject": "feat(files): align type-aware absolute-path copy menus",
+      "imagePathsInCommitDiff": 101,
+      "logPathsInCommitDiff": 9
+    },
+    {
+      "before": "62bb72e3f3925dbe3fe4e12c8cf757d556d8d9c1",
+      "after": "4b380c76a3df1556b529640482f9bf0146084d15",
+      "subject": "test(alignment): distinguish WebKit unload policy errors and close B17",
+      "imagePathsInCommitDiff": 85,
+      "logPathsInCommitDiff": 7
+    },
+    {
+      "before": "e884ece1fc53e5c2ac4e99a6c7fcbde582fa9e33",
+      "after": "9f87d7d9a8763dc0c4b83097db009d5b2efc677c",
+      "subject": "feat(workspaces): share launcher while preserving native Codex identity",
+      "imagePathsInCommitDiff": 48,
+      "logPathsInCommitDiff": 6
+    },
+    {
+      "before": "cf57e61899b518ae314004e4df8980de47873bd2",
+      "after": "5b1b94297b1424fa58f307d17fdecbcc5bdaca76",
+      "subject": "feat(electron): validate workspace IPC and register launched tabs",
+      "imagePathsInCommitDiff": 0,
+      "logPathsInCommitDiff": 7
+    },
+    {
+      "before": "a14dc11d07b908712118af91104a5a6d397631ca",
+      "after": "942d1e1178c7de3552c31a4bb4eb2060c2e46660",
+      "subject": "feat(files): launch native workspaces from child folder menus",
+      "imagePathsInCommitDiff": 102,
+      "logPathsInCommitDiff": 9
+    },
+    {
+      "before": "890dd405174b8d3eeb4cf5bcf8826821ee89389d",
+      "after": "b4197141c5227d7cb187e828de6e175c026cfa9c",
+      "subject": "feat(files): launch native workspaces from browser folder menus",
+      "imagePathsInCommitDiff": 85,
+      "logPathsInCommitDiff": 9
+    }
+  ],
+  "validation": {
+    "nonArtifactTreeIdentity": "passed",
+    "mainUnchanged": true,
+    "productCodeAndTestsUnchanged": true,
+    "jsonReceiptsRetained": true,
+    "historicalCommitArtifactsRemoved": "passed",
+    "ignoreRulesAlreadyPresent": true,
+    "productTestsRerun": false
+  }
+}

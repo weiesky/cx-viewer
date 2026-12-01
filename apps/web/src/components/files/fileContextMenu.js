@@ -22,16 +22,20 @@ export function buildFileContextMenuItems({
   isRemote,
   scope = 'node',
   isTarget = false,
+  allowNewWorkspace = false,
 }) {
+  const newWorkspaceItems = (allowNewWorkspace && !isTarget)
+    ? [{ key: 'newWorkspace', label: t('ui.contextMenu.newWorkspace') }]
+    : [];
   if (scope === 'container') {
     return [
       { key: 'reveal', label: t('ui.contextMenu.revealInExplorer') },
       { key: 'openTerminal', label: t('ui.contextMenu.openTerminal') },
       { key: 'newFile', label: t('ui.contextMenu.newFile') },
       { key: 'newDir', label: t('ui.contextMenu.newDir') },
+      ...newWorkspaceItems,
       { type: 'divider' },
-      { key: 'copyPath', label: t('ui.contextMenu.copyPath') },
-      { key: 'copyRelPath', label: t('ui.contextMenu.copyRelativePath') },
+      { key: 'copyPath', label: t('ui.contextMenu.copyDirPath') },
     ];
   }
   if (isDir) {
@@ -40,9 +44,9 @@ export function buildFileContextMenuItems({
       { key: 'openTerminal', label: t('ui.contextMenu.openTerminal') },
       { key: 'newFile', label: t('ui.contextMenu.newFile') },
       { key: 'newDir', label: t('ui.contextMenu.newDir') },
+      ...newWorkspaceItems,
       { type: 'divider' },
-      { key: 'copyPath', label: t('ui.contextMenu.copyPath') },
-      { key: 'copyRelPath', label: t('ui.contextMenu.copyRelativePath') },
+      { key: 'copyPath', label: t('ui.contextMenu.copyDirPath') },
       { type: 'divider' },
       { key: 'rename', label: t('ui.contextMenu.rename') },
       { key: 'delete', label: t('ui.contextMenu.delete'), danger: true },
@@ -50,8 +54,7 @@ export function buildFileContextMenuItems({
   }
   return [
     { key: 'reveal', label: t('ui.contextMenu.revealInExplorer') },
-    { key: 'copyPath', label: t('ui.contextMenu.copyPath') },
-    { key: 'copyRelPath', label: t('ui.contextMenu.copyRelativePath') },
+    { key: 'copyPath', label: t('ui.contextMenu.copyFilePath') },
     // attach/insert-to-chat only make sense where a chat can receive the file —
     // the AGENTS.md/skill browser modal (isTarget) wires no such callback, so
     // showing them would be dead menu items. Omitted there.

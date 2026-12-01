@@ -1,5 +1,63 @@
 # cc-viewer 逐提交对齐台账
 
+2026-12-01 发布整合进行中：用户要求将main e292f4f之后41笔本地提交整合为发布提交，原始head 7caf4c7及backup/pre-release-1.2.1-20261201保留。Changesets已消费14份patch，公开包1.2.1，v1.2.1沿用发布触发器；现有上游→本地hash映射不变，不新增功能核销。本地release:check已通过2934/2934、0skip/build/542边界/606源码/631包门/830包预览，Changesets status通过；PR/合并及npm状态见[发布记录](./release-1.2.1-2026-12-01.md)/[JSON](./release-1.2.1-2026-12-01.json)，执行后更新。B14/B16/B19 D2/B20与未验平台边界保持。
+
+2026-11-30 原生自动压缩设置入口：9be2579faee4f325ff26b3a3558a9ddc0dce5fd9入口/弹窗、c00082381dbca96ebb9c19f81deffcdb7ab528e3后续规则行为复核、52eb7a112d224e875a98983729b35730ae42785d最终归档盒与作用域复核→`024b6c1`（024b6c1cc8565749b18e0b3106077c4a48fab955）。本轮用户明确要求的独立新范围；只核销入口/皮肤与原生项目token配置，不核销上游自定义脚本/倒计时/960K调度。当前项目保存/默认继承、revision/同源/实例/链接及全局路径保护、失败草稿/迟到读取/唯一标签ID完成。最终2934/2934、0skip/build/542边界/606源码/631包门/830包预览，原生Codex0.169配置继承与覆盖0模型请求、18语言216查找、Chromium桌面两宿主及平板/手机明暗8场通过；原始产物仅仓库外。自有实例与失败启动遗留均已关闭。新启动会话生效，未重启用户实例/推送/发布/version，1.2.0与patch changeset保持；活动GUI/WebKit/Electron/Windows/真机/自动触发时机未验。见[设置入口记录](./native-compaction-settings-2026-11-30.md)/[回执](./native-compaction-settings-2026-11-30.json)。B14/B16/B19 D2/B20未核销。
+
+2026-11-30 菜单hover独立修复：用户截图要求补上传/定时任务两行；固定d3c1f7f共享quickMenuRow原仅在quickMenuGroup:hover下高亮，两个宿主的独立行无匹配，最小修正→`be23a6c`，仅新增.quickMenuRow:hover并复用原border-secondary色，无结构/布局/点击处理变更。build和Chromium156终端/输入框×明暗4场8项通过，浅色rgb(235,235,235)/深色rgb(48,48,48)，移出恢复透明，与相邻行同色，稳定尺寸不变，0pageerror/模型请求。探针先修正弹层动画测量及既有遮罩关闭定位后完成最终验收；未新增产品测试。结果/tmp/cxv-quick-menu-hover-result.json和构建/tmp/cxv-quick-menu-hover-build.log均在仓库外。自有服务已清理，用户实例未动；WebKit/Electron/真机未验，1.2.0+patch changeset，未推送/发布。
+
+2026-11-30 全仓产物清理：检索当前受跟踪文件和仓库内原始日志，删除旧工作包遗留482张验收PNG（40,816,691字节），保留3个产品位图/图标资源；未发现其它无价值日志。原有JSON和工程记录保留，图片链接同步清理，AGENTS已记住禁止保留验收图片/无价值日志；全仓日志/报告/缓存忽略规则补齐。产品代码/测试/版本不变、未改写已发布历史或操作用户实例，见[全仓记录](./repository-artifact-cleanup-2026-11-30.md)。
+
+2026-11-30 分支验收产物续清：main后35笔全部扫描，18笔另含1039图/61日志，1100文件已从未推送提交历史中移除；保留文件tree字节一致、main不变。完整35笔hash映射及验证见[本轮记录](./branch-artifact-cleanup-2026-11-30.md)/[JSON](./branch-artifact-cleanup-2026-11-30.json)，原生压缩现c1580e8、终端修复现2fc7b00，功能/版本/用户实例不变。
+
+2026-11-30 验收产物清理：按用户所选方案重写最近4笔未推送提交，移除442图/37日志；原a7238ed→c1580e8，506→28文件，保留文件字节一致。JSON、历史SHA及失败说明保留；验收图片/.log新增忽略规则，未改变功能/测试/版本或操作用户实例，见[映射与检查](./artifact-cleanup-2026-11-30.md)。
+
+2026-11-30 终端附件Enter维护：固定d3c1f7f TerminalPanel上传/按键/预览链→`2fc7b00`最小Codex适配；alternate+bracketed-paste逐图注入、首次不发送/二次原生input_image、失败保留。183相关测试、build/540边界/605源码及真实Codex0.169.0+Chromium单/双图通过，0外部模型请求；当前1.2.0，仅patch changeset，未推送/发布/重启用户实例。B14/B16/B20及D1/D2不变，虚拟Enter/活动GUI/WebKit/Electron/Windows/真机未验，见[记录](./terminal-pending-images-2026-11-30.md)。
+
+2026-11-30 原生压缩：efc7f8eab199a04f3b8dcb660a5bfde593138f66原入口/notice与d3c1f7f最终链复用→c1580e8；Codex0.169.0/d32063f原生compact控制和生命周期适配，exec/AppServer保持线程/历史/配置/transport；原CSS精确一致，18语进度、Stop/失败/busy/同名skill/待答问题/专用WS控制帧/首帧水合守卫完成。最终2924全量、0skip/build/540/605/630，新生产829字节/CLI/core、24配置120最终图通过，0pageerror/外部模型请求；实际原生两路径压缩、Stop及续发共10本地模型请求通过，配置50000/total仅fixture原生读取值。独立a94f5f8修复两个旧PID夹具空文件竞态，2/2实际进程检查通过；旧失败/中间通过结果独立保留。见[实现](./native-compact-implementation-2026-11-30.md)/[回执](./native-compact-validation-2026-11-30.json)。自动算法/有效配置仍由Codex决定，阈值编辑器提问未答、不写全局配置；B14/B16/B19-D2/B20余项不核销。未推送/发布/重启，版本仍1.2.0。
+
+2026-11-30 B19 E5：4a5ea59b普通弹窗子项→b419714，原树/网格/子目录空白菜单与成功关闭接线已迁，旧桥/target/root边界保持；四项实际组件退役回归先红后绿，178定向、全量2912/2912、0skip/build/540边界/605源码/630包门；工作树+新生产24配置72图、829生产字节/CLI/core及GUI后再次字节校验通过，0pageerror/外部模型请求。错误anchor/iPad双击探针失败独立保留。见[B19实施](./B19-implementation.md)/[普通目录矩阵](./B19-ordinary-folders-matrix.md)/[E5回执](./B19-E5-validation-2026-11-30.json)。E1–E5普通目录本地完成，B19整体仍留D2同cwd链；B14待范围选择/B16依赖此项，Electron原生GUI缺环境，压缩仍仅预检，未推送/发布/重启。
+
+2026-11-30 B19 E4：b8d5924b入口与4a5ea59b守卫子项→942d1e1，普通侧栏目录原菜单/18语/调用链已迁，复用Codex resume --last与native身份及单cwd复用；旧preload门与两项先红后绿退役守卫生效。170定向、全量2904/2904、0skip/build/540边界/605源码/630包门；工作树+新生产24配置56图、829生产字节/CLI/core通过，0pageerror/外部模型请求。初轮动画/菜单测量探针失败单列，最终等原动画/opacity/标签稳定后复验。见[B19实施](./B19-implementation.md)/[E4回执](./B19-E4-validation-2026-11-30.json)。B19整包未完成，下一E5普通弹窗；根forceNew/D2/target未启用，Electron原生GUI缺环境；B14范围待回复，未推送/发布/重启。
+
+2026-11-30 B19 E3：b8d5924b Electron基础→5b1b942，原目录校验/IPC类型与argv过滤/tab preload接口/worker登记已迁；保留Codex args/runtime路径与realpath去重。12合同/build/540边界/605源码/630包门，3项真实函数回归先红后绿、3组装脚本字节一致。Electron35.7.5缺原生二进制，实际版本命令失败，GUI未验并留复现/环境要求；不计GUI通过。见[B19实施](./B19-implementation.md)/[E3回执](./B19-E3-validation-2026-11-30.json)。下一E4子目录菜单，旧preload缺能力不可HTTP兜底，根forceNew/target/D2未启用，B19不整包核销；未推送/发布/重启。
+
+2026-11-30 B19 E2：b8d5924b共享启动子项→9f87d7d，原helper/选择器错误处理及18语块已迁，保留Codex resume --last与native sdk/pty/instance/reused返回值。165定向/build/540边界/605源码/630包门、真实隔离HTTP→原弹窗12配置48图通过；Electron仅双桥回调合同，未GUI/未新生产安装。下一E3普通子目录菜单，target/根forceNew/D2不启用；见[B19实施](./B19-implementation.md)/[E2回执](./B19-E2-validation-2026-11-30.json)。B17收口4b380c7，B14待范围选择，未推送/发布/重启。
+
+2026-11-30 B17收口补充：cb7d59e1行为→原CSS 75b9c35及既有原生恢复复用；之前生产WebKit错误经无产品脚本直接/MessageChannel延后请求对照确认是旧文档退出策略报告，catch已执行且无未处理拒绝。严格生命周期/API/同源分类保留原始错误；16配置64图、48额外快速刷新、829新生产字节/CLI/core通过，活动错误/未处理拒绝0，21条原始退出错误单列，不声称原始pageerror总数0。无产品代码变更、无本轮全量重跑，B17行为/样式本地隔离完成；history元数据归B20。见[B17实施](./B17-implementation.md)/[收口回执](./B17-completion-validation-2026-11-30.json)。B14范围待选，下一B19 E2，D1/D2及未验环境保持，未推送/发布/重启。
+
+2026-11-30 B19 E1：b8d5924bc016f299dbfa13ef9cffb45e9111348c复制路径子项→0cdd714，原文件/目录标签与18语、去掉相对复制及死分支，保留本地instance/target冻结与原读写策略。162定向/build/539边界/605源码/630包门、双浏览器12配置40实际通过图（8配置复制/4配置手机门禁），0pageerror/外部模型请求。探针旧菜单/隐藏手机入口错误及40张未留下菜单的动画截图单列，最后等待原动画完成后实际阅图确认，见[B19实施](./B19-implementation.md)/[E1回执](./B19-E1-validation-2026-11-30.json)。工作区启动/Electron/同cwd子项仍待，B19及b8不整条核销；B14范围问题与B17生产WebKit错误仍在，D1/D2不变，未推送/发布/重启。
+
+2026-11-30 B17 E1：cb7d59e1→75b9c35，仅原chevron CSS，完整CSS等于冻结最终态。复用既有原生服务端快照，无第二份客户端缓存；57定向/build/539边界/605源码/630包门、新生产829文件及工作树12配置48图通过。生产包WebKit finish阶段的log-v2 snapshot/objects access-control错误未定位，不能由工作树通过覆盖，B17不整包核销；成功、失败、探针错误及复现见[B17实施](./B17-implementation.md)/[回执](./B17-validation-2026-11-30.json)。B14范围提问待回复，下一独立B19；D1/D2/压缩边界保持，未推送/发布/重启。
+
+2026-11-30 B15完成：a87b61f5→73b9a1d1定时导航子项→70cc2c1（一次定位）、1b9127f（原侧栏列表/CSS/倒计时接线）。2893/2893、0skip/build/539边界/605源码/630包门；最终生产829文件字节一致，16配置60通过图，0pageerror/外部模型请求。初轮视觉缺陷与聚焦WebKit失败单列，父弹层守卫修复后重跑通过，见[B15实施](./B15-implementation.md)与[回执](./B15-validation-2026-11-30.json)。B14仍仅E1安全目录前置、等待操作范围选择；最终安装包原生HTTP/过滤目录/拒绝/字节保持验证已补。下一独立B17查缺，B16依赖B14。D1/D2不变，a87/73不整条核销；未推送/发布/version或重启用户实例。
+
+2026-11-30 B15 E1：a87b61f5→73b9a1d1原弹层initialTaskId一次性定位与共享摘要helper已迁；保留原生实例/脏草稿边界，补双rAF关闭/切scope守卫（两项先红后绿）。161项/build/538边界/605源码通过，侧栏未挂，GUI待E2。B14 E1=6a546c3，其范围提问仍待回复；B15不依赖此选择，D1不变，见[B15实施](./B15-implementation.md)。
+
+2026-11-30 B14 E1前置：bdf4257f→495931df原记忆目录浏览/根锚定按Codex全局memories白名单适配，复用原文件校验并增加安全目录元数据helper；16项/537边界/605源码及隔离原生HTTP概览/明细/拒绝验证通过，0模型请求。没有启用memory target/浏览入口/写操作，等待提问工具中的操作范围选择，不核销整个B14或上游两笔。见[B14实施](./B14-implementation.md)与[E1回执](./B14-E1-validation-2026-11-30.json)。
+
+2026-11-30 原生压缩预检（无上游核销）：按用户本轮要求在隔离HOME/CODEX_HOME生成本机Codex0.169.0普通及experimental schema，确认thread/compact/start仅threadId与空响应、旧ContextCompacted通知deprecated。仅协议事实，不含配置核对、实际压缩执行或新入口；0模型请求/全局配置修改，见[预检](./native-compact-preflight-2026-11-30.md)及[JSON](./native-compact-preflight-2026-11-30.json)。B13/B18完成、下一B14不变，后续压缩只借鉴cc-viewer功能和入口，配置/实现/交互依Codex原生语义。
+
+2026-11-30 B18完成：8dddb8a11591ee1a55330946c8aa51f9ba4d463e→1b9c99520a2a386f22a2f3dc4c8fa97b48a85d8b，原分支行/chip/CSS/18语迁入，保留本地URL冻结与capped统计。三态数据回归先红后绿；155Web/29Git端点、全量2879/2879、0skip/build/537边界/605源码/630包门通过，生产829文件字节一致及独立UI验收；12配置96状态108通过图，1探针调试图单列，0pageerror/外部模型/Git网络请求。版本1.2.0保持、未推送/发布/重启用户实例。下一B14，D1/D2保持；见[B18实施](./B18-implementation.md)与[机器回执](./B18-validation-2026-11-30.json)。
+
+2026-11-30 B13完成：8笔独立实现映射与必要Codex适配见[矩阵](./B13-completion-matrix.md)。整包2873/2873、0skip/build/537边界/605源码/630包门；112场216通过图、7调试图单列；新生产829文件最终字节一致，CLI/core/独立启动12场通过。首轮CXV_LOG_DIR探针环境污染失败保留、清理后整包重跑通过，0pageerror/外部模型请求。版本1.2.0保持，仅patch changeset，未推送/发布/重启用户实例。下一B18；a87/73只核销B13子项，B15/D1与D2待办保持，压缩按用户要求参照Codex原生配置/能力/交互另项实施。见[机器回执](./B13-validation-2026-11-30.json)。
+
+2026-11-30 B13 E8：a87b61f5→73b9a1d1中性托管名称18语最终块（含韩语修正）已迁；Codex实际托管是推荐/首项规则，因此立即档保留准确的0分钟文案，不声称模型另作决策。155项/build/537边界/605源码门与双浏览器4场8图通过，D1策略不改，0设置选择/pageerror/外部模型请求。E7=e794815；下一B13整包验收，见[B13实施](./B13-implementation.md)。
+
+2026-11-30 B13 E7：a87b61f5嵌入UltraPlan margin子项，原两行CSS；149项/build/537边界/605源码门，双浏览器12场24图，embedded四边0px/独立Popover14px、零任务写入/pageerror/外部模型请求。只读POST preview探针误判单列，E6=01c2583，下一文案语义复核与整包验收，见[B13实施](./B13-implementation.md)。
+
+2026-11-30 B13 E6：a87b61f5移动专家编辑器子项，原patch保留现有Spin；pad/phone编辑器全宽且零文档请求，桌面原折叠保持。149项/build/537边界/605源码门，双浏览器12场24图通过，0pageerror/外部模型请求，未保存/发送。E5=7356b26，下一E7，见[B13实施](./B13-implementation.md)。
+
+2026-11-30 B13 E5：a87b61f5→73b9a1d1透明代理标签子项；保留Codex原生交互式模型标签/Fast。149+10项/build/537边界/605源码门、双浏览器12场36通过图，0pageerror/外部模型请求；两张探针失败单列，E4=fa4b8e1。下一E6，见[B13实施](./B13-implementation.md)。
+
+2026-11-30 B13 E4：a87b61f572f7e38442094afc38e09fefac159c21→73b9a1d18ceaeb23b6b03a9089fb6008819bab5c快捷指令图标子项，最终ZapIcon及四处调用迁入、死导出去除；164项/build/537边界/605源码门通过，输入区与普通PTY各12场，共48图，未触发快捷指令（原有主题同步会写/theme），0pageerror/外部模型请求。E3=46ad5dd；B13下一E5，混合提交其余B15/D1不核销。见[B13实施](./B13-implementation.md)。
+
+2026-11-30 B13 E3：db741d5edc3b195c6edae15027e750a6afb7a5ec原10行主题patch→独立提交主题`fix(alignment): improve selected Dropdown text in dark mode`；E2=44d790f。仅暗色Dropdown选中白字，浅色不变。28项/build/537边界/605源码门通过；现有菜单受控注入selected类做样式验收，双浏览器前后各4场各8通过图、真实计算颜色有记录，不虚构当前产品菜单的选择语义。两张初始探针假设失败单列，B13下一E4，见[B13实施](./B13-implementation.md)。
+
+2026-11-30 B13 E2：2476d7b5696821d5a9ba3e23b3fe9eddc95e9c04→72f0393c89f4d448e47fd754e582eaaac8a75739的复制行为最终版，独立提交主题`feat(alignment): copy Markdown source from documentation dialogs`；E1为4b70aae。原按钮/CSS字节一致、原ConceptHelp和参数文档标题接线，保留Codex内容/权限。161项/build/537边界/605源码门，Chrome/WebKit16场36通过图覆盖原文、键盘、冷却、真实LAN HTTP回退/焦点，0pageerror/外部模型请求。两张初始探针错误单列；B13仍进行中、下一E3，见[B13实施](./B13-implementation.md)。
+
+2026-11-30 B13 E1：f8d06c72695f1b8d160c361eb488d30e61062933→独立提交主题`feat(alignment): align composer navigation order and avatar size`。核对实际diff/完整调用链/CSS与d3c1f7f最终态后直接应用原patch；导航移至清空前、头像22px，不改clear语义与Codex模型控件。157/157、build、536边界/605源码门、Chrome/WebKit三视口明暗12场12图通过；0pageerror/外部模型请求。B13进行中、下一E2；压缩按用户新要求以原生Codex能力为准，后续单列。见[B13实施](./B13-implementation.md)。
+
 2026-11-30 1.2.0发布：按用户要求通过Changesets准备唯一公开包1.2.0（75452ac、de3cc74），保留Fast/纯文本reasoning原提交，经[PR #16](https://github.com/weiesky/cx-viewer/pull/16)在push/PR两轮10项CI成功后合并main 081bc01，tag v1.2.0与合并head tree一致。本地release:check 2873/2873、0skip/build/536边界/605源码/630包门通过；[OIDC发布](https://github.com/weiesky/cx-viewer/actions/runs/46363548066)三Node验证及publish成功，829文件与签名；registry latest和版本均1.2.0，实际隔离安装/CLI版本/私有core解析通过。npm后台处理阶段的metadata/tarball两段404及恢复实测保留，不把接收与可安装混记。见[发布回执](./release-1.2.0-2026-11-30.md)与[JSON](./release-1.2.0-2026-11-30.json)。B12与下一包B13不变；无全局npm更新、用户实例重启或全局Codex配置/旧归档修改。
 
 2026-11-30 GitHub提交：按用户“包括本地代码”要求，本次reasoning独立提交`f301fca`，保留本地Fast模式原提交`0aee100`及验收提交`a6db4c2`，已一并推送[feat/codex-fast-and-reasoning](https://github.com/weiesky/cx-viewer/tree/feat/codex-fast-and-reasoning)。提交前Web820/820、SDK模型/会话投影/历史41/41、536边界/605源码门通过；最新build及样式GUI证据沿用同一代码结果。未合并main、未发布/version或重启用户实例，不核销新增上游项，下一包仍B13。

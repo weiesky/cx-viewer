@@ -3,7 +3,7 @@ import { Button, Input, Empty, Typography, Popconfirm, message, Modal } from 'an
 import { DeleteOutlined, PlusOutlined, ClockCircleOutlined, DatabaseOutlined, CloseOutlined, QuestionCircleOutlined } from '@ant-design/icons';
 import { t } from '../../i18n';
 import { apiUrl } from '../../utils/apiUrl';
-import { buildWorkspaceCodexArgs } from "@cxv/core/cli-args";
+import { launchWorkspace, isTransportError } from '../../utils/workspaceLaunch';
 import { formatSize } from '../../utils/formatters';
 import { renderMarkdown } from '../../utils/markdown';
 import DirBrowser from './DirBrowser';
@@ -109,29 +109,13 @@ export default function WorkspaceList({ onLaunch, embedded = false }) {
 
   const handleLaunch = (workspace) => {
     setLaunching(workspace.id);
-    const extraArgs = buildWorkspaceCodexArgs({ resumeLast: workspace.logCount > 0 });
-    // Electron multi-tab mode: launch via IPC instead of server API
-    if (window.electronAPI?.launchWorkspace) {
-      window.electronAPI.launchWorkspace(workspace.path, extraArgs);
-      setLaunching(null);
-      return;
-    }
-    fetch(apiUrl('/api/workspaces/launch'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ path: workspace.path, extraArgs }),
-    })
-      .then(res => res.json())
-      .then(data => {
-        if (data.error) {
-          message.error(data.error);
-          setLaunching(null);
-        } else {
-          onLaunch({ ...data, path: workspace.path });
-        }
+    launchWorkspace(workspace.path, { logCount: workspace.logCount || 0 })
+      .then(({ openedElsewhere, ...data }) => {
+        if (openedElsewhere) { setLaunching(null); return; }
+        onLaunch({ ...data, path: workspace.path });
       })
-      .catch(() => {
-        message.error('Launch failed');
+      .catch(err => {
+        message.error(isTransportError(err) ? t('ui.workspaces.launchFailed') : err.message);
         setLaunching(null);
       });
   };

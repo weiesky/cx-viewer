@@ -410,6 +410,7 @@ function createSdkSession(instanceKey) {
 
   let _accumulatedMessages = [];
   let _queryBusy = false;
+  let _compacting = false;
   let _sessionGeneration = 0;
   let _activityRevision = 0;
   let _messageQueue = [];
@@ -699,6 +700,17 @@ function createSdkSession(instanceKey) {
   async function sendUserMessage(text, { onAccepted, requestId } = {}) {
     if (!_Codex) throw new Error(`Codex SDK not available${_sdkImportError ? `: ${_sdkImportError.message}` : ''}`);
     if (!text || !String(text).trim()) return;
+    if (/^\s*\/compact(?:\s|$)/.test(String(text))) {
+      if (String(text).trim() !== '/compact') throw Object.assign(new Error('Codex compact does not accept arguments or attachments'),
+        { code: 'SDK_COMPACT_ARGUMENTS', status: 400 });
+      if (!_sessionId) throw Object.assign(new Error('Compaction requires an existing conversation'), { code: 'SDK_COMPACT_EMPTY', status: 409 });
+      if (_queryBusy || _dispatchingQueueItem || _messageQueue.length) throw Object.assign(new Error('Wait for the current reply and queued messages to finish before compacting'),
+        { code: 'SDK_SESSION_BUSY', status: 409 });
+      _activityRevision++;
+      const running = _runTurns(null, requestId, null, true);
+      onAccepted?.({ queued: false, control: 'compact' });
+      return running;
+    }
     _activityRevision++;
 
     if (_queryBusy) {
@@ -744,11 +756,11 @@ function createSdkSession(instanceKey) {
     catch (error) { console.warn('[SDK] Retry status callback failed:', error.message); }
   }
 
-  async function _runTurns(text = null, requestId = null, retryOf = null) {
+  async function _runTurns(text = null, requestId = null, retryOf = null, compact = false) {
     const generation = _sessionGeneration;
     _queryBusy = true;
     try {
-      if (text !== null) await _executeTurn(text, generation, null, requestId, retryOf);
+      if (text !== null || compact) await _executeTurn(text, generation, null, requestId, retryOf, compact);
       while (generation === _sessionGeneration && !_suppressDrain && (_dispatchingQueueItem || _messageQueue.length)) {
         if (!_dispatchingQueueItem) _dispatchingQueueItem = _messageQueue.shift();
         const next = _dispatchingQueueItem;
@@ -764,6 +776,7 @@ function createSdkSession(instanceKey) {
   function getQueueState() {
     return {
       type: 'queue-state', cwd: _cwd, instanceKey, sessionId: _sessionId, paused: _suppressDrain,
+      ...(_compacting ? { operation: 'compact' } : {}),
       epoch: _queueEpoch, activeInput: _activeInput ? { ..._activeInput } : null,
       items: [
         ...(_dispatchingQueueItem ? [{ ..._dispatchingQueueItem, status: 'dispatching' }] : []),
@@ -836,21 +849,22 @@ function createSdkSession(instanceKey) {
     catch (error) { console.warn('[SDK] Loop end callback failed:', error.message); }
   }
 
-  async function _executeTurn(text, generation, queuedItem = null, requestId = null, retryOf = null) {
+  async function _executeTurn(text, generation, queuedItem = null, requestId = null, retryOf = null, compact = false) {
     if (queuedItem) _dispatchingStarting = true;
     _resetTurnState();
     _lastFailedTurn = null;
+    _compacting = compact;
     _retryOf = retryOf;
     _turnTimestamp = new Date().toISOString();
     _turnStartTime = Date.now();
     _streamingRequestId = `sdk_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
-    _accumulatedMessages.push({ role: 'user', content: text, _sdkTimestamp: _turnTimestamp,
+    if (!compact) _accumulatedMessages.push({ role: 'user', content: text, _sdkTimestamp: _turnTimestamp,
       ...(retryOf ? { _sdkRetryOf: retryOf } : {}) });
 
     const controller = new AbortController();
     _abortController = controller;
-    _activeInput = { id: queuedItem?.id || _streamingRequestId, text,
+    _activeInput = compact ? null : { id: queuedItem?.id || _streamingRequestId, text,
       timestamp: _turnTimestamp, requestId: queuedItem?.requestId || requestId || null,
       ...(retryOf ? { retryOf } : {}) };
     _broadcastQueueState();
@@ -927,9 +941,11 @@ function createSdkSession(instanceKey) {
         } else _transport = createSdkExecTransport(options);
       }
       controller.signal.throwIfAborted();
-      const streamed = await _transport.runStreamed(text, { signal: controller.signal, threadId: _sessionId });
+      const streamed = compact
+        ? await _transport.compactStreamed({ signal: controller.signal, threadId: _sessionId })
+        : await _transport.runStreamed(text, { signal: controller.signal, threadId: _sessionId });
       if (generation !== _sessionGeneration) return;
-      _startAgentLoop();
+      if (!compact) _startAgentLoop();
       for await (const event of streamed.events) {
         if (generation !== _sessionGeneration) break;
         if (queuedItem && _dispatchingQueueItem === queuedItem) {
@@ -968,6 +984,7 @@ function createSdkSession(instanceKey) {
         _flushStreamProgress();
         _clearStreamThrottle();
         if ((_retryOf || _nativeRetrySeen) && controller.signal.aborted) _broadcastRetryState('rejected', { reason: 'interrupted' });
+        _compacting = false;
         _abortController = null;
         _activeInput = null;
         _broadcastQueueState();
@@ -1105,7 +1122,7 @@ function createSdkSession(instanceKey) {
     _completedToolIds.add(id);
 
     // Native contextCompaction has only an id; do not infer token counts from usage.
-    if (_transportKind === 'appserver' && item.type === 'codex_tool'
+    if ((_transportKind === 'appserver' || _compacting) && item.type === 'codex_tool'
         && item.toolName === 'contextCompaction' && item.input?.type === 'contextCompaction') {
       try { _broadcastWs?.({ type: 'sdk-compact', sessionId: _sessionId,
         cwd: _cwd, instanceKey, turnId: _nativeTurnId }); }
@@ -1194,7 +1211,7 @@ function createSdkSession(instanceKey) {
     // Failures belong to this resident session, even before a thread was created.
     // Retry notices and intentional Stop actions must not become failure alerts.
     const ownedNativeFailure = _transportKind === 'appserver' && _nativeTurnId
-      && failure?.turn_id === _nativeTurnId && failure?.thread_id === _sessionId;
+      && !_compacting && failure?.turn_id === _nativeTurnId && failure?.thread_id === _sessionId;
     let failureMeta = {};
     if (ownedNativeFailure) {
       const info = failure.error?.codexErrorInfo;
@@ -1512,6 +1529,7 @@ function createSdkSession(instanceKey) {
     _nativeAgents?.close(); _nativeAgents = null;
     _nativeApprovals?.close(); _nativeApprovals = null;
     _queueEpoch = randomUUID();
+    _compacting = false;
     _activeInput = null;
     interruptTurn({ discardQueue: true });
     const retiringTransport = _transport; _transport = null;
@@ -1520,6 +1538,7 @@ function createSdkSession(instanceKey) {
     _contextSnapshot = null;
     _model = keepConfig ? (_threadOptions.model || null) : null;
     _queryBusy = false;
+    _compacting = false;
     _messageQueue = [];
     _suppressDrain = false;
     _accumulatedMessages = [];

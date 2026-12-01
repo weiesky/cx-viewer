@@ -20,14 +20,14 @@ test('cancellation escalates only its owned stubborn child and a sibling stays a
   const a = join(root, 'a'), b = join(root, 'b'), executable = join(root, 'codex.mjs');
   mkdirSync(a); mkdirSync(b);
   writeFileSync(executable, String.raw`#!/usr/bin/env node
-import {writeFileSync} from 'node:fs';import {join} from 'node:path';
+import {writeFileSync,renameSync} from 'node:fs';import {join} from 'node:path';
 let input='';for await(const chunk of process.stdin)input+=chunk;
 const cwd=process.env.CXV_PROJECT_DIR;
 const emit=value=>process.stdout.write(JSON.stringify(value)+'\n');
 emit({type:'thread.started',thread_id:'owned-'+cwd});emit({type:'turn.started'});
 if(input!=='fresh'){
  process.on('SIGTERM',()=>{writeFileSync(join(cwd,'signalled'),'yes');if(input!=='stubborn')process.exit(130)});
- writeFileSync(join(cwd,'pid'),String(process.pid));
+ writeFileSync(join(cwd,'pid.tmp'),String(process.pid));renameSync(join(cwd,'pid.tmp'),join(cwd,'pid'));
  setInterval(()=>{},1000);
 }else{emit({type:'item.completed',item:{id:'reply',type:'agent_message',text:'fresh works'}});emit({type:'turn.completed',usage:{input_tokens:1,output_tokens:1}});}
 `);

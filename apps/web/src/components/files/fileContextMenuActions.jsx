@@ -13,6 +13,8 @@ import { Modal, Input, message } from 'antd';
 import { t } from '../../i18n';
 import { apiUrl, withViewParams, withTargetParams } from '../../utils/apiUrl';
 import { copyTextToClipboard } from '../../utils/terminalClipboard';
+import { launchWorkspace, isTransportError, canLaunchWorkspace } from '../../utils/workspaceLaunch';
+import { reportSwallowed } from '../../utils/errorReport';
 
 // Same Modal.confirm input styling used by the sidebar's new-file/new-dir flows.
 const nameInputStyle = {
@@ -27,6 +29,8 @@ function confirmOnEnter() {
   document.querySelector('.ant-modal-confirm-btns .ant-btn-primary')?.click();
 }
 
+let _newWorkspaceInFlight = false;
+
 export function createFileMenuHandler({
   path,            // childPath (node scope) or currentPath (container scope; '' = root)
   name,            // item.name (node scope) or '' (container scope)
@@ -36,6 +40,8 @@ export function createFileMenuHandler({
   onFileRenamed,   // (oldPath|null, newPath|null) post-mutation notification
   onAttachToChat,
   onInsertPathToChat,
+  onLaunchWorkspace,
+  isActive = () => true,
   project, instance, target,
   onDownload,      // optional; the modal passes its downloadFile helper
 }) {
@@ -44,6 +50,7 @@ export function createFileMenuHandler({
   const urls = Object.fromEntries(['reveal-file', 'open-project-dir', 'open-terminal', 'resolve-path',
     'rename-file', 'create-file', 'create-dir', 'delete-file'].map(name => [name, apiUrl(withViewParams(withTargetParams('/api/' + (target ? 'target-' : '') + name, target), { project, instance }))]));
   const downloadUrl = apiUrl(withViewParams(withTargetParams(`/api/download-file?path=${encodeURIComponent(path)}`, target), { project, instance }));
+  const workspacesUrl = apiUrl('/api/workspaces');
   return ({ key }) => {
     switch (key) {
       case 'reveal':
@@ -82,17 +89,40 @@ export function createFileMenuHandler({
           })
           .catch(() => {});
         break;
-      case 'copyRelPath':
-        copyTextToClipboard(path || '.')
-          .then(ok => { if (ok) message.success(t('ui.copied')); })
-          .catch(() => {});
-        break;
       case 'attachToChat':
         onAttachToChat?.(path);
         break;
       case 'insertPathToChat':
         onInsertPathToChat?.(path);
         break;
+      case 'newWorkspace': {
+        // Current-root forceNew is deferred with D2; only ordinary child folders.
+        if (!path || !isDir || !onLaunchWorkspace || target || !canLaunchWorkspace() || !isActive()) break;
+        if (_newWorkspaceInFlight) break;
+        _newWorkspaceInFlight = true;
+        const guardTimer = setTimeout(() => { _newWorkspaceInFlight = false; }, 30000);
+        const hide = message.loading(t('ui.contextMenu.newWorkspaceLaunching'), 0);
+        return Promise.all([
+          fetch(urls['resolve-path'], {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path }),
+          }).then(r => r.json()),
+          fetch(workspacesUrl).then(r => {
+            if (!r.ok) { reportSwallowed('fileMenu.newWorkspace.probe', new Error(`HTTP ${r.status}`)); return null; }
+            return r.json();
+          }).catch(err => { reportSwallowed('fileMenu.newWorkspace.probe', err); return null; }),
+        ]).then(async ([resolved, list]) => {
+          if (!isActive()) return;
+          if (!resolved?.fullPath) throw new Error(resolved?.error || 'resolve failed');
+          const fullPath = resolved.fullPath;
+          const known = list?.workspaces?.find(w => w.path === fullPath);
+          const { openedElsewhere, ...data } = await launchWorkspace(fullPath, { logCount: known?.logCount || 0 });
+          if (!openedElsewhere && isActive()) onLaunchWorkspace({ ...data, path: fullPath });
+        }).catch(err => {
+          if (!isActive()) return;
+          const detail = isTransportError(err) ? t('ui.workspaces.launchFailed') : err.message;
+          message.error(t('ui.contextMenu.newWorkspaceFailed', { error: detail }));
+        }).finally(() => { clearTimeout(guardTimer); _newWorkspaceInFlight = false; hide(); });
+      }
       case 'download': {
         if (onDownload) { onDownload(path, name); break; }
         // Browser-native download via an attachment endpoint. apiUrl carries

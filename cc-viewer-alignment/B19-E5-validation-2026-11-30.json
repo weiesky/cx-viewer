@@ -1,0 +1,139 @@
+{
+  "artifactRetention": {
+    "date": "2026-11-30",
+    "screenshotsRetainedInRepository": false,
+    "rawLogsRetainedInRepository": false,
+    "historicalPathsAndSha256Only": true,
+    "note": "Validation images and raw logs introduced by the unpublished branch were removed from its commits at user request. Counts, filenames and hashes describe historical runs, not retained raw files. See branch-artifact-cleanup-2026-11-30.md."
+  },
+  "recordedAt": "2026-11-30T10:57:58.515902+00:00",
+  "status": "B19-E5-ordinary-browser-folder-complete",
+  "upstream": "4a5ea59ba68ccc38acded6e064437a91ca1b5c6b",
+  "tests": {
+    "targetedPassed": 178,
+    "addedActualComponentContracts": 8,
+    "initialActualOwnershipFailures": 4,
+    "initialUnchangedPasses": 172,
+    "fullGroups": [
+      12,
+      7,
+      28,
+      852,
+      1767,
+      246
+    ],
+    "fullPassed": 2912,
+    "failed": 0,
+    "skipped": 0,
+    "build": true,
+    "boundaryFiles": 540,
+    "publishedSourceFiles": 605,
+    "stableTarballFiles": 630
+  },
+  "gui": [
+    {
+      "path": "cc-viewer-alignment/evidence/B19-browser-launch-2026-11-30/result.json",
+      "configurations": 12,
+      "screenshots": 36,
+      "treeGridContainerConfigurations": 8,
+      "phoneEntryGateConfigurations": 4,
+      "closeReopenPreflightConfigurations": 2,
+      "pageErrors": 0,
+      "externalModelRequests": 0
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B19-browser-launch-installed-2026-11-30/result.json",
+      "configurations": 12,
+      "screenshots": 36,
+      "treeGridContainerConfigurations": 8,
+      "phoneEntryGateConfigurations": 4,
+      "closeReopenPreflightConfigurations": 2,
+      "pageErrors": 0,
+      "externalModelRequests": 0
+    }
+  ],
+  "installation": {
+    "root": "/private/var/folders/zp/vk_f0h8548b7tsnvgl258fdc0000gn/T/cxv-b13-artifact-lSdfAB",
+    "installed": "/private/var/folders/zp/vk_f0h8548b7tsnvgl258fdc0000gn/T/cxv-b13-artifact-lSdfAB/install/node_modules/cx-viewer",
+    "version": "cx-viewer v1.2.0",
+    "filesByteIdentical": 829,
+    "packageVersion": "1.2.0",
+    "sha256": "4a3ae6e1676fc33d30e1ec9bf0bc496817434afa99fd734d2a03c8b350eb463e",
+    "globalInstallationChanged": false,
+    "finalSourceRecheck": 829
+  },
+  "logs": [
+    {
+      "path": "cc-viewer-alignment/evidence/B19-browser-launch-logs-2026-11-30/cxv-b19-e5-owner-red.log",
+      "sha256": "7d9484fa785eef10409a281db4ddd13c31ca4d8a3a94ab1f7dc91dfad5d74df4"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B19-browser-launch-logs-2026-11-30/cxv-b19-e5-tests-final.log",
+      "sha256": "d66c0a970f749934686d8552c0efc86b3cc4654f8d20cd85825e382c912cdcb4"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B19-browser-launch-logs-2026-11-30/cxv-b19-e5-build.log",
+      "sha256": "28365495fc61c98aa1d6c80217f66e50c5f9ccfca70badacd77c03bead74d64e"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B19-browser-launch-logs-2026-11-30/cxv-b19-e5-release-check.log",
+      "sha256": "db81cbda82eb74663bcf39886dcf814f61bd4bef57a224b9a88a534ff71c2ff8"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B19-browser-launch-logs-2026-11-30/cxv-b19-e5-installed-artifact.log",
+      "sha256": "7cc68cb6566d7ec69a7cd438620a8d4f0992bd785da544c8357aab4e12538841"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B19-browser-launch-logs-2026-11-30/cxv-b19-e5-gui-anchor-failure.log",
+      "sha256": "a2d06d4733905c1da4e05cc3cb4dfd2c66aafb9b3a41330cf1276a1c0665bef0"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B19-browser-launch-logs-2026-11-30/cxv-b19-e5-gui-pad-gesture-failure.log",
+      "sha256": "ccc5a23fefc0060710eb92bef6773e8c79a1bac399fb4827537909ec6a4f5cb3"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B19-browser-launch-logs-2026-11-30/cxv-b19-e5-gui.log",
+      "sha256": "7ea32b6e952dac13ff0e8bd319836a3e2c7c89dd347fdd982d4c81bbfe11750d"
+    },
+    {
+      "path": "cc-viewer-alignment/evidence/B19-browser-launch-logs-2026-11-30/cxv-b19-e5-installed-gui.log",
+      "sha256": "80ae2a0cdeebf5b6681813587b96d4abc850e10735cfee6471390c564ed8c909"
+    }
+  ],
+  "scope": {
+    "B19Complete": false,
+    "ordinaryOtherFolderSubitemsE1ToE5LocallyComplete": true,
+    "modalTreeGridContainerEnabled": true,
+    "currentRootEnabled": false,
+    "targetLaunchEnabled": false,
+    "forceNewEnabled": false,
+    "D2Unchanged": true,
+    "version": "1.2.0",
+    "pushed": false,
+    "published": false,
+    "userInstancesRestarted": false,
+    "globalCodexConfigChanged": false,
+    "oldArchivesChanged": false
+  },
+  "priorAttempts": [
+    {
+      "path": "evidence/B19-browser-launch-probe-anchor-failure-2026-11-30",
+      "reason": "probe called nonexistent getSdkSession instead of existing instance anchor"
+    },
+    {
+      "path": "evidence/B19-browser-launch-probe-pad-gesture-failure-2026-11-30",
+      "reason": "probe used desktop double-click on original iPad single-click navigation"
+    }
+  ],
+  "productCodeChangedForProbe": false,
+  "unverified": [
+    "Electron native GUI (missing executable; see E3)",
+    "Windows",
+    "active GUI",
+    "physical devices",
+    "OS clipboard",
+    "ordinary PTY real launch this iteration",
+    "real Codex producer this iteration"
+  ],
+  "implementationCommit": "b419714"
+}

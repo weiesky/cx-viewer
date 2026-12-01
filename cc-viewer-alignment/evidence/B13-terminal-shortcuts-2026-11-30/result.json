@@ -1,0 +1,104 @@
+{
+  "results": [
+    {
+      "engine": "chromium",
+      "version": "158.0.8127.37",
+      "mode": "desktop",
+      "themeColor": "light",
+      "pageErrors": [],
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "version": "158.0.8127.37",
+      "mode": "desktop",
+      "themeColor": "dark",
+      "pageErrors": [],
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "version": "158.0.8127.37",
+      "mode": "pad",
+      "themeColor": "light",
+      "pageErrors": [],
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "version": "158.0.8127.37",
+      "mode": "pad",
+      "themeColor": "dark",
+      "pageErrors": [],
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "version": "158.0.8127.37",
+      "mode": "phone",
+      "themeColor": "light",
+      "pageErrors": [],
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "version": "158.0.8127.37",
+      "mode": "phone",
+      "themeColor": "dark",
+      "pageErrors": [],
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "version": "26.6",
+      "mode": "desktop",
+      "themeColor": "light",
+      "pageErrors": [],
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "version": "26.6",
+      "mode": "desktop",
+      "themeColor": "dark",
+      "pageErrors": [],
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "version": "26.6",
+      "mode": "pad",
+      "themeColor": "light",
+      "pageErrors": [],
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "version": "26.6",
+      "mode": "pad",
+      "themeColor": "dark",
+      "pageErrors": [],
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "version": "26.6",
+      "mode": "phone",
+      "themeColor": "light",
+      "pageErrors": [],
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "version": "26.6",
+      "mode": "phone",
+      "themeColor": "dark",
+      "pageErrors": [],
+      "passed": true
+    }
+  ],
+  "fixtureRoot": "/private/var/folders/zp/vk_f0h8548b7tsnvgl258fdc0000gn/T/cxv-b7-pty-tasks-zQpoUp",
+  "shortcutActivated": false,
+  "themeSyncMayWriteNativeThemeCommand": true,
+  "externalModelRequests": 0
+}

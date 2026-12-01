@@ -474,6 +474,7 @@
   "lib/plugin-service-manager.js",
   "lib/plugin-service-routes.js",
   "lib/preferences.js",
+  "lib/project-compaction-config.js",
   "lib/proxy-credential-migration.js",
   "lib/proxy-env.js",
   "lib/proxy-errors.js",

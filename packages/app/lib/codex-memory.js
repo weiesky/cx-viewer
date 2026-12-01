@@ -6,7 +6,9 @@ import {
   lstatSync,
   openSync,
   readSync,
+  readdirSync,
   realpathSync,
+  statSync,
 } from 'node:fs';
 import { execFile } from 'node:child_process';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
@@ -35,12 +37,14 @@ export function getCodexMemoryDir(env = process.env) {
 }
 
 /**
- * Validate an already URL-decoded, root-relative memory Markdown path.
+ * Validate an already URL-decoded, root-relative memory Markdown path, or a
+ * navigable tree/root when directory is true.
  * Browser-side link resolution may consume ./ and ../ relative to the current
  * document; the server accepts only the canonical result and never decodes it
  * a second time.
  */
-export function normalizeCodexMemoryPath(input) {
+export function normalizeCodexMemoryPath(input, { directory = false } = {}) {
+  if (directory && input === '') return '';
   if (typeof input !== 'string' || input.length === 0 || input.length > MEMORY_PATH_MAX_LENGTH) {
     throw new CodexMemoryError('invalid_path', 400);
   }
@@ -51,10 +55,10 @@ export function normalizeCodexMemoryPath(input) {
   if (parts.some(part => !part || part === '.' || part === '..' || part.startsWith('.'))) {
     throw new CodexMemoryError('invalid_path', 400);
   }
-  if (!/\.md$/i.test(parts[parts.length - 1])) {
+  if (!directory && !/\.md$/i.test(parts[parts.length - 1])) {
     throw new CodexMemoryError('invalid_path', 400);
   }
-  if (parts.length === 1) {
+  if (parts.length === 1 && !directory) {
     if (!ROOT_FILES.has(parts[0])) throw new CodexMemoryError('invalid_path', 400);
   } else if (!ALLOWED_TREES.has(parts[0])) {
     throw new CodexMemoryError('invalid_path', 400);
@@ -69,18 +73,19 @@ function assertContained(root, target) {
 }
 
 /**
- * Read a generated memory Markdown file. The configured memories root itself
+ * Resolve a generated memory file/directory. The configured memories root itself
  * may intentionally be a symlink (the user controls CODEX_HOME), but generated
  * descendants may not use symlinks.
  */
-export function readCodexMemoryFile(file, { env = process.env, maxBytes = MEMORY_FILE_MAX_BYTES } = {}) {
-  const normalized = normalizeCodexMemoryPath(file);
+export function resolveCodexMemoryPath(file, { env = process.env, directory = false } = {}) {
+  const normalized = normalizeCodexMemoryPath(file, { directory });
   const memoryDir = getCodexMemoryDir(env);
   if (!existsSync(memoryDir)) throw new CodexMemoryError('memory_dir_missing', 404);
 
   let root;
   try {
     root = realpathSync(memoryDir);
+    if (!statSync(root).isDirectory()) throw new Error('Not a directory');
   } catch {
     throw new CodexMemoryError('memory_dir_unreadable', 500);
   }
@@ -88,18 +93,18 @@ export function readCodexMemoryFile(file, { env = process.env, maxBytes = MEMORY
   assertContained(root, target);
 
   // Reject every symlink component before resolving the final target. O_NOFOLLOW
-  // below closes the final-file swap window; an attacker controlling this local
+  // in the reader closes the final-file swap window; an attacker controlling this local
   // account can still race an intermediate directory, but already has direct
   // access to the same Codex home.
   let cursor = root;
   try {
-    const pathParts = normalized.split('/');
+    const pathParts = normalized ? normalized.split('/') : [];
     for (let i = 0; i < pathParts.length; i++) {
       const part = pathParts[i];
       cursor = join(cursor, part);
       const stat = lstatSync(cursor);
       if (stat.isSymbolicLink()) throw new CodexMemoryError('invalid_path', 400);
-      if (i === pathParts.length - 1 && !stat.isFile()) throw new CodexMemoryError('invalid_path', 400);
+      if (i === pathParts.length - 1 && !(directory ? stat.isDirectory() : stat.isFile())) throw new CodexMemoryError('invalid_path', 400);
     }
   } catch (err) {
     if (err instanceof CodexMemoryError) throw err;
@@ -117,6 +122,43 @@ export function readCodexMemoryFile(file, { env = process.env, maxBytes = MEMORY
     throw new CodexMemoryError('memory_file_unreadable', 500);
   }
 
+  return { file: normalized, root, path: canonicalTarget };
+}
+
+// Metadata only. Opening an empty native memory browser never creates CODEX_HOME
+// or memories; native generated Markdown and the two navigable trees are the
+// same boundary as readCodexMemoryFile, not a general Codex-home file listing.
+export function listCodexMemoryDirectory(directory = '', { env = process.env } = {}) {
+  normalizeCodexMemoryPath(directory, { directory: true });
+  if (directory.split('/').length > 32) throw new CodexMemoryError('invalid_path', 400);
+  let scope;
+  try { scope = resolveCodexMemoryPath(directory, { env, directory: true }); }
+  catch (error) {
+    if (directory === '' && error.code === 'memory_dir_missing') {
+      return { root: resolve(getCodexMemoryDir(env)), exists: false, entries: [] };
+    }
+    throw error;
+  }
+  assertPublicFilePath(scope.path);
+  const entries = [];
+  for (const entry of readdirSync(scope.path, { withFileTypes: true })) {
+    if (entries.length >= 5000) break;
+    if (!entry.isDirectory() && !entry.isFile()) continue;
+    const file = directory ? `${directory}/${entry.name}` : entry.name;
+    try {
+      const child = resolveCodexMemoryPath(file, { env, directory: entry.isDirectory() });
+      assertPublicFilePath(child.path, lstatSync(child.path));
+      entries.push({ name: entry.name, type: entry.isDirectory() ? 'directory' : 'file', absPath: child.path });
+    } catch (error) {
+      if (!(error instanceof CodexMemoryError) && error.code !== 'ACCESS_DENIED') throw error;
+    }
+  }
+  entries.sort((a, b) => a.type !== b.type ? (a.type === 'directory' ? -1 : 1) : a.name.localeCompare(b.name));
+  return { root: scope.root, exists: true, entries };
+}
+
+export function readCodexMemoryFile(file, { env = process.env, maxBytes = MEMORY_FILE_MAX_BYTES } = {}) {
+  const { file: normalized, path: canonicalTarget } = resolveCodexMemoryPath(file, { env });
   let fd;
   try {
     const noFollow = fsConstants.O_NOFOLLOW || 0;

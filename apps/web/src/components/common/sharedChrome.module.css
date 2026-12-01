@@ -181,6 +181,7 @@
   white-space: nowrap;
 }
 
+.quickMenuRow:hover,
 .quickMenuGroup:hover .quickMenuRow,
 .quickMenuGroupOpen .quickMenuRow {
   background: var(--border-secondary);

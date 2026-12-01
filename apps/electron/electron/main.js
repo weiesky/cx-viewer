@@ -562,6 +562,9 @@ function sendDeviceModeToTab(tabId) {
 // --- Tab management ---
 function createTab(projectPath, extraArgs = []) {
   devLog('[main] createTab:', projectPath, extraArgs);
+  try {
+    if (!statSync(projectPath).isDirectory()) return;
+  } catch { return; }
   let realPath;
   try { realPath = realpathSync(projectPath); } catch { realPath = projectPath; }
 
@@ -929,7 +932,11 @@ ipcMain.on('request-workspace-mode', (event) => {
 });
 ipcMain.on('workspace-launch', (_, data) => {
   devLog('[main] workspace-launch IPC:', data);
-  createTab(data.path, data.extraArgs);
+  const wsPath = data?.path;
+  const args = data?.extraArgs;
+  if (typeof wsPath !== 'string' || !wsPath) return;
+  const safeArgs = (Array.isArray(args) ? args : []).filter(a => typeof a === 'string');
+  createTab(wsPath, safeArgs);
 });
 ipcMain.on('approval-jump', (_, tabId) => {
   if (tabId != null && tabs.has(tabId)) switchTab(tabId);

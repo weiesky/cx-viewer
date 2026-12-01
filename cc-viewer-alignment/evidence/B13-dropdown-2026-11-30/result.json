@@ -1,0 +1,39 @@
+{
+  "root": "/var/folders/zp/vk_f0h8548b7tsnvgl258fdc0000gn/T/cxv-b13-ui-7rHBBw",
+  "port": 60371,
+  "results": [
+    {
+      "engine": "chromium",
+      "version": "158.0.8127.37",
+      "mode": "desktop",
+      "themeColor": "light",
+      "pageErrors": [],
+      "phase": "dropdown"
+    },
+    {
+      "engine": "chromium",
+      "version": "158.0.8127.37",
+      "mode": "desktop",
+      "themeColor": "dark",
+      "pageErrors": [],
+      "phase": "dropdown"
+    },
+    {
+      "engine": "webkit",
+      "version": "26.6",
+      "mode": "desktop",
+      "themeColor": "light",
+      "pageErrors": [],
+      "phase": "dropdown"
+    },
+    {
+      "engine": "webkit",
+      "version": "26.6",
+      "mode": "desktop",
+      "themeColor": "dark",
+      "pageErrors": [],
+      "phase": "dropdown"
+    }
+  ],
+  "externalModelRequests": 0
+}

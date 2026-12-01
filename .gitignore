@@ -18,3 +18,25 @@ packages/app/docs/
 packages/app/concepts/
 packages/app/ultraAgents/
 packages/app/imSkills/
+
+# Generated validation artifacts: keep summaries and JSON receipts, not images/logs.
+/cc-viewer-alignment/**/*.png
+/cc-viewer-alignment/**/*.jpg
+/cc-viewer-alignment/**/*.jpeg
+/cc-viewer-alignment/**/*.gif
+/cc-viewer-alignment/**/*.webp
+/cc-viewer-alignment/**/*.avif
+/cc-viewer-alignment/**/*.bmp
+/cc-viewer-alignment/**/*.ico
+/cc-viewer-alignment/**/*.apng
+/cc-viewer-alignment/**/*.heic
+/cc-viewer-alignment/**/*.log
+
+# Disposable test/build logs and browser reports. Purposeful fixtures stay trackable.
+*.log
+*.log.[0-9]*
+!**/tests/fixtures/**/*.log
+!**/test/fixtures/**/*.log
+/test-results/
+/playwright-report/
+/.pnpm-store/

@@ -1,0 +1,30 @@
+{
+  "images": 2,
+  "native": true,
+  "engine": "chromium",
+  "version": "156.0.8078.4",
+  "buffer": "alternate",
+  "bracketedPaste": true,
+  "firstEnterStagesImage": true,
+  "previewCleared": true,
+  "firstEnterModelRequests": 0,
+  "secondEnterContainsInputImage": true,
+  "localCalls": 1,
+  "externalModelRequests": 0,
+  "wire": [
+    {
+      "type": "input",
+      "data": "\u001b[200~'/tmp/cx-viewer-uploads/2609a894ddccbf5c0273999684941a21/image-1796039897355-e94d7377913085ed-1796040368103-f437631d073cce8e.png' \u001b[201~\u001b[200~'/tmp/cx-viewer-uploads/2609a894ddccbf5c0273999684941a21/image-1796039897355-e94d7377913085ed-1796040368569-b47964b08006f369.png' \u001b[201~"
+    },
+    {
+      "type": "input",
+      "data": "\r"
+    },
+    {
+      "type": "input",
+      "data": "\u001b[53;3R"
+    }
+  ],
+  "pageErrors": [],
+  "out": "/private/var/folders/zp/vk_f0h8548b7tsnvgl258fdc0000gn/T/cxv-terminal-image-gui-RXyKa2/image-evidence"
+}

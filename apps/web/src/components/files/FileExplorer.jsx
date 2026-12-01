@@ -3,6 +3,7 @@ import { Dropdown, Button } from 'antd';
 import { ReloadOutlined } from '@ant-design/icons';
 import { t } from '../../i18n';
 import { apiUrl } from '../../utils/apiUrl';
+import { canLaunchWorkspace } from '../../utils/workspaceLaunch';
 import { getFileIcon } from '../../utils/fileIcons';
 import OpenFolderIcon from '../common/OpenFolderIcon';
 import { SettingsContext } from '../../contexts/SettingsContext';
@@ -30,7 +31,7 @@ async function readJsonOrThrow(res) {
   throw new Error(reason);
 }
 
-function TreeNode({ item, path, depth, onFileClick, expandedPaths, onToggleExpand, currentFile, onFileRenamed, refreshTrigger, onHtmlPreview, onAttachToChat, onInsertPathToChat, onImportFiles }) {
+function TreeNode({ item, path, depth, onFileClick, expandedPaths, onToggleExpand, currentFile, onFileRenamed, refreshTrigger, onHtmlPreview, onAttachToChat, onInsertPathToChat, onImportFiles, onLaunchWorkspace }) {
   const [children, setChildren] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -41,6 +42,8 @@ function TreeNode({ item, path, depth, onFileClick, expandedPaths, onToggleExpan
   const inputRef = useRef(null);
   const submittingRef = useRef(false);
   const itemRef = useRef(null);
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
 
   const { preferences } = useContext(SettingsContext);
   const isRemote = preferences?._isLocal === false;
@@ -268,15 +271,18 @@ function TreeNode({ item, path, depth, onFileClick, expandedPaths, onToggleExpan
     moveFile(fromPath, childPath, { onFileRenamed });
   }, [childPath, isDir, onFileRenamed, onImportFiles]);
 
+  const launchAvailable = !!onLaunchWorkspace && canLaunchWorkspace();
   const contextMenuItems = useMemo(
-    () => buildFileContextMenuItems({ isDir, isRemote }),
-    [isDir, isRemote]);
+    () => buildFileContextMenuItems({ isDir, isRemote, allowNewWorkspace: launchAvailable }),
+    [isDir, isRemote, launchAvailable]);
   const handleMenuClick = useMemo(
     () => createFileMenuHandler({
       path: childPath, name: item.name, isDir, renameMode: 'inline',
       startEditing, onFileRenamed, onAttachToChat, onInsertPathToChat,
+      onLaunchWorkspace,
+      isActive: () => alive.current,
     }),
-    [childPath, item.name, isDir, startEditing, onFileRenamed, onAttachToChat, onInsertPathToChat]);
+    [childPath, item.name, isDir, startEditing, onFileRenamed, onAttachToChat, onInsertPathToChat, onLaunchWorkspace]);
 
   const treeItemDiv = (
     <div
@@ -330,13 +336,13 @@ function TreeNode({ item, path, depth, onFileClick, expandedPaths, onToggleExpan
         <div className={styles.error} style={{ paddingLeft: 24 + depth * 16 }}>{error}</div>
       )}
       {expanded && children && children.map(child => (
-        <TreeNode key={child.name} item={child} path={childPath} depth={depth + 1} onFileClick={onFileClick} expandedPaths={expandedPaths} onToggleExpand={onToggleExpand} currentFile={currentFile} onFileRenamed={onFileRenamed} refreshTrigger={refreshTrigger} onHtmlPreview={onHtmlPreview} onAttachToChat={onAttachToChat} onInsertPathToChat={onInsertPathToChat} onImportFiles={onImportFiles} />
+        <TreeNode key={child.name} item={child} path={childPath} depth={depth + 1} onFileClick={onFileClick} expandedPaths={expandedPaths} onToggleExpand={onToggleExpand} currentFile={currentFile} onFileRenamed={onFileRenamed} refreshTrigger={refreshTrigger} onHtmlPreview={onHtmlPreview} onAttachToChat={onAttachToChat} onInsertPathToChat={onInsertPathToChat} onImportFiles={onImportFiles} onLaunchWorkspace={onLaunchWorkspace} />
       ))}
     </>
   );
 }
 
-export default function FileExplorer({ style, onClose, onFileClick, expandedPaths, onToggleExpand, currentFile, refreshTrigger, onManualRefresh, onFileRenamed, onAttachToChat, onInsertPathToChat, searchOpen, onToggleSearch, searchGetDirtyPath, onSearchReplaceApplied, onOpenSearchResult }) {
+export default function FileExplorer({ style, onClose, onFileClick, expandedPaths, onToggleExpand, currentFile, refreshTrigger, onManualRefresh, onFileRenamed, onAttachToChat, onInsertPathToChat, onLaunchWorkspace, searchOpen, onToggleSearch, searchGetDirtyPath, onSearchReplaceApplied, onOpenSearchResult }) {
   const [fileBrowserOpen, setFileBrowserOpen] = useState(false);
   const [viewInstance] = useState(() => new URLSearchParams(window.location.search).get('instance'));
   const [items, setItems] = useState(null);
@@ -620,7 +626,7 @@ export default function FileExplorer({ style, onClose, onFileClick, expandedPath
         {error && <div className={styles.error}>{error}</div>}
         {!items && !error && <div className={styles.loading}>{t('ui.loading')}</div>}
         {items && items.map(item => (
-          <TreeNode key={item.name} item={item} path="" depth={0} onFileClick={onFileClick} expandedPaths={expandedPaths} onToggleExpand={onToggleExpand} currentFile={currentFile} onFileRenamed={onFileRenamed} refreshTrigger={refreshTrigger} onHtmlPreview={setHtmlPreviewPath} onAttachToChat={onAttachToChat} onInsertPathToChat={onInsertPathToChat} onImportFiles={handleImportFiles} />
+          <TreeNode key={item.name} item={item} path="" depth={0} onFileClick={onFileClick} expandedPaths={expandedPaths} onToggleExpand={onToggleExpand} currentFile={currentFile} onFileRenamed={onFileRenamed} refreshTrigger={refreshTrigger} onHtmlPreview={setHtmlPreviewPath} onAttachToChat={onAttachToChat} onInsertPathToChat={onInsertPathToChat} onImportFiles={handleImportFiles} onLaunchWorkspace={onLaunchWorkspace} />
         ))}
         {/* Blank area below the list: right-click = the header context menu
             (same 'container' definition). Tree rows have their own Dropdown and
@@ -677,7 +683,7 @@ export default function FileExplorer({ style, onClose, onFileClick, expandedPath
         </>
       )}
       <FileBrowserModal open={fileBrowserOpen} onClose={() => setFileBrowserOpen(false)}
-        instance={viewInstance} onAttachToChat={onAttachToChat} onInsertPathToChat={onInsertPathToChat}
+        instance={viewInstance} onLaunchWorkspace={onLaunchWorkspace} onAttachToChat={onAttachToChat} onInsertPathToChat={onInsertPathToChat}
         onFileRenamed={onFileRenamed} refreshTrigger={refreshTrigger} />
       {htmlPreviewPath && <HtmlPreviewModal path={htmlPreviewPath} onClose={() => setHtmlPreviewPath(null)} />}
     </div>
