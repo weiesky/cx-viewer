@@ -1,6 +1,6 @@
 {
-  "recordedAt": "2026-12-01T02:28:14.918308+00:00",
-  "status": "validated-awaiting-pr",
+  "recordedAt": "2026-12-01T02:55:34.703547+00:00",
+  "status": "published-and-verified",
   "package": "cx-viewer",
   "bin": "cxv",
   "version": "1.2.1",
@@ -178,7 +178,11 @@
   "userInstancesRestarted": false,
   "logs": {
     "releaseGate": "/tmp/cxv-release-1.2.1-check-clean.log",
-    "initialReleaseGate": "/tmp/cxv-release-1.2.1-check.log"
+    "initialReleaseGate": "/tmp/cxv-release-1.2.1-check.log",
+    "publish": "/tmp/cxv-release-1.2.1-publish.log",
+    "initialInstall": "/tmp/cxv-release-1.2.1-smoke-registry-pending.log",
+    "install": "/tmp/cxv-release-1.2.1-smoke.log",
+    "initialInstalledPathCheck": "/tmp/cxv-release-1.2.1-smoke-path-alias.log"
   },
   "remainingAlignment": [
     "B14 memory scope pending",
@@ -228,5 +232,213 @@
     "stableTarballFiles": 631,
     "packagePreviewFiles": 830,
     "changesetsStatus": true
+  },
+  "releaseCommit": "05a8e0116d0bf9951f413f073853284dafb384cb",
+  "merge": {
+    "headRefOid": "05a8e0116d0bf9951f413f073853284dafb384cb",
+    "mergeCommit": {
+      "oid": "5ff7532c0c33654f889256ae1513d901b1d226f9"
+    },
+    "mergedAt": "2026-12-01T02:36:19Z",
+    "state": "MERGED",
+    "url": "https://github.com/weiesky/cx-viewer/pull/17"
+  },
+  "tagCommit": "5ff7532c0c33654f889256ae1513d901b1d226f9",
+  "verifiedTree": "b7a74fa41f5a8b085c38beca136051a56db95ab8",
+  "releaseUrl": "https://github.com/weiesky/cx-viewer/releases/tag/v1.2.1",
+  "ci": {
+    "push": {
+      "conclusion": "success",
+      "headSha": "05a8e0116d0bf9951f413f073853284dafb384cb",
+      "jobs": [
+        {
+          "name": "test (24.x)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "test (22.x)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "test (20.x)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "platform-contracts (macos-latest)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "platform-contracts (windows-latest)",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "status": "completed",
+      "url": "https://github.com/weiesky/cx-viewer/actions/runs/46561843900"
+    },
+    "pr": {
+      "conclusion": "success",
+      "headSha": "05a8e0116d0bf9951f413f073853284dafb384cb",
+      "jobs": [
+        {
+          "name": "platform-contracts (macos-latest)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "test (24.x)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "test (22.x)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "test (20.x)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "platform-contracts (windows-latest)",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "status": "completed",
+      "url": "https://github.com/weiesky/cx-viewer/actions/runs/46561864024"
+    },
+    "publish": {
+      "conclusion": "success",
+      "headSha": "5ff7532c0c33654f889256ae1513d901b1d226f9",
+      "jobs": [
+        {
+          "name": "verify (22.x)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "verify (24.x)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "verify (20.x)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "publish",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "status": "completed",
+      "url": "https://github.com/weiesky/cx-viewer/actions/runs/46562373476"
+    },
+    "duplicateRunCancelled": 46562387281,
+    "main": {
+      "conclusion": "success",
+      "headSha": "5ff7532c0c33654f889256ae1513d901b1d226f9",
+      "jobs": [
+        {
+          "name": "test (24.x)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "test (22.x)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "test (20.x)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "platform-contracts (macos-latest)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "platform-contracts (windows-latest)",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "status": "completed",
+      "url": "https://github.com/weiesky/cx-viewer/actions/runs/46562333537"
+    }
+  },
+  "npm": {
+    "channel": "latest",
+    "registryProcessing": false,
+    "firstInstallAttempt": "registry metadata E404 while npm publish step succeeded; no duplicate publish",
+    "registryWaitLog": "/tmp/cxv-release-1.2.1-registry-wait.log",
+    "acceptedAt": "2026-12-01T02:42:53.7881475Z",
+    "publishOutput": "+ cx-viewer@1.2.1",
+    "fileCount": 830,
+    "shasum": "d22a2a96639226b17cd3cc1c81b117a12de10cec",
+    "provenanceUrl": "https://search.sigstore.dev/?logIndex=4193336297",
+    "registryReadyAt": "2026-12-01T02:52:24.219913+00:00",
+    "lastObservedPublicTags": {
+      "latest": "1.2.1"
+    },
+    "isolatedInstall": {
+      "observedAt": "2026-12-01T02:55:15.143Z",
+      "root": "/private/var/folders/zp/vk_f0h8548b7tsnvgl258fdc0000gn/T/cxv-1.2.1-registry-install-posF1k",
+      "metadata": {
+        "version": "1.2.1",
+        "dist": {
+          "shasum": "d22a2a96639226b17cd3cc1c81b117a12de10cec",
+          "tarball": "https://registry.npmjs.org/cx-viewer/-/cx-viewer-1.2.1.tgz",
+          "fileCount": 830,
+          "integrity": "sha512-m8Ea+73v7t5EKTdM5AhVCmjx19RjL8rJV1ToPaZ9Xvxdgkl0CyV7qOgwLYMP2j9lW36kXRoEW6SlZILWzByBxQ==",
+          "signatures": [
+            {
+              "sig": "MEUCIQDGpNg3q5tg5GgK6nxWJkI9C5zW8pC3/WVlBhsYI3h9BgIgXO+iCPkAnp7dEj1ault4wva+V1rXpmIO/XbK6kKXDRo=",
+              "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U"
+            },
+            {
+              "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U",
+              "sig": "MEQCIGIO0It/y+oReV29Rvwhg+lkCGrG6Fa8IgmkibaHYS7bAiAlJsQJ4/xbV4BgCQZIfxD5Nrva1yJQpJ2PHvkzJRXxKg=="
+            }
+          ],
+          "attestations": {
+            "url": "https://registry.npmjs.org/-/npm/v1/attestations/cx-viewer@1.2.1",
+            "provenance": {
+              "predicateType": "https://slsa.dev/provenance/v1"
+            }
+          },
+          "unpackedSize": 20168592
+        },
+        "gitHead": "5ff7532c0c33654f889256ae1513d901b1d226f9"
+      },
+      "distTags": {
+        "latest": "1.2.1"
+      },
+      "installedVersion": "1.2.1",
+      "bin": {
+        "cxv": "cli.js"
+      },
+      "core": "/private/var/folders/zp/vk_f0h8548b7tsnvgl258fdc0000gn/T/cxv-1.2.1-registry-install-posF1k/node_modules/cx-viewer/node_modules/@cxv/core/src/cli-args.js",
+      "cliVersion": "cx-viewer v1.2.1",
+      "installScriptsSkipped": true,
+      "userGlobalInstallationChanged": false
+    },
+    "globalInstallCommandExecuted": false
+  },
+  "nextAlignmentWork": "B14 scope decision; B16 depends on B14; B19 D2 and B20 remain open",
+  "installProbeCorrection": {
+    "initialFailure": "core containment assertion compared /var with canonical /private/var on macOS",
+    "verifiedActualCoreWasInsideInstallation": true,
+    "correction": "canonicalize installation root with realpath; repeat validation on the same successful registry install",
+    "productChanged": false
   }
 }
