@@ -17,7 +17,7 @@ import { filterRelevantRequests, isRelevantRequest, visibleRequests } from './ut
 import { snapToPreset, stepPreset } from './utils/displayScaleHelper';
 import { getProjectAlias, subscribeToAlias } from './utils/projectAlias';
 import { isMainAgent, classifySessionTransition, getEntryUserId, getMainAgentConversationId, getMainAgentSessionKey, isPostClearCheckpoint } from "@cxv/core/contentFilter";
-import { apiUrl, getBasePath } from './utils/apiUrl';
+import { apiUrl } from './utils/apiUrl';
 import { publish as publishWorkflowUpdate } from './utils/workflowStore';
 import { publishScheduledTaskEvent } from './utils/scheduledTaskEvents';
 import { reasonLabel } from './utils/scheduleDescription';
@@ -794,6 +794,9 @@ class AppBase extends React.Component {
         return await this._commitColdIngest(myToken, st);
       }
       const { entries, mainAgentSessions, filtered } = core;
+      const historyView = this._isLocalLog
+        ? { viewMode: mainAgentSessions.length > 0 ? 'chat' : 'raw' }
+        : {};
 
       // P1: 移动端 hot/cold 分层
       if (isMobile && mainAgentSessions.length > HOT_SESSION_COUNT) {
@@ -818,6 +821,7 @@ class AppBase extends React.Component {
         // Fix #4: selectedIndex 基于 hotEntries 而非全量 filtered
         const hotFiltered = hotEntries.filter(e => isRelevantRequest(e));
         const newState = {
+          ...historyView,
           requests: hotEntries,
           selectedIndex: hotFiltered.length > 0 ? hotFiltered.length - 1 : null,
           mainAgentSessions: allSessions,
@@ -836,6 +840,7 @@ class AppBase extends React.Component {
         return await this._commitColdIngest(myToken, newState);
       } else {
         const newState = {
+          ...historyView,
           requests: entries,
           selectedIndex: filtered.length > 0 ? filtered.length - 1 : null,
           mainAgentSessions,
@@ -1011,7 +1016,7 @@ class AppBase extends React.Component {
     fetch(apiUrl('/api/cli-mode'))
       .then(res => res.json())
       .then(data => {
-        if (this._unmounted) return;
+        if (this._unmounted || logfile) return;
         if (data.workspaceMode || ((data.sdkMode || data.ptyMode) && params.get('workspaces') === '1')) {
           this.setState({ cliMode: true, sdkMode: !!data.sdkMode, ptyMode: !!data.ptyMode, ptyQueueAvailable: !!data.ptyQueueAvailable, workspaceMode: true, isWorkspaceServer: true });
         } else if (data.cliMode) {
@@ -1125,37 +1130,42 @@ class AppBase extends React.Component {
     if (!exhausted) this._sseReconnectCount = (this._sseReconnectCount || 0) + 1;
     if (this.eventSource) { this.eventSource.close(); this.eventSource = null; }
 
-    // 必须在部分保存之前废弃在途分帧管线（review P1）：下方部分保存会同步跑
-    // _processEntries → 清空 _requestIndexMap 等实例状态，若在途管线未先废弃，
-    // 其下一批会基于被污染的状态继续写。
-    // 不 drain 是有意的：闸门缓冲条目已由 interceptor 落盘，重连后 server replay
-    // 必然重发；且下方 _teardownTransientLiveState 会清空 _pendingEntries，
-    // drain 进去也会被立即清掉 —— 泄洪在此既无意义也有合并陈旧基线的风险。
-    this._abortColdIngest();
+    // The V2 snapshot and live log have their own recovery path. A control
+    // reconnect must not cancel their in-flight ingest or drop queued commits.
+    if (!this._v2Archive) {
+      // 必须在部分保存之前废弃在途分帧管线（review P1）：下方部分保存会同步跑
+      // _processEntries → 清空 _requestIndexMap 等实例状态，若在途管线未先废弃，
+      // 其下一批会基于被污染的状态继续写。
+      // 不 drain 是有意的：闸门缓冲条目已由 interceptor 落盘，重连后 server replay
+      // 必然重发；且下方 _teardownTransientLiveState 会清空 _pendingEntries，
+      // drain 进去也会被立即清掉 —— 泄洪在此既无意义也有合并陈旧基线的风险。
+      this._abortColdIngest();
 
-    // 必须在 _teardownTransientLiveState() 之前，否则 _chunkedEntries 会被清零。
-    if (this._chunkedEntries && this._chunkedEntries.length > 0 && isMobile) {
-      try {
-        const partial = [...this._chunkedEntries];
-        if (Array.isArray(partial) && partial.length > 0) {
-          this._batchSlim(partial);
-          const { mainAgentSessions } = this._processEntries(partial);
-          // 保持 fileLoading: true，重连后继续加载
-          this.setState({ requests: partial, mainAgentSessions });
-          if (this.state.projectName) {
-            const meta = getCacheMeta();
-            const existingCount = (meta && meta.projectName === this.state.projectName) ? meta.count : 0;
-            if (partial.length >= existingCount) {
-              saveEntries(this.state.projectName, partial);
+      // 必须在 _teardownTransientLiveState() 之前，否则 _chunkedEntries 会被清零。
+      if (this._chunkedEntries && this._chunkedEntries.length > 0 && isMobile) {
+        try {
+          const partial = [...this._chunkedEntries];
+          if (Array.isArray(partial) && partial.length > 0) {
+            this._batchSlim(partial);
+            const { mainAgentSessions } = this._processEntries(partial);
+            // 保持 fileLoading: true，重连后继续加载
+            this.setState({ requests: partial, mainAgentSessions });
+            if (this.state.projectName) {
+              const meta = getCacheMeta();
+              const existingCount = (meta && meta.projectName === this.state.projectName) ? meta.count : 0;
+              if (partial.length >= existingCount) {
+                saveEntries(this.state.projectName, partial);
+              }
             }
           }
+        } catch (e) {
+          console.warn('Failed to save partial entries on reconnect:', e);
         }
-      } catch (e) {
-        console.warn('Failed to save partial entries on reconnect:', e);
       }
-    }
 
-    this._teardownTransientLiveState();
+      this._teardownTransientLiveState();
+    }
+    if (this._streamingOffTimer) { clearTimeout(this._streamingOffTimer); this._streamingOffTimer = null; }
     this.setState({ isStreaming: false, contextBarLocked: false });
     if (this._sseReconnectTimer) clearTimeout(this._sseReconnectTimer);
     const delay = exhausted ? 30000 : Math.min(2000 * Math.pow(2, (this._sseReconnectCount || 1) - 1), 32000);
@@ -1376,7 +1386,8 @@ class AppBase extends React.Component {
         unlockContextBar: false,
         preSlimmed: true,
       });
-      if (!committed || epoch !== this._v2Epoch || this._unmounted) return false;
+      if (epoch !== this._v2Epoch || this._unmounted) return false;
+      if (!committed) throw new Error('V2 snapshot ingest did not commit');
       this._v2BootstrapReady = true;
       if (this._v2LiveNeedsReset) {
         this._v2LiveNeedsReset = false;
@@ -1578,15 +1589,15 @@ class AppBase extends React.Component {
 
   initSSE() {
     if (this._unmounted || this._isLocalLog) return;
+    if (!this.eventSource && !this._sseReconnectTimer) this._initControlSSE();
     if (!this._v2InitAttempted) {
       this._v2InitAttempted = true;
       const pending = this._initV2Snapshot();
       const epoch = this._v2Epoch;
       pending.then((started) => {
         if (this._unmounted || epoch !== this._v2Epoch) return;
-        if (started || this._v2Archive || this._v2Unavailable) {
+        if (started || this._v2Unavailable) {
           if (this._v2Unavailable) this.setState({ fileLoading: false, fileLoadingCount: 0 });
-          if (!this.eventSource) this._initControlSSE();
           if (this._v2Unavailable) {
             this._v2InitAttempted = false;
             this._v2RetryTimer = setTimeout(() => {
@@ -1603,9 +1614,7 @@ class AppBase extends React.Component {
           if (!this._unmounted) this.initSSE();
         }, 1000);
       });
-      return;
     }
-    this._initControlSSE();
   }
 
   _onTurnEndVoice(data) {
@@ -2993,21 +3002,16 @@ class AppBase extends React.Component {
     });
   };
 
-  handleOpenLogFile = async (file) => {
-    // 优先使用当前 URL 的 token（远程访问时已有）；本地访问时从 /api/local-url 获取带 token 的基础 URL
-    let base = `${window.location.protocol}//${window.location.host}${getBasePath()}`;
-    let token = new URLSearchParams(window.location.search).get('token');
-    if (!token) {
-      try {
-        const r = await fetch(apiUrl('/api/local-url'));
-        if (r.ok) {
-          const data = await r.json();
-          if (data.url) { base = data.url.split('?')[0]; token = new URL(data.url).searchParams.get('token'); }
-        }
-      } catch {}
+  handleOpenLogFile = (file) => {
+    const current = new URL(window.location.href);
+    const params = new URLSearchParams({ logfile: file });
+    for (const key of ['token', 'instance']) {
+      if (current.searchParams.has(key)) params.set(key, current.searchParams.get(key));
     }
-    const tokenParam = token ? `&token=${encodeURIComponent(token)}` : '';
-    window.open(`${base}?logfile=${encodeURIComponent(file)}${tokenParam}`, '_blank');
+    // 保留当前来源的登录 Cookie，并在点击事件内同步打开标签页。
+    current.search = params.toString();
+    current.hash = '';
+    window.open(current.href, '_blank', 'noopener');
     this.setState({ importModalVisible: false });
   };
 

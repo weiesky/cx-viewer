@@ -1082,6 +1082,34 @@ test('log picker fetches the committed project, rejects stale pages and preserve
   assert.equal(app.state.localLogsLoading, false);
 });
 
+test('opening a historical log uses the current viewer and opens within the click', t => {
+  const { app } = coldIngestFixture(t);
+  const opened = [];
+  const file = '项目/20261207_archive.cxvsession/timeline.jsonl';
+  window.open = (...args) => opened.push(args);
+  for (const href of [
+    'http://localhost:7008/',
+    'https://viewer.example/viewer/?token=private&instance=workspace-a&resume=1#panel',
+  ]) {
+    window.location.href = href;
+    app.state.importModalVisible = true;
+    app.handleOpenLogFile(file);
+    const [url, target, features] = opened.shift();
+    const current = new URL(href);
+    const history = new URL(url);
+    assert.equal(history.origin, current.origin);
+    assert.equal(history.pathname, current.pathname);
+    assert.equal(history.searchParams.get('logfile'), file);
+    assert.equal(history.searchParams.get('token'), current.searchParams.get('token'));
+    assert.equal(history.searchParams.get('instance'), current.searchParams.get('instance'));
+    assert.equal(history.searchParams.has('resume'), false);
+    assert.equal(history.hash, '');
+    assert.equal(target, '_blank');
+    assert.equal(features, 'noopener');
+    assert.equal(app.state.importModalVisible, false);
+  }
+});
+
 function coldIngestFixture(t) {
   const f = fixture(t), app = new f.AppBase({});
   const raf = new Map();
@@ -1104,6 +1132,21 @@ function coldIngestFixture(t) {
   const ingest = rows => app._runSseColdIngest(rows, { isIncremental: false, unlockContextBar: false });
   return { app, row, ingest, raf, ChatView: f.ChatView };
 }
+
+test('history with SDK transport requests and no transcript opens the request view', async t => {
+  const { app, ingest, row } = coldIngestFixture(t);
+  app._isLocalLog = true;
+  app.state.viewMode = 'chat';
+  const request = { ...row('2026-12-01T00:00:00.000Z'), _captureContext: { sdkTransport: true } };
+  await ingest([request]);
+  assert.equal(app.state.mainAgentSessions.length, 0);
+  assert.equal(app.state.viewMode, 'raw');
+  assert.equal(app.renderPrepare().selectedRequest, request);
+
+  await ingest([row('2026-12-02T00:00:00.000Z')]);
+  assert.equal(app.state.mainAgentSessions.length, 1);
+  assert.equal(app.state.viewMode, 'chat');
+});
 
 test('a queued stream paint cannot revive an overlay after its canonical final entry commits', t => {
   const { app, row, raf } = coldIngestFixture(t), handlers = new Map();
@@ -2750,6 +2793,31 @@ test('profile refreshes reject late reads, preserve explicit Default and send bo
     assert.equal(posted[0].revision, 'catalog-explicit'); assert.equal(posted[0].workspaceRevision, 'workspace-explicit');
     pending[3](snapshot('late')); await late; assert.equal(app.state.proxyWorkspaceRevision, 'workspace-saved'); assert.equal(app.state.proxyRoles.subagent, 'saved');
   } finally { globalThis.fetch = original; }
+});
+
+test('control stream starts before the snapshot and reconnects without invalidating the V2 ingest', async t => {
+  const { app } = coldIngestFixture(t);
+  let releaseSnapshot;
+  const snapshot = new Promise(resolve => { releaseSnapshot = resolve; });
+  app._initV2Snapshot = () => snapshot;
+  const sources = [];
+  app._initControlSSE = () => {
+    app.eventSource = { close() {} };
+    sources.push(app.eventSource);
+  };
+  t.after(() => app.componentWillUnmount());
+  app.initSSE();
+  assert.equal(sources.length, 1);
+  app._v2Archive = {};
+  app._ingestRunning = true;
+  const gate = [{ timestamp: 'incoming' }];
+  app._liveGateBuffer = gate;
+  app._reconnectSSE();
+  assert.equal(app._ingestRunning, true);
+  assert.equal(app._liveGateBuffer, gate);
+  releaseSnapshot(true);
+  await Promise.resolve();
+  assert.equal(sources.length, 1, 'snapshot settlement respects control reconnect backoff');
 });
 
 test('control stream keeps healing after ten failed reconnects, restores its budget and never replays a draft', async t => {

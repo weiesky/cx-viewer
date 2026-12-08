@@ -1,5 +1,11 @@
 # cx-viewer
 
+## 1.2.2
+
+### Patch Changes
+
+- Fix the live SDK conversation after refreshing by opening the current thread's archive. Connect to live progress while the conversation snapshot loads and preserve pending conversation data across control stream reconnects. Open historical logs on the current viewer origin and show request details for network-only archives.
+
 ## 1.2.1
 
 ### Patch Changes
