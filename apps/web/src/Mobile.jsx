@@ -22,6 +22,7 @@ import MobileFileExplorer from './components/mobile/MobileFileExplorer';
 import MobileStats from './components/mobile/MobileStats';
 import VoicePackSettings from './components/settings/VoicePackSettings';
 import CachePopoverContent from './components/dashboard/CachePopoverContent';
+import DetailPanel from './components/dashboard/DetailPanel';
 import FileBrowserModal from './components/files/FileBrowserModal';
 import MemoryDetailModal from './components/common/MemoryDetailModal';
 import SkillsManagerModal from './components/settings/SkillsManagerModal';
@@ -424,7 +425,7 @@ class Mobile extends AppBase {
   };
 
   render() {
-    const { filteredRequests, fileLoading, fileLoadingCount, mainAgentSessions } = this.renderPrepare();
+    const { filteredRequests, selectedRequest, fileLoading, fileLoadingCount, mainAgentSessions } = this.renderPrepare();
     const prefs = this._prefValues();
     // 「仅展示当前会话」锁定：切到「以 pin 会话结尾」（与 App 同口径，见 _displaySessionsFor）。
     const { sessions: displaySessions, upperBoundTs: sessionUpperBoundTs } = this._displaySessionsFor(mainAgentSessions);
@@ -435,6 +436,7 @@ class Mobile extends AppBase {
     }
 
     const mobileIsLocalLog = !!this._isLocalLog;
+    const showHistoricalRequests = mobileIsLocalLog && mainAgentSessions.length === 0 && filteredRequests.length > 0;
     // Header identity follows the conversation actually displayed after the
     // current-session/pin slice, rather than whichever request happened to be
     // the global log tail.
@@ -747,7 +749,29 @@ class Mobile extends AppBase {
                 </div>
               )}
                 <div className={styles.mobileChatInner}>
-                  <ChatView
+                  {showHistoricalRequests ? (
+                    <>
+                      <Select
+                        aria-label={t('ui.requestList')}
+                        value={this.state.selectedIndex}
+                        options={filteredRequests.map((request, index) => ({
+                          value: index,
+                          label: `${new Date(request.timestamp).toLocaleTimeString()} · ${request.method || ''} ${request.url}`,
+                        }))}
+                        onChange={this.handleSelectRequest}
+                      />
+                      <DetailPanel
+                        request={selectedRequest}
+                        requests={filteredRequests}
+                        allRequests={this.state.requests}
+                        selectedIndex={this.state.selectedIndex}
+                        currentTab={this.state.currentTab}
+                        onTabChange={currentTab => this.setState({ currentTab })}
+                        expandDiff={prefs.expandDiff}
+                        hydrateRequest={this._v2Archive ? this.hydrateV2Request : null}
+                      />
+                    </>
+                  ) : <ChatView
                     {...this._settingsProps()}
                     requests={filteredRequests}
                     mainAgentSessions={displaySessions}
@@ -800,7 +824,7 @@ class Mobile extends AppBase {
                     onMobileOpenFile={this._handleMobileOpenFile}
                     onClearContextOptimistic={this.handleClearContextOptimistic}
                     onLaunchWorkspace={this.handleWorkspaceLaunch} onUserMessageSent={this.handleUserMessageSent}
-                  />
+                  />}
                 </div>
           </>
           {!mobileIsLocalLog && (

@@ -907,3 +907,36 @@ test('owned SDK context reaches only its SSE view, replays on reconnect and surv
     for (const view of views) sdk.closeSdkSession(view);
   }
 });
+
+test('the live SDK snapshot selects the current thread even when another thread owns the project pointer', async () => {
+  const { sdkToJSONLEntry } = await import('../lib/sdk-adapter.js');
+  const { flushLogV2Writes } = await import('../interceptor.js');
+  const cwd = join(root, 'snapshot-thread');
+  mkdirSync(cwd);
+  writeFileSync(join(cwd, 'release'), 'go');
+  const launched = await http('/api/workspaces/launch', { path: cwd });
+  assert.equal(launched.status, 200, launched.text);
+  const { instanceKey } = launched.json();
+  const anchor = { instanceKey };
+  const snapshot = () => http(`/api/log-v2/snapshot?instance=${instanceKey}`);
+  const otherThread = 'different-thread-in-same-project';
+  const publishOther = async () => {
+    server.pushSdkEntry(sdkToJSONLEntry({ message: { content: [{ type: 'text', text: 'other answer' }] } },
+      [{ role: 'user', content: [{ type: 'text', text: 'other prompt' }] }],
+      'fixture', 'snapshot-thread', { cwd, threadId: otherThread }));
+    await flushLogV2Writes();
+  };
+  try {
+    await publishOther();
+    assert.equal((await snapshot()).status, 404, 'a new workspace has no current archive yet');
+    await sdk.sendUserMessage('current prompt', anchor);
+    await flushLogV2Writes();
+    const currentId = sdk.getSessionId(anchor);
+    await publishOther();
+    const result = await snapshot();
+    assert.equal(result.status, 200, result.text);
+    assert.equal(result.frames()[0].archive.sessionId, currentId);
+  } finally {
+    sdk.closeSdkSession(anchor);
+  }
+});

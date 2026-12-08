@@ -233,7 +233,7 @@ function activeV2LookupOptions({ forceHealthyScan = false, sdkView = null } = {}
     projectId: context.projectId,
     canonicalCwd,
     forceHealthyScan,
-    ...(sdkView?.transport === 'pty' ? { exactSessionId: ptyWorkspaces.info(sdkView.instanceKey).sessionId } : {}),
+    ...(sdkView ? { exactSessionId: sdkView.sessionId ?? null } : {}),
   };
 }
 
@@ -246,26 +246,29 @@ function activeV2SessionFile() {
 }
 
 async function activeV2SessionFileAsync(sdkView = null) {
-  if (sdkView?.transport === 'pty') {
-    let current;
-    try { current = ptyWorkspaces.info(sdkView.instanceKey); } catch { return null; }
-    return recoveryForSdkView(sdkView).apply(await findActiveV2SessionFileAsync(LOG_DIR, {
-      ...activeV2LookupOptions({ sdkView }), exactSessionId: current.sessionId,
-    }));
-  }
-  if (sdkView && !sdkManager.listSdkSessions().some(session => session.instanceKey === sdkView.instanceKey)) return null;
   if (sdkView) {
-    const pin = sdkResumedFiles.get(sdkView.instanceKey);
+    // The live subscription retains its workspace scope, but its thread can
+    // change after it connects. Resolve the current identity on each lookup.
+    let current;
+    try {
+      current = sdkView.transport === 'pty'
+        ? ptyWorkspaces.info(sdkView.instanceKey)
+        : sdkManager.getSdkSessionInfo({ instanceKey: sdkView.instanceKey });
+    } catch { return null; }
+    if (!current) return null;
+    const pin = sdkResumedFiles.get(current.instanceKey);
     if (pin) {
-      const current = sdkManager.getSdkSessionInfo({ instanceKey: sdkView.instanceKey });
-      if (pin.sessionId === current.sessionId) return recoveryForSdkView(sdkView).apply(pin.file);
-      sdkResumedFiles.delete(sdkView.instanceKey);
+      if (pin.sessionId === current.sessionId) return recoveryForSdkView(current).apply(pin.file);
+      sdkResumedFiles.delete(current.instanceKey);
     }
+    sdkView = current;
   }
   return recoveryForSdkView(sdkView).apply(await findActiveV2SessionFileAsync(LOG_DIR, activeV2LookupOptions({ sdkView })));
 }
 
 async function recoverActiveV2SessionFile(rejectedFile, error, sdkView = null) {
+  // A damaged workspace archive must not recover into another conversation.
+  if (sdkView) return null;
   const recovery = recoveryForSdkView(sdkView).prepare(rejectedFile, error);
   if (!recovery) return null;
   const fallbackFile = await findActiveV2SessionFileAsync(LOG_DIR, activeV2LookupOptions({ forceHealthyScan: true, sdkView }));
