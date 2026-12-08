@@ -18,11 +18,11 @@ const sockets = [];
 function append(info, index) {
   const entry = { timestamp: new Date(Date.UTC(2026, 0, 1, 0, 0, index)).toISOString(),
     url: 'codex://mux/turn', mainAgent: true, _sdkSource: true,
-    body: { model: 'fixture', metadata: { cwd: info.cwd, thread_id: info.instanceKey },
+    body: { model: 'fixture', metadata: { cwd: info.cwd, thread_id: info.sessionId },
       input: [{ type: 'message', role: 'user', content: `prompt-${index}` }] },
     response: { status: 200, body: { content: [{ type: 'text', text: `answer-${index}` }] } } };
   const result = interceptor.appendLogEntry(entry, { source: 'sdk', cwd: info.cwd,
-    sessionId: info.instanceKey, threadId: info.instanceKey });
+    sessionId: info.sessionId, threadId: info.sessionId });
   assert.equal(result.accepted, true, result.error?.message);
 }
 
@@ -31,7 +31,8 @@ before(async () => {
   interceptor = await import('../interceptor.js');
   interceptor.initForWorkspace(a);
   sdk.setSdkLaunchConfig({});
-  infoA = sdk.initSdkSession(a, 'same', {}); infoB = sdk.launchSdkSession(b, 'same');
+  infoA = sdk.initSdkSession(a, 'same', { codexArgs: ['resume', 'mux-thread-a'] });
+  infoB = sdk.launchSdkSession(b, 'same', ['resume', 'mux-thread-b']);
   append(infoA, 1); append(infoB, 1);
   await server.startViewer(); port = server.getPort(); origin = `http://127.0.0.1:${port}`;
 });
@@ -182,10 +183,10 @@ test('real shard cut resets live, pages and exports all parts, and scoped deleti
   const file = grouped[grouped._currentProject][0].file;
   const resolved = resolveV2SessionFile(join(root, 'logs'), file);
   const writerOptions = { rootDir: join(root, 'logs'), projectId: resolved.project.projectId,
-    canonicalCwd: resolved.project.canonicalCwd, sessionId: infoA.instanceKey,
-    rootThreadId: infoA.instanceKey, durability: 'buffered', shardPrompts: 2 };
+    canonicalCwd: resolved.project.canonicalCwd, sessionId: infoA.sessionId,
+    rootThreadId: infoA.sessionId, durability: 'buffered', shardPrompts: 2 };
   const writer = LogV2Writer.open(writerOptions);
-  const identity = resolveAppServerThreadIdentity({ id: infoA.instanceKey, sessionId: infoA.instanceKey });
+  const identity = resolveAppServerThreadIdentity({ id: infoA.sessionId, sessionId: infoA.sessionId });
   const put = (target, owner, index) => target.append({ timestamp: `2026-01-01T00:01:0${index}Z`,
     url: 'codex://mux/shard', mainAgent: true, _sdkSource: true,
     body: { input: [{ type: 'message', role: 'user', content: `shard-prompt-${index}` }] },
