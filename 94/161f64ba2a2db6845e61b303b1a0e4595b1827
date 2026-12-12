@@ -1,0 +1,37 @@
+apps/web/src/utils/sdkWorkspaceNavigation.js
+  s_ce9e87f1df739f::t_6270ec064bab1f 4-7,23-27
+.changeset/history-session-hash-navigation.md
+  s_ce9e87f1df739f::t_6270ec064bab1f 1-5
+apps/web/src/components/dashboard/DetailPanel.jsx
+  s_ce9e87f1df739f::t_6270ec064bab1f 248
+apps/web/tests/sdk-workspace-navigation.test.js
+  s_ce9e87f1df739f::t_6270ec064bab1f 15-17,41-48
+  s_ce9e87f1df739f::t_f15fb4ec2a1227 49
+apps/web/src/components/dashboard/WorkspaceRoot.jsx
+  s_ce9e87f1df739f::t_6270ec064bab1f 15-19,21-22
+apps/web/src/AppBase.jsx
+  s_ce9e87f1df739f::t_6270ec064bab1f 32,968-971,974,977-979,982-985,987,990-1000,1016,1099,2455
+apps/web/src/App.jsx
+  s_ce9e87f1df739f::t_750f7cc998b8bd 505
+apps/web/src/Mobile.jsx
+  s_ce9e87f1df739f::t_96798f809f93ea 772
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "94161f64ba2a2db6845e61b303b1a0e4595b1827",
+  "prompts": {},
+  "sessions": {
+    "s_ce9e87f1df739f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26bcf-a38e-7072-80a3-b85e54949344",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_6270ec064bab1f": 4
+  }
+}
