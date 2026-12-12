@@ -3,10 +3,12 @@ import { t } from '../../i18n';
 import { apiUrl } from '../../utils/apiUrl';
 import { getFileIcon } from '../../utils/fileIcons';
 import { isImageFile } from '../../utils/commandValidator';
+import { getPreviewKind } from '../../utils/previewKind.js';
 import { loadExpandedPaths, saveExpandedPaths } from '../../utils/fileExpandedPathsStorage';
 import { useSessionStoragePersistedSet } from '../../hooks/useSessionStoragePersistedSet';
 import FileContentView from '../files/FileContentView';
 import ImageViewer from '../viewers/ImageViewer';
+import HtmlPreviewModal from '../common/HtmlPreviewModal';
 import styles from './MobileFileExplorer.module.css';
 
 function MobileTreeNode({ item, path, depth, expandedPaths, onToggleExpand, currentFile, onFileClick }) {
@@ -114,9 +116,9 @@ export default function MobileFileExplorer({ visible, onClose, targetFile, proje
   // 从对话中点击文件路径 → 自动展开祖先目录并选中文件
   useEffect(() => {
     if (!targetFile || !visible) return;
-    // 避免重复处理同一个文件路径
-    if (lastTargetRef.current === targetFile.file) return;
-    lastTargetRef.current = targetFile.file;
+    // Each click supplies a new target, including when reopening the same file.
+    if (lastTargetRef.current === targetFile) return;
+    lastTargetRef.current = targetFile;
     setCurrentFile(targetFile.file);
     if (targetFile.ancestors && targetFile.ancestors.length > 0) {
       setExpandedPaths(prev => {
@@ -188,7 +190,9 @@ export default function MobileFileExplorer({ visible, onClose, targetFile, proje
       {/* 下半部分：复用 PC 端文件详情组件 */}
       <div className={styles.contentSection}>
         {currentFile ? (
-          isImageFile(currentFile) ? (
+          getPreviewKind(currentFile) === 'html' ? (
+            visible && <HtmlPreviewModal path={currentFile} onClose={handleFileClose} project={projectName} />
+          ) : isImageFile(currentFile) ? (
             <ImageViewer filePath={currentFile} onClose={handleFileClose} />
           ) : (
             <FileContentView filePath={currentFile} onClose={handleFileClose} />
