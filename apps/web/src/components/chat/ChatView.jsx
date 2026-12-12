@@ -133,6 +133,8 @@ const DESKTOP_ITEM_LIMIT = 800;
 // 当前平台基础渲染上限。isMobile/isIOS 在模块加载时即固定（见 env.js），故可一次性求值。
 const ITEM_LIMIT = isMobile ? (isIOS ? IOS_ITEM_LIMIT : MOBILE_ITEM_LIMIT) : DESKTOP_ITEM_LIMIT;
 const useVirtuoso = isMobile && !isIOS && !isPad;
+const FOLD_THRESHOLD = 1000;
+const FOLD_STATE_MAX = 50;
 
 // 稳定空对象引用，避免每次 render 创建新 {} 导致子组件重渲染
 const EMPTY_OBJ = {};
@@ -423,6 +425,8 @@ class ChatView extends React.Component {
     this._mobileSliceOffset = 0;
     this._totalItemCount = 0;
     this._autoFillRafId = null;
+    this._foldBySession = new Map();
+    this._foldExpansion = null;
     // Cold history hydration can update sessions and the local current-session
     // anchor in adjacent React commits. Rebuild once on the following frame so
     // the final hydrated props always win over an earlier empty render.
@@ -824,6 +828,9 @@ class ChatView extends React.Component {
     const viewChanged = (prevProps.projectName && prevProps.projectName !== this.props.projectName)
       || (prevProps.viewInstance && prevProps.viewInstance !== this.props.viewInstance)
       || prevProps.isLocalLog !== this.props.isLocalLog;
+    if (this._foldExpansion && (viewChanged || this._foldExpansion.fold !== this._foldState())) {
+      this._cancelFoldExpansion();
+    }
     if (viewChanged) {
       this._lastPtyQueueAction = null;
       if (this.state.htmlPreviewFile) this.setState({ htmlPreviewFile: null });
@@ -851,9 +858,19 @@ class ChatView extends React.Component {
     if (prevProps.shardPrependCount !== this.props.shardPrependCount) {
       const added = (this.props.shardPrependCount || 0) - (prevProps.shardPrependCount || 0);
       if (added > 0) {
-        this._mobileExtraItems += added;
-        const prevLen = this.state.allItems?.length || 0;
+        const prevItems = this.state.allItems || [];
+        const prevLen = prevItems.length;
         const rawItems = this.buildAllItems();
+        if (this.props.isLocalLog) {
+          this._mobileExtraItems += added;
+        } else {
+          const fold = this._foldState();
+          if (fold.offset > 0 && prevItems.length > 0) {
+            const firstKey = prevItems[0].key;
+            const offset = firstKey == null ? -1 : rawItems.findIndex(item => item.key === firstKey);
+            if (offset >= 0) fold.offset = offset;
+          }
+        }
         const allItems = this._applyMobileSlice(rawItems);
         const addedCount = allItems.length - prevLen;
         if (useVirtuoso && this.virtuosoRef.current) {
@@ -1283,16 +1300,15 @@ class ChatView extends React.Component {
     }
     // scrollToTimestamp 变化时（如从 raw 模式切回 chat），重建 items 并滚动定位
     if (!prevProps.scrollToTimestamp && this.props.scrollToTimestamp) {
-      // 跳转目标若落在被裁剪（未渲染）的更早区域，先展开 _mobileExtraItems 把它纳入可见窗口，
-      // 否则跳转/搜索定位会失败。移动端与桌面端统一处理（桌面端启用渲染窗口裁剪后同样需要）。
+      // Include a requested older bubble before applying the render window.
       const rawItems = this.buildAllItems();
       const targetIdx = this._scrollTargetIdx;
       if (targetIdx != null) {
-        const limit = ITEM_LIMIT + this._mobileExtraItems;
-        const offset = rawItems.length > limit ? rawItems.length - limit : 0;
-        if (targetIdx < offset) {
-          this._mobileExtraItems = rawItems.length - targetIdx - ITEM_LIMIT;
-          if (this._mobileExtraItems < 0) this._mobileExtraItems = 0;
+        if (this.props.isLocalLog) {
+          this._mobileExtraItems = Math.max(this._mobileExtraItems, rawItems.length - targetIdx - ITEM_LIMIT);
+        } else {
+          const fold = this._ensureFoldAnchor(rawItems);
+          fold.offset = Math.min(fold.offset, targetIdx);
         }
       }
       const allItems = this._applyMobileSlice(rawItems);
@@ -1400,6 +1416,7 @@ class ChatView extends React.Component {
     } catch {}
     if (this._queueTimer) clearTimeout(this._queueTimer);
     if (this._autoFillRafId) { cancelAnimationFrame(this._autoFillRafId); this._autoFillRafId = null; }
+    this._cancelFoldExpansion();
     if (this._historyHydrationRafId) { cancelAnimationFrame(this._historyHydrationRafId); this._historyHydrationRafId = null; }
     this._ptyPrompt.dispose();
     this._toolFileMonitor.dispose();
@@ -1790,29 +1807,60 @@ class ChatView extends React.Component {
     });
   }
 
-  handleLoadMore = () => {
-    this._mobileExtraItems += MOBILE_LOAD_MORE_STEP;
+  _cancelFoldExpansion() {
+    if (this._foldExpansion?.frame != null) cancelAnimationFrame(this._foldExpansion.frame);
+    this._foldExpansion = null;
+  }
+
+  _expandFoldedHistory = () => {
+    const fold = this._foldState();
+    if (fold.offset <= 0 || this._foldExpansion?.fold === fold) return;
+    this._cancelFoldExpansion();
+    const expansion = { fold, frame: null };
+    this._foldExpansion = expansion;
+    const ownsView = () => !this._unmounted && this._foldExpansion === expansion
+      && !this.props.isLocalLog && this._foldState() === fold;
+    const step = () => {
+      expansion.frame = null;
+      if (!ownsView()) {
+        if (this._foldExpansion === expansion) this._foldExpansion = null;
+        return;
+      }
+      fold.offset = useVirtuoso ? 0 : Math.max(0, fold.offset - MOBILE_LOAD_MORE_STEP);
+      this.handleLoadMore(() => {
+        if (ownsView() && fold.offset > 0) expansion.frame = requestAnimationFrame(step);
+        else if (this._foldExpansion === expansion) this._foldExpansion = null;
+      }, ownsView);
+    };
+    this.forceUpdate();
+    if (useVirtuoso) step();
+    else expansion.frame = requestAnimationFrame(step);
+  };
+
+  handleLoadMore = (onCommit, ownsView) => {
+    if (this.props.isLocalLog) this._mobileExtraItems += MOBILE_LOAD_MORE_STEP;
     const prevLen = this.state.allItems?.length || 0;
     const rawItems = this.buildAllItems();
     const allItems = this._applyMobileSlice(rawItems);
     const addedCount = allItems.length - prevLen;
     if (useVirtuoso && this.virtuosoRef.current) {
       this.setState({ allItems, visibleCount: allItems.length }, () => {
-        if (this.virtuosoRef.current && addedCount > 0) {
+        if ((!ownsView || ownsView()) && this.virtuosoRef.current && addedCount > 0) {
           this.virtuosoRef.current.scrollToIndex({ index: addedCount, align: 'start' });
         }
+        onCommit?.();
       });
     } else {
       const el = this.containerRef.current;
       const prevScrollHeight = el ? el.scrollHeight : 0;
       const prevScrollTop = el ? el.scrollTop : 0;
       this.setState({ allItems, visibleCount: allItems.length }, () => {
-        if (el) {
-          // suppressOnce：随后 RO fire（DOM 长高）期间锁短路，防止"维持位置"被吸底覆盖
+        if (el && (!ownsView || ownsView())) {
+          // Keep the same top bubble when the older items are inserted.
           this._stickyController.suppressOnce();
-          const newScrollHeight = el.scrollHeight;
-          el.scrollTop = prevScrollTop + (newScrollHeight - prevScrollHeight);
+          el.scrollTop = prevScrollTop + (el.scrollHeight - prevScrollHeight);
         }
+        onCommit?.();
       });
     }
   };
@@ -2623,23 +2671,48 @@ class ChatView extends React.Component {
     return allItems;
   }
 
-  // 渲染窗口裁剪：只保留最近 ITEM_LIMIT(+已展开) 条 item。移动端与桌面端统一处理
-  // （桌面端启用裁剪以避免长任务全量渲染卡死，见 DESKTOP_ITEM_LIMIT 注释）。
+  _foldState() {
+    const { mainAgentSessions, viewInstance, viewProject, projectName, attachedSid } = this.props;
+    const tail = getLatestSessionByActivity(mainAgentSessions || []);
+    const identity = tail?.sessionKey || tail?.conversationId || tail?.sessionId || tail?.messages?.[0]?._timestamp;
+    const key = JSON.stringify([viewInstance, viewProject || projectName, attachedSid, identity]);
+    let fold = this._foldBySession.get(key);
+    if (!fold) {
+      fold = { initialized: false, offset: 0 };
+      this._foldBySession.set(key, fold);
+      if (this._foldBySession.size > FOLD_STATE_MAX) {
+        this._foldBySession.delete(this._foldBySession.keys().next().value);
+      }
+    }
+    return fold;
+  }
+
+  _ensureFoldAnchor(allItems) {
+    const fold = this._foldState();
+    if (!this.props.fileLoading && allItems.length > 0
+        && (!fold.initialized || fold.offset >= allItems.length)) {
+      fold.offset = Math.max(0, allItems.length - FOLD_THRESHOLD);
+      fold.initialized = true;
+    }
+    return fold;
+  }
+
   _applyMobileSlice(allItems) {
     this._totalItemCount = allItems.length;
-    // logfile 只读模式：虚拟化平台（Android，渲染 O(1)）直接一次性全量渲染；
-    // 桌面/iOS/iPad 不走虚拟化，单次全量挂 DOM 会重现 DESKTOP_ITEM_LIMIT 注释里点名的长任务卡死，
-    // 故保留 ITEM_LIMIT 窗口裁剪，由 _maybeScheduleLocalLogAutoFill 逐帧自动扩窗至全量（无需手工点击）。
-    if (this.props.isLocalLog && useVirtuoso) {
+    let offset;
+    if (this.props.isLocalLog) {
+      // Read-only views progressively mount their bounded DOM window.
+      const limit = ITEM_LIMIT + this._mobileExtraItems;
+      offset = useVirtuoso || allItems.length <= limit ? 0 : allItems.length - limit;
+    } else {
+      const fold = this._ensureFoldAnchor(allItems);
+      offset = fold.initialized ? Math.min(fold.offset, allItems.length)
+        : Math.max(0, allItems.length - FOLD_THRESHOLD);
+    }
+    if (offset === 0) {
       this._mobileSliceOffset = 0;
       return allItems;
     }
-    const limit = ITEM_LIMIT + this._mobileExtraItems;
-    if (allItems.length <= limit) {
-      this._mobileSliceOffset = 0;
-      return allItems;
-    }
-    const offset = allItems.length - limit;
     this._mobileSliceOffset = offset;
     // Adjust scroll target index
     if (this._scrollTargetIdx != null) {
@@ -4847,17 +4920,17 @@ class ChatView extends React.Component {
       </button>
     ) : null;
 
+    const expandingHistory = this._foldExpansion && this._foldExpansion.fold === this._foldState();
     const loadMoreBtn = this._mobileSliceOffset > 0 ? (
       <div className={styles.loadMoreWrap} data-chat-history-control>
-        {this.props.isLocalLog ? (
-          // logfile 只读模式自动渐进扩窗中：展示加载态而非可点按钮（_maybeScheduleLocalLogAutoFill 驱动）
+        {this.props.isLocalLog || expandingHistory ? (
           <div className={`${styles.loadMoreBtn} ${styles.loadMoreBtnLoading}`}>
             <span className={styles.loadMoreSpinner} />
             {t('ui.loading')}
           </div>
         ) : (
-          <button className={styles.loadMoreBtn} onClick={this.handleLoadMore}>
-            {t('ui.loadMoreHistory', { count: this._mobileSliceOffset })}
+          <button type="button" className={styles.loadMoreBtn} onClick={this._expandFoldedHistory}>
+            {t('ui.viewMoreConversation', { count: this._mobileSliceOffset })}
           </button>
         )}
       </div>
