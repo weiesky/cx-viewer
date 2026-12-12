@@ -1,0 +1,41 @@
+.changeset/user-prompt-image-preview.md
+  s_ce9e87f1df739f::t_2691977c40068f 1-5
+apps/web/src/App.module.css
+  s_ce9e87f1df739f::t_7ff79e0fd54feb 1052-1069
+apps/web/src/components/chat/ChatMessage.jsx
+  s_ce9e87f1df739f::t_332ccece1928fe 36,976
+apps/web/src/components/chat/UserPromptsModal.jsx
+  s_ce9e87f1df739f::t_82e5d919f49b19 7-10,101-129,135,145
+apps/web/src/components/chat/UserPromptsModal.module.css
+  s_ce9e87f1df739f::t_3e1d3f9019eff1 44-50
+apps/web/src/components/common/ChatImage.jsx
+  s_ce9e87f1df739f::t_0d0fc78584b385 1-35
+apps/web/src/components/common/ChatImage.module.css
+  s_ce9e87f1df739f::t_0628f5f66fe191 1-13
+apps/web/src/components/common/ImageLightbox.jsx
+  s_ce9e87f1df739f::t_e0301e3f5b4498 55,80,87
+apps/web/src/components/common/ImagePlaceholder.jsx
+  s_ce9e87f1df739f::t_5d0f5e532a9eab 1-30
+apps/web/src/i18n.js
+  s_ce9e87f1df739f::t_585b54ed7cfd1e 11424-11443
+apps/web/tests/user-message-image-ui.test.js
+  s_ce9e87f1df739f::t_084972c78b0d16 6,23-24
+packages/core/src/userImageRefs.js
+  s_ce9e87f1df739f::t_24dc3711c9d7de 50-78
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a97312be3cb30b0b3e24727c7f7daa88a1174943",
+  "prompts": {},
+  "sessions": {
+    "s_ce9e87f1df739f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26bcf-a38e-7072-80a3-b85e54949344",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  }
+}
