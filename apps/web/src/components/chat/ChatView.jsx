@@ -11,13 +11,14 @@ import FileContentView from '../files/FileContentView';
 import ImageViewer from '../viewers/ImageViewer';
 import ImageLightbox from '../common/ImageLightbox';
 import HtmlPreviewModal from '../common/HtmlPreviewModal';
+import { ImagePlaceholderIcon } from '../common/ImagePlaceholder';
 import ContextCompactionDisclosure from '../dashboard/ContextCompactionDisclosure';
 import GitChanges from '../git/GitChanges';
 import GitDiffView from '../git/GitDiffView';
 import ToolApprovalPanel from '../approval/ToolApprovalPanel';
 import { getModelInfo, getEffectiveModel, getDisplayedSessionModelName, getSessionIdentityCandidates, resolveProducerModelInfo, AUTO_APPROVE_INSTANT } from '../../utils/helpers';
 import { formatPromptNavTime, formatHms } from '../../utils/formatters';
-import { buildPromptNavItems, shouldUseComposerPromptNav } from '../../utils/promptNav';
+import { buildPromptNavItems, IMAGE_REF_PLACEHOLDER, shouldUseComposerPromptNav } from '../../utils/promptNav';
 import { getTeammateAvatar } from '../../utils/teammateAvatars';
 import { applyAvatarAnimationTargets } from '../../utils/avatarAnimationPostPass';
 import { mergeToolRuns } from '../../utils/toolRunMerge.js';
@@ -2561,7 +2562,7 @@ class ChatView extends React.Component {
           const sa = subAgentEntries[subIdx];
           if (sa.timestamp) tsItemMap[sa.timestamp] = rawAllItems.length;
           rawAllItems.push(
-            <ChatMessage key={`sub-${sa.requestIndex}-${sa.timestamp}`} role="sub-agent-chat" runIdentity={sa.req?._v2Descriptor?.threadId || sa.req?._threadId || sa.req?.body?.metadata?.thread_id} content={sa.content} toolResultMap={sa.toolResultMap} label={sa.label} isTeammate={sa.isTeammate} timestamp={sa.timestamp} collapseToolResults={collapseToolResults} expandThinking={expandThinking} showFullToolContent={showFullToolContent} minimalChat={this.props.minimalChat} requestIndex={sa.requestIndex} onViewRequest={onViewRequest} onOpenFile={this.handleOpenToolFilePath} isHistoryLog={isHistoryLog} />
+            <ChatMessage key={`sub-${sa.requestIndex}-${sa.timestamp}`} role="sub-agent-chat" nativeAgentAvatar={this.props.sdkMode} runIdentity={sa.req?._agentThreadId || sa.req?._v2Descriptor?.threadId || sa.req?._threadId || sa.req?.body?.metadata?.thread_id} content={sa.content} toolResultMap={sa.toolResultMap} label={sa.label} isTeammate={sa.isTeammate} timestamp={sa.timestamp} collapseToolResults={collapseToolResults} expandThinking={expandThinking} showFullToolContent={showFullToolContent} minimalChat={this.props.minimalChat} requestIndex={sa.requestIndex} onViewRequest={onViewRequest} onOpenFile={this.handleOpenToolFilePath} isHistoryLog={isHistoryLog} />
           );
           subIdx++;
         }
@@ -2584,7 +2585,7 @@ class ChatView extends React.Component {
         if (bound && sa.timestamp > bound) break;
         if (sa.timestamp) tsItemMap[sa.timestamp] = rawAllItems.length;
         rawAllItems.push(
-          <ChatMessage key={`sub-${sa.requestIndex}-${sa.timestamp}`} role="sub-agent-chat" runIdentity={sa.req?._v2Descriptor?.threadId || sa.req?._threadId || sa.req?.body?.metadata?.thread_id} content={sa.content} toolResultMap={sa.toolResultMap} label={sa.label} isTeammate={sa.isTeammate} timestamp={sa.timestamp} collapseToolResults={collapseToolResults} expandThinking={expandThinking} showFullToolContent={showFullToolContent} minimalChat={this.props.minimalChat} requestIndex={sa.requestIndex} onViewRequest={onViewRequest} onOpenFile={this.handleOpenToolFilePath} isHistoryLog={isHistoryLog} />
+          <ChatMessage key={`sub-${sa.requestIndex}-${sa.timestamp}`} role="sub-agent-chat" nativeAgentAvatar={this.props.sdkMode} runIdentity={sa.req?._agentThreadId || sa.req?._v2Descriptor?.threadId || sa.req?._threadId || sa.req?.body?.metadata?.thread_id} content={sa.content} toolResultMap={sa.toolResultMap} label={sa.label} isTeammate={sa.isTeammate} timestamp={sa.timestamp} collapseToolResults={collapseToolResults} expandThinking={expandThinking} showFullToolContent={showFullToolContent} minimalChat={this.props.minimalChat} requestIndex={sa.requestIndex} onViewRequest={onViewRequest} onOpenFile={this.handleOpenToolFilePath} isHistoryLog={isHistoryLog} />
         );
         subIdx++;
       }
@@ -4509,6 +4510,12 @@ class ChatView extends React.Component {
                 : p.kind === 'ultraplan'
                   ? { badgeCls: styles.userPromptNavBadgeUltraplan, label: t('ui.ultraplan') }
                   : null;
+            const text = p.kind === 'compaction' ? t('ui.contextCompaction') : p.display || kindUi?.label;
+            const textNodes = text?.includes(IMAGE_REF_PLACEHOLDER)
+              ? text.split(IMAGE_REF_PLACEHOLDER).flatMap((part, index, parts) => index === parts.length - 1
+                ? [part]
+                : [part, <ImagePlaceholderIcon key={index} className={styles.userPromptNavImageIcon} label={t('ui.logPreviewImagePlaceholder')} />])
+              : text;
             return (
               <React.Fragment key={`${p.kind}-${p.visibleIdx}-${idx}`}>
                 {p.newSession && (
@@ -4518,9 +4525,7 @@ class ChatView extends React.Component {
                   onClick={() => this._scrollToPromptNavItem(p.visibleIdx, p.timestamp)}>
                   {timeStr && <span className={styles.userPromptNavTime}>{timeStr}</span>}
                   {kindUi && <span className={kindUi.badgeCls}>{kindUi.label}</span>}
-                  <span className={styles.userPromptNavText}>
-                    {p.kind === 'compaction' ? t('ui.contextCompaction') : p.display || kindUi?.label}
-                  </span>
+                  <span className={styles.userPromptNavText}>{textNodes}</span>
                 </div>
               </React.Fragment>
             );
@@ -5147,6 +5152,7 @@ class ChatView extends React.Component {
             {this.state.currentGitDiff && (
               <div className={styles.overlayPanel}>
                 <GitDiffView
+                  sdkMode={this.props.sdkMode}
                   filePath={this.state.currentGitDiff.file}
                   repoPath={this.state.currentGitDiff.repo}
                   commitHash={this.state.currentGitDiff.commit || null}

@@ -4,6 +4,10 @@ import { DownloadOutlined } from '@ant-design/icons';
 import { classifyUserContent, isMainAgent, extractDisplayText } from "@cxv/core/contentFilter";
 import { normalizeConversationEntry, shouldExcludeFromConversation } from '../../utils/conversationEntryNormalize';
 import { parseImOrigin } from '../../utils/imOrigin';
+import { segmentUserTextWithImages } from '@cxv/core/userImageRefs';
+import { apiUrl } from '../../utils/apiUrl';
+import ChatImage from '../common/ChatImage';
+import ImagePlaceholder from '../common/ImagePlaceholder';
 import { parsePromptSegments } from '../../utils/promptSegments';
 import { BLUR_MASK_STYLE } from '../../utils/modalMask';
 import { t } from '../../i18n';
@@ -94,14 +98,41 @@ function buildTextModeContent(promptData) {
   return blocks.join('\n\n\n');
 }
 
+// Render one text block with embedded uploaded-image refs (原文/上下文 modes):
+// refs become click-to-zoom thumbnails via the shared ChatImage; a missing
+// file degrades to the theme-aware ImagePlaceholder. Blocks without refs keep
+// the byte-identical <pre> fast path. Text mode intentionally ignores this.
+function renderPromptTextWithImages(content, key) {
+  const segments = segmentUserTextWithImages(content);
+  if (!segments.some((seg) => seg.type === 'image')) {
+    return <pre key={key} className={styles.preText}>{content}</pre>;
+  }
+  return (
+    <pre key={key} className={styles.preText}>
+      {segments.map((seg, k) => (seg.type === 'image' ? (
+        <ChatImage
+          key={`img-${k}-${seg.path}`}
+          src={apiUrl(`/api/file-raw?path=${encodeURIComponent(seg.path)}`)}
+          alt={seg.path.split('/').pop()}
+          fallbackText={<ImagePlaceholder />}
+          imgClassName={styles.promptImageThumb}
+          // The modal sits in the antd overlay stack (~1000/1070) — keep the
+          // lightbox above it (its own default is 1050).
+          lightboxZIndex={1300}
+        />
+      ) : (
+        <React.Fragment key={`txt-${k}`}>{seg.text}</React.Fragment>
+      )))}
+    </pre>
+  );
+}
+
 function renderOriginalPrompt(p) {
   const textSegments = p.segments.filter(seg => seg.type === 'text');
   if (textSegments.length === 0) return null;
   return (
     <div className={styles.textPromptCard}>
-      {textSegments.map((seg, j) => (
-        <pre key={j} className={styles.preText}>{seg.content}</pre>
-      ))}
+      {textSegments.map((seg, j) => renderPromptTextWithImages(seg.content, j))}
     </div>
   );
 }
@@ -111,9 +142,7 @@ function renderTextPrompt(p) {
     <div className={styles.textPromptCard}>
       {p.segments.map((seg, j) => {
         if (seg.type === 'text') {
-          return (
-            <pre key={j} className={styles.preText}>{seg.content}</pre>
-          );
+          return renderPromptTextWithImages(seg.content, j);
         }
         return (
           <Collapse

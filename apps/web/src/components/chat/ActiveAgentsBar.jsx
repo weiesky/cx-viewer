@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { t } from '../../i18n';
-import { fmtDuration, stateGlyph } from '../../utils/workflowFormat';
+import { getTeammateAvatar } from '../../utils/teammateAvatars';
+import { fmtDuration } from '../../utils/workflowFormat';
 import styles from './ActiveAgentsBar.module.css';
 
 // Codex supplies proved native identities and timestamps in an instance-owned
@@ -54,7 +55,7 @@ export default function ActiveAgentsBar({ snapshot, onVisibleChange }) {
   );
 }
 
-// One active task: status dot | name (+ current-tool pill) | elapsed.
+// One active task: identity avatar | name (+ current-tool pill) | elapsed.
 // `queued` (pending) rows show neither a tool pill nor a duration — only the
 // waiting state, since no tool has run and the client clock only marks arrival.
 function Row({ row, now }) {
@@ -65,14 +66,16 @@ function Row({ row, now }) {
     ? fmtDuration(Math.max(0, now - row.createdAt))
     : '';
   const statusLabel = queued ? t('ui.tasks.status.pending') : t('ui.workflow.status.running');
-  const state = queued ? 'queued' : 'running';
+  const avatar = getTeammateAvatar(`sa:${row.taskId}`, { animated: false });
   return (
     <div className={styles.row}>
       <span
-        className={`${styles.dot} ${queued ? styles.stateQueued : styles.stateRunning}${queued ? '' : ` ${styles.statePulse}`}`}
+        className={`${styles.rowAvatar}${queued ? ` ${styles.rowAvatarQueued}` : ''}`}
+        style={{ background: avatar.color }}
         role="img"
         aria-label={statusLabel}
-      >{stateGlyph(state)}</span>
+        dangerouslySetInnerHTML={{ __html: avatar.svg }}
+      />
       <span className={styles.labelCell}>
         <span className={styles.label} title={label}>{label}</span>
         {doing && <span className={styles.doing} title={doing}>{doing}</span>}

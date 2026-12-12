@@ -1,5 +1,6 @@
 import { getSlashCommandLabel } from './slashCommandLabels.js';
 import { CODEX_PLAN_TOOL_NAME, CODEX_ASK_TOOL_NAME } from './toolNameAliases.js';
+import { replaceUserImageRefs } from '@cxv/core/userImageRefs';
 import { isSessionDividerBoundary } from './sessionManager.js';
 
 // Whether the "User Prompt Nav" entry should live inside the chat composer (as a button +
@@ -31,6 +32,8 @@ export function shouldUseComposerPromptNav({ isMobile, sdkMode, terminalVisible,
 // @param {Array<{props?:{role?:string,text?:string,timestamp?:string|null}}>} visible 当前渲染项
 // @param {Array<{messages?:Array<{_timestamp?:string}>}>} mainAgentSessions 权威会话数组
 // @returns {Array<{kind:'prompt'|'compaction'|'plan'|'ask'|'ultraplan', display:string|null, visibleIdx:number, timestamp:string|null, sessionIdx:number|null, newSession?:boolean}>}
+export const IMAGE_REF_PLACEHOLDER = '◻';
+
 // Interactive card tools the nav locates (mode entry is only a mode-entry marker with no
 // content, so it is not collected).
 const NAV_TOOL_KIND = { [CODEX_PLAN_TOOL_NAME]: 'plan', [CODEX_ASK_TOOL_NAME]: 'ask' };
@@ -129,17 +132,18 @@ export function buildPromptNavItems(visible, mainAgentSessions) {
 
     if (props.role !== 'user') continue;
     const raw = props.text || '';
-    if (!raw) continue;
-    // 清理图片标记，只保留文字部分用于导航列表显示
-    const cleaned = raw
-      .replace(/\[Image(?:\s*#\d+)?(?::?\s*source)?:\s*[^\]]+\]/gi, '')
-      .replace(/"\/tmp\/cx-viewer-uploads\/[^"]+"/g, '')
-      .trim();
+    const imageCount = Array.isArray(props.images) ? props.images.length : 0;
+    const withRefs = replaceUserImageRefs(raw, IMAGE_REF_PLACEHOLDER)
+      .replace(/\[Image(?:\s*#\d+)?(?::?\s*source)?:\s*[^\]]+\]/gi, IMAGE_REF_PLACEHOLDER)
+      .replace(/"\/tmp\/cx-viewer-uploads\/[^"]+"/g, IMAGE_REF_PLACEHOLDER);
+    const cleaned = (imageCount && !withRefs.includes(IMAGE_REF_PLACEHOLDER)
+      ? `${withRefs} ${IMAGE_REF_PLACEHOLDER.repeat(imageCount)}`
+      : withRefs).trim();
     if (!cleaned) continue;
     // 内置 slash 命令(/theme /clear …)在 nav 列表里也显示本地化标签，与主气泡保持一致；
     // 未命中白名单的命令/普通文本走原文。
     const text = getSlashCommandLabel(cleaned) || cleaned;
-    const key = text.substring(0, 100);
+    const key = cleaned.includes(IMAGE_REF_PLACEHOLDER) ? i : text.substring(0, 100);
     if (seen.has(key)) continue;
     seen.add(key);
     const display = truncateDisplay(text);

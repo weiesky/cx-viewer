@@ -52,6 +52,7 @@ export default function ImageLightbox({ src, alt, onClose, zIndex }) {
     const onKey = (e) => {
       if (e.key === 'Escape') {
         e.preventDefault();
+        e.stopPropagation();
         doClose();
         return;
       }
@@ -76,14 +77,14 @@ export default function ImageLightbox({ src, alt, onClose, zIndex }) {
         first.focus();
       }
     };
-    window.addEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);
     const prevOverflow = document.body.style.overflow;
     const prevScrollbarGutter = document.body.style.scrollbarGutter;
     document.body.style.overflow = 'hidden';
     document.body.style.scrollbarGutter = 'stable';
     return () => {
       clearTimeout(focusTimer);
-      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keydown', onKey, true);
       document.body.style.overflow = prevOverflow;
       document.body.style.scrollbarGutter = prevScrollbarGutter;
       if (opener?.isConnected) opener.focus();

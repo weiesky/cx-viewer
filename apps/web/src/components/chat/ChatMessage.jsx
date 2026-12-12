@@ -33,7 +33,7 @@ import { getToolSummary } from '../../utils/toolSummary';
 import { getToolPatchOperations } from '../../utils/applyPatchParser.js';
 import ApplyPatchView from './ApplyPatchView';
 
-import ImageLightbox from '../common/ImageLightbox';
+import ChatImage from '../common/ChatImage';
 import defaultAvatarUrl from '../../img/default-avatar.svg';
 import defaultModelAvatarUrl from '../../img/default-model-avatar.svg';
 import styles from './ChatMessage.module.css';
@@ -62,31 +62,6 @@ function ViewRequestIcon() {
     <svg viewBox="0 0 1024 1024" width="12" height="12" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <path fill="currentColor" d="M738.133333 580.266667c-17.066667-8.533333-38.4 0-38.4 21.333333v85.333333H268.8c-123.733333 0-200.533333-42.666667-200.533333-42.666666s21.333333 170.666667 200.533333 170.666666h430.933333v85.333334c0 21.333333 21.333333 34.133333 38.4 21.333333l204.8-149.333333c17.066667-8.533333 17.066667-34.133333 0-42.666667l-204.8-149.333333zM285.866667 443.733333c17.066667 8.533333 38.4 0 38.4-21.333333v-85.333333h430.933333c123.733333 0 200.533333 42.666667 200.533333 42.666666s-21.333333-170.666667-200.533333-170.666666H324.266667v-85.333334c0-21.333333-21.333333-34.133333-38.4-21.333333L81.066667 251.733333c-17.066667 8.533333-17.066667 34.133333 0 42.666667l204.8 149.333333z" />
     </svg>
-  );
-}
-
-function ChatImage({ src, alt, fallbackText }) {
-  const [failed, setFailed] = React.useState(false);
-  const [lightboxOpen, setLightboxOpen] = React.useState(false);
-  if (failed) {
-    return <span className={styles.chatImageFallback}>{fallbackText}</span>;
-  }
-  return (
-    <>
-      <img
-        src={src}
-        alt={alt}
-        className={styles.chatImageImg}
-        loading="lazy"
-        decoding="async"
-        referrerPolicy="no-referrer"
-        onClick={() => setLightboxOpen(true)}
-        onError={() => setFailed(true)}
-      />
-      {lightboxOpen && (
-        <ImageLightbox src={src} alt={alt} onClose={() => setLightboxOpen(false)} />
-      )}
-    </>
   );
 }
 
@@ -187,7 +162,7 @@ class ChatMessage extends React.Component {
       p.onAskQuestionCancel !== n.onAskQuestionCancel ||
       p.onAskQuestionAutoCancel !== n.onAskQuestionAutoCancel ||
       p.askMetaMap !== n.askMetaMap ||
-      p.lang !== n.lang || p.runMembers !== n.runMembers || p.runMember !== n.runMember || p.minimalChat !== n.minimalChat || p.runIdentity !== n.runIdentity ||
+      p.lang !== n.lang || p.runMembers !== n.runMembers || p.runMember !== n.runMember || p.minimalChat !== n.minimalChat || p.runIdentity !== n.runIdentity || p.nativeAgentAvatar !== n.nativeAgentAvatar ||
       p.taskNotification?.taskId !== n.taskNotification?.taskId;
   }
 
@@ -998,7 +973,7 @@ class ChatMessage extends React.Component {
     return images.map((image, index) => {
       const fallback = image?.alt || `[Image ${index + 1}]`;
       if (!image?.source || image.sourceType === 'unavailable') {
-        return <span key={`structured-image-${index}`} className={styles.chatImageFallback}>{fallback}</span>;
+        return <ChatImage key={`structured-image-${index}`} fallbackText={fallback} />;
       }
       const src = image.sourceType === 'file'
         ? apiUrl(`/api/file-raw?path=${encodeURIComponent(image.source)}`)
@@ -1470,7 +1445,9 @@ class ChatMessage extends React.Component {
   }
 
   _renderSubAgentShell(innerContent) {
-    const { label } = this.props;
+    const { label, nativeAgentAvatar, runIdentity, isTeammate, animateAvatar } = this.props;
+    const avatarKey = nativeAgentAvatar && runIdentity ? `sa:${runIdentity}` : (isTeammate ? label : null);
+    const avatar = avatarKey ? getTeammateAvatar(avatarKey, { animated: animateAvatar !== false }) : null;
     return (
       <div className={styles.messageRowEnd}>
         <div className={styles.contentColLimited}>
@@ -1481,11 +1458,9 @@ class ChatMessage extends React.Component {
           </div>
           {this.renderHighlightBubble(styles.bubbleAssistant, innerContent)}
         </div>
-        {(() => { const ta = this.props.isTeammate ? getTeammateAvatar(label, { animated: this.props.animateAvatar !== false }) : null; return (
-          <div className={styles.avatar} style={{ background: ta ? ta.color : 'var(--bg-sub-avatar)' }}
-            dangerouslySetInnerHTML={{ __html: ta ? ta.svg : getSvgAvatar(this._getSubAvatarType()) }}
-          />
-        ); })()}
+        <div className={styles.avatar} style={{ background: avatar ? avatar.color : 'var(--bg-sub-avatar)' }}
+          dangerouslySetInnerHTML={{ __html: avatar ? avatar.svg : getSvgAvatar(this._getSubAvatarType()) }}
+        />
       </div>
     );
   }
