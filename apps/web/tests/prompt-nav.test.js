@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { buildPromptNavItems, shouldUseComposerPromptNav } from '../src/utils/promptNav.js';
+import { buildPromptNavItems, IMAGE_REF_PLACEHOLDER, shouldUseComposerPromptNav } from '../src/utils/promptNav.js';
 
 function visible(text, timestamp) {
   return { props: { role: 'user', text, timestamp } };
@@ -109,4 +109,14 @@ test('composer prompt navigation follows original desktop live SDK or hidden PTY
       assert.equal(shouldUseComposerPromptNav({ isMobile, cliMode, sdkMode, terminalVisible }),
         cliMode && !isMobile && (sdkMode || !terminalVisible));
     }
+});
+
+test('prompt navigation keeps text and glyphs for referenced or structured images', () => {
+  const rows = buildPromptNavItems([
+    visible('Open [Image: source: /tmp/cx-viewer-uploads/example.png]', 't1'),
+    visible('/tmp/cx-viewer-uploads/other.jpg', 't2'),
+    { props: { role: 'user', text: '', images: [{ source: 'photo' }], timestamp: 't3' } },
+  ], []);
+  assert.deepEqual(rows.map(row => row.display), [`Open ${IMAGE_REF_PLACEHOLDER}`, IMAGE_REF_PLACEHOLDER, IMAGE_REF_PLACEHOLDER]);
+  assert.deepEqual(rows.map(row => row.visibleIdx), [0, 1, 2]);
 });

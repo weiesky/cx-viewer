@@ -76,3 +76,16 @@ export function segmentUserTextWithImages(text) {
   // 纯空白 text 段(如两张图之间只有空格)没有意义,剔除,避免空 MarkdownBlock。
   return segments.filter((seg) => seg.type !== 'text' || seg.text.trim() !== '');
 }
+
+export function replaceUserImageRefs(text, placeholder) {
+  if (!text || typeof text !== 'string') return text || '';
+  const refs = findUserImageRefs(text);
+  if (refs.length === 0) return text;
+  let out = '';
+  let last = 0;
+  for (const ref of refs) {
+    out += text.slice(last, ref.index) + placeholder;
+    last = ref.index + ref.raw.length;
+  }
+  return out + text.slice(last);
+}
