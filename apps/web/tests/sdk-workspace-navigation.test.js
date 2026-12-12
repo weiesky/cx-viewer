@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sdkWorkspaceAfterClose, sdkWorkspacePageUrl, sdkWorkspaceScope } from '../src/utils/sdkWorkspaceNavigation.js';
+import { sdkWorkspaceAfterClose, sdkWorkspacePageUrl, sdkWorkspaceScope, viewerSessionLink, replaceLiveSessionLink } from '../src/utils/sdkWorkspaceNavigation.js';
 
 test('workspace navigation preserves login/base path but leaves old history and selector mode', () => {
   const page = new URL(sdkWorkspacePageUrl('https://viewer.example/base/?token=secret&instance=a&workspaces=1&logfile=old&resume=1', 'b'));
@@ -46,4 +46,34 @@ test('session hashes are distinct view identities only when no archive file is e
   assert.notEqual(scope('?resume=1#/first'), scope('#/first'));
   assert.equal(scope('?logfile=exact#/first'), scope('?logfile=exact#/second'));
   assert.equal(scope('#details'), scope(''));
+});
+
+
+test('a published live hash retains its resident view only within the originating history entry', () => {
+  const sessionId = '1ab12345-1111-7111-8111-111111111111';
+  const location = { href: 'https://viewer.example/base/?instance=owner&token=login' };
+  const history = {
+    state: { existing: true },
+    replaceState(state, _, url) { this.state = state; location.href = url.href; },
+  };
+  const win = { location, history };
+  const scope = sdkWorkspaceScope(location.href, history.state);
+  replaceLiveSessionLink(win, sessionId);
+  const liveUrl = new URL(location.href);
+  assert.equal(liveUrl.hash, '#/' + sessionId);
+  assert.equal(liveUrl.searchParams.get('token'), 'login');
+  assert.equal(history.state.existing, true);
+  assert.equal(sdkWorkspaceScope(location.href, history.state), scope);
+  assert.equal(viewerSessionLink(location.href, history.state), null);
+  assert.equal(viewerSessionLink(location.href), '#/' + sessionId);
+  assert.equal(viewerSessionLink(location.href.replace('instance=owner', 'instance=sibling'), history.state), '#/' + sessionId);
+
+  location.href = liveUrl.href.replace('#/' + sessionId, '#/another-project');
+  replaceLiveSessionLink(win, sessionId);
+  assert.equal(new URL(location.href).hash, '#/another-project');
+
+  location.href = liveUrl.href;
+  replaceLiveSessionLink(win, null);
+  assert.equal(new URL(location.href).hash, '');
+  assert.deepEqual(history.state, { existing: true });
 });
