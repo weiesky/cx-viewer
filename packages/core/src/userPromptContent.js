@@ -162,7 +162,7 @@ function appendTextSegment(segments, value, budget = null, archivePreview = fals
   // Standalone native goal wrappers carry the user's objective. Mixed
   // archive text goes through the paired filter before any whole-block rule.
   const standaloneGoal = archivePreview && typeof value === 'string' && /^\s*<codex_internal_context\b/.test(value)
-    && !stripHarnessTags(value).trim();
+    && !stripHarnessTags(value, { archivePreview: true }).trim();
   const normalized = !archivePreview || standaloneGoal ? normalizeCodexUserText(value) : value;
   const displayText = extractDisplayText(normalized, { archivePreview });
   if (!displayText) return;

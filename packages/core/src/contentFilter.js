@@ -279,15 +279,17 @@ export function isSkillText(text) {
 // Known native and compatibility protocol wrappers. Ordinary user tags such as
 // <task>, <context>, and HTML examples are left intact.
 const HARNESS_TAGS = new Set([
-  'environment_context', 'codex_internal_context', 'user_instructions', 'system-reminder',
   'local-command-caveat', 'local-command-stdout', 'command-name', 'command-message',
   'command-args', 'teammate-message', 'task-notification',
+]);
+const ARCHIVE_ONLY_TAGS = new Set([
+  'environment_context', 'codex_internal_context', 'user_instructions', 'system-reminder',
 ]);
 const TAG = /<(\/?)([A-Za-z][A-Za-z0-9_-]*)(?:\s[^<>]*?)?(\/?)>/g;
 
 // Excise strictly paired blocks. Same-name nesting and mis-nested closes
 // follow the upstream pairing rules. Unmatched and self-closing tags stay.
-export function stripHarnessTags(text) {
+export function stripHarnessTags(text, { archivePreview = false } = {}) {
   if (typeof text !== 'string' || !text.includes('<')) return text;
   const stack = [];
   const lastOpen = new Map();
@@ -295,7 +297,7 @@ export function stripHarnessTags(text) {
   for (const match of text.matchAll(TAG)) {
     const [, closing, rawName, selfClosing] = match;
     const name = rawName.toLowerCase();
-    if (!HARNESS_TAGS.has(name) || selfClosing) continue;
+    if (selfClosing || (!HARNESS_TAGS.has(name) && !(archivePreview && ARCHIVE_ONLY_TAGS.has(name)))) continue;
     const previous = lastOpen.get(name);
     if (!closing) {
       lastOpen.set(name, stack.length);
@@ -328,9 +330,9 @@ export function stripHarnessTags(text) {
  * Strip known system/command tags from a text block, returning only user-authored content.
  * Used to extract user input embedded in system-reminder-wrapped blocks (e.g., /ultraplan).
  */
-function stripSystemTags(text) {
+function stripSystemTags(text, archivePreview = false) {
   if (!text) return '';
-  let out = stripHarnessTags(text.replace(/<user_instructions>[\s\S]*?<\/system-reminder>/gi, ''))
+  let out = stripHarnessTags(text.replace(/<user_instructions>[\s\S]*?<\/system-reminder>/gi, ''), { archivePreview })
     // harness 注入队友消息轮的包裹文本：前缀行 + 尾部 IMPORTANT 免责段。
     // 尾段用 ^...m 多行锚定——段落必须起行才剥，用户正文中段引用该句不受影响；
     // 只锚定句首短语、不绑定其后的破折号/措辞（harness 微调标点不致尾段泄漏成 user 气泡）
@@ -373,7 +375,9 @@ export function isSystemText(text, { preserveMarkup = false } = {}) {
   if (!trimmed) return true;
   // 包含 plan 内容的文本块不应被过滤（即使开头有系统标签）
   if (/Implement the following plan:/i.test(trimmed)) return false;
-  if (!preserveMarkup && /^<[a-zA-Z_][\w-]*[\s>]/i.test(trimmed)) return true;
+  const leadingTag = /^<([a-zA-Z_][\w-]*)[\s>]/i.exec(trimmed)?.[1]?.toLowerCase();
+  if (leadingTag && (!preserveMarkup || ((HARNESS_TAGS.has(leadingTag) || ARCHIVE_ONLY_TAGS.has(leadingTag))
+      && !/^<[^<>]*\/>/.test(trimmed)))) return true;
   if (/^\[SUGGESTION MODE:/i.test(trimmed)) return true;
   // Codex 输出截断时注入的系统消息
   if (/^Your response was cut off because it exceeded the output token limit/i.test(trimmed)) return true;
@@ -407,7 +411,7 @@ export function extractDisplayText(str, { archivePreview = false } = {}) {
   const ultraplan = parseUltraplanPrompt(str);
   if (ultraplan) return ultraplan.displayText;
   if (archivePreview) {
-    const text = stripSystemTags(str);
+    const text = stripSystemTags(str, true);
     return !isSystemText(text, { preserveMarkup: true }) ? text : '';
   }
   if (!isSystemText(str)) return str;                  // Pass1：已是用户文本，原样

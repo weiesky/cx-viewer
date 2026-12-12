@@ -484,11 +484,12 @@ test('overview rebuild removes paired harness wrappers and preserves user markup
   try {
     const writer = LogV2Writer.open(writerOptions(root));
     const input = [
-      { role: 'user', content: '<environment_context>private cwd</environment_context><context>User markup</context><environment_context>private tail</environment_context>' },
+      { role: 'user', content: '<environment_context>private cwd</environment_context><user_instructions>private instructions</user_instructions><context>User markup</context><environment_context>private tail</environment_context>' },
       user('Account for <system-reminder>outer <system-reminder>inner</system-reminder></system-reminder> both cases'),
       user('Explain <system-reminder/> and <environment_context> as literal tags'),
       user('<codex_internal_context><objective>Keep the native objective</objective></codex_internal_context>'),
       user('<system-reminder>hidden only</system-reminder>'),
+      user('<environment_context>incomplete private context'),
     ];
     writer.append(entry('2026-07-15T08:01:00.000Z', input, 'turn-wrappers'), {
       sessionId: 'summary-session', rootThreadId: 'summary-session', threadId: 'summary-session', agentRole: 'main', isRoot: true,
