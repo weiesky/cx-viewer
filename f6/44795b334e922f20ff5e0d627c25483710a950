@@ -1,0 +1,21 @@
+.changeset/log-overview-image-indicators.md
+  s_ce9e87f1df739f::t_ffd5ce40cb62e8 1-5
+apps/web/src/components/viewers/LogTable.jsx
+  s_ce9e87f1df739f::t_93c30ade53b50b 5,7,12-24,78,84-88
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f644795b334e922f20ff5e0d627c25483710a950",
+  "prompts": {},
+  "sessions": {
+    "s_ce9e87f1df739f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26bcf-a38e-7072-80a3-b85e54949344",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  }
+}
