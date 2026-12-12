@@ -4424,7 +4424,7 @@ class ChatView extends React.Component {
             </svg>
           </button>
         </Popover>
-        {this.props.cliMode && !this.props.isLocalLog && (this.props.viewProject || this.props.projectName) && (
+        {!this._useComposerPromptNav() && !isMobile && this.props.cliMode && !this.props.isLocalLog && (this.props.viewProject || this.props.projectName) && (
           <ScheduleNavButton
             project={this.props.viewProject || this.props.projectName || null}
             instance={this.props.viewInstance || this.props.resumeInstanceKey || null}
@@ -5380,6 +5380,13 @@ class ChatView extends React.Component {
                 // visual metaphor after the move into the composer.
                 avatarSrc: this.props.userProfile?.avatar || defaultAvatarUrl,
               } : null}
+              scheduleNavProps={this._useComposerPromptNav() && !this.props.isLocalLog
+                && (this.props.viewProject || this.props.projectName) ? {
+                  project: this.props.viewProject || this.props.projectName,
+                  instance: this.props.viewInstance || this.props.resumeInstanceKey || null,
+                  onOpenTask: (taskId) => this.setState({ scheduleModalVisible: true, scheduleModalTaskId: taskId }),
+                  modalOpen: this.state.scheduleModalVisible,
+                } : null}
               setContextBarSlot={this.props.setContextBarSlot}
               approvalsReviewer={this.props.approvalsReviewer}
               onApprovalsReviewerChange={this.props.onApprovalsReviewerChange}

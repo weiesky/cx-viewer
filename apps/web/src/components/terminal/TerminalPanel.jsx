@@ -43,6 +43,7 @@ import { ZapIcon, UploadIcon, TrashIcon, ScheduleIcon, CompressIcon, SPARKLE_MAS
 import ResumeSessionsRow from '../common/ResumeSessionsRow';
 import QuickAutoApproveRows from '../common/QuickAutoApproveRows';
 import ScheduleTaskModal from '../common/ScheduleTaskModal';
+import ScheduleNavButton from '../dashboard/ScheduleNavButton';
 import CompactionSettingsModal from '../common/CompactionSettingsModal';
 import { createQuickMenuHoverIntent } from '../../utils/quickMenuHoverIntent';
 import chrome from '../common/sharedChrome.module.css';
@@ -259,7 +260,7 @@ class TerminalPanel extends React.Component {
       customUltraplanEditOpen: false,
       customUltraplanEditing: null,
       presetModalVisible: false,
-      scheduleModalVisible: false, compactionModalVisible: false,
+      scheduleModalVisible: false, scheduleModalTaskId: null, compactionModalVisible: false,
       presetItems: [],
       presetSelected: new Set(),
       presetAddVisible: false,
@@ -1917,6 +1918,16 @@ class TerminalPanel extends React.Component {
                 </Popconfirm>
               );
             })()}
+            {this.props.projectName && (
+              <ScheduleNavButton
+                project={this.props.projectName}
+                instance={this.props.resumeInstanceKey || null}
+                onOpenTask={(taskId) => this.setState({ scheduleModalVisible: true, scheduleModalTaskId: taskId })}
+                modalOpen={this.state.scheduleModalVisible}
+                navBtnClass={styles.toolbarBtn}
+                popoverPlacement="top"
+              />
+            )}
             </div>
             {/* 中段：血条 portal slot；左/右两端控件分别由 toolbarLeft / toolbarRight 包裹，
                 slot 在中间用 flex-basis 200 + flex-shrink 1 自适应左右控件之间的空间，封顶 200px */}
@@ -2086,7 +2097,8 @@ class TerminalPanel extends React.Component {
         <ScheduleTaskModal
           key={this.props.resumeInstanceKey || 'bound'}
           open={this.state.scheduleModalVisible}
-          onClose={() => this.setState({ scheduleModalVisible: false })}
+          onClose={() => this.setState({ scheduleModalVisible: false, scheduleModalTaskId: null })}
+          initialTaskId={this.state.scheduleModalTaskId}
           project={this.props.projectName || null}
           instance={this.props.resumeInstanceKey || null}
           serverTimezone={this.props.serverTimezone || null}
