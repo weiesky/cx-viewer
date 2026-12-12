@@ -18,15 +18,19 @@ export function execWithStdin(cmd, args, input, options) {
     child.stderr.resume();
     child.on('error', settle);
     child.on('close', () => settle());
-    // stdin errors are separate from spawn errors. An early exit may close
-    // the pipe while Node still has buffered input to write.
-    child.stdin.on('error', () => settle());
+    // Closing stdin does not prove the child has exited. Let close collect the
+    // remaining stdout and keep the timeout active while the child is running.
+    child.stdin.on('error', () => {});
     if (options?.timeout) {
       timer = setTimeout(() => {
-        try { child.kill(); } catch {}
         settle(new Error('timeout'));
+        try { child.kill(); } catch {}
       }, options.timeout);
     }
-    try { child.stdin.end(input); } catch { settle(); }
+    try { child.stdin.end(input); }
+    catch (error) {
+      settle(error);
+      try { child.kill(); } catch {}
+    }
   });
 }
