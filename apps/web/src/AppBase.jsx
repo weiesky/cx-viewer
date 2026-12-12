@@ -29,7 +29,7 @@ import { getDefaultBindingsForLocale as vpDefaultBindingsForLocale } from "@cxv/
 import { mergeVoicePackInto } from "@cxv/core/approval-modal-prefs";
 import { saveEntries, loadEntries, clearEntries, getCacheMeta, saveSessionEntries, loadSessionEntries } from './utils/entryCache';
 import SdkWorkspaceTabs from './components/dashboard/SdkWorkspaceTabs';
-import { sdkWorkspacePageUrl, sdkWorkspaceScope, navigateSdkWorkspace } from './utils/sdkWorkspaceNavigation';
+import { sdkWorkspacePageUrl, sdkWorkspaceScope, viewerSessionLink, replaceLiveSessionLink, navigateSdkWorkspace } from './utils/sdkWorkspaceNavigation';
 import { buildSessionIndex, splitHotCold, mergeSessionIndices, HOT_SESSION_COUNT, assignMessageTimestamps, applyInPlaceLastMsgReplace, getSessionStableId, resolveDisplaySessions, getLatestSessionByActivity, applyBatchEntryTimestamps } from './utils/sessionManager';
 import { mergeMainAgentSessions as _mergeMainAgentSessions, isColdIngestMergeBlockedEntry, isMergeBlockedEntry } from './utils/sessionMerge';
 import { createConversationEntryNormalizer, shouldExcludeFromConversation, stampConversationMessageCount } from './utils/conversationEntryNormalize';
@@ -503,6 +503,9 @@ class AppBase extends React.Component {
       this.props.onApprovalDismissedIdsChange?.(this.state.approvalDismissedIds);
     }
     this._maintainPinState();
+    if (this._v2BootstrapReady && prevState?.mainAgentSessions !== this.state.mainAgentSessions) {
+      this._syncLiveSessionLink();
+    }
   }
 
   // 维护本地 pin：过滤开启时始终跟随「当前会话」（= 最新会话的稳定 id）。
@@ -957,7 +960,7 @@ class AppBase extends React.Component {
   _initializeViewerFromLocation() {
     const params = new URLSearchParams(window.location.search);
     const logfile = params.get('logfile');
-    if (logfile || !window.location.hash?.startsWith('#/')) {
+    if (logfile || !viewerSessionLink(window.location.href, window.history.state)) {
       this._initializeViewer(params, logfile);
       return;
     }
@@ -966,7 +969,7 @@ class AppBase extends React.Component {
 
   async _bootSessionLink(params) {
     const source = new URL(window.location.href);
-    const scope = sdkWorkspaceScope(source.href);
+    const scope = sdkWorkspaceScope(source.href, window.history.state);
     const controller = new AbortController();
     this._sessionLinkController = controller;
     let resolved;
@@ -984,7 +987,7 @@ class AppBase extends React.Component {
     } finally {
       if (this._sessionLinkController === controller) this._sessionLinkController = null;
     }
-    if (this._unmounted || sdkWorkspaceScope(window.location.href) !== scope) return;
+    if (this._unmounted || sdkWorkspaceScope(window.location.href, window.history.state) !== scope) return;
     if (resolved?.ok === true && typeof resolved.file === 'string' && resolved.file) {
       const target = new URL(window.location.href);
       // Retire live routing before any archive reads. Keep a shareable hash-only
@@ -1005,6 +1008,7 @@ class AppBase extends React.Component {
   }
 
   _initializeViewer(params, logfile) {
+    this._liveLinkScope = logfile ? null : sdkWorkspaceScope(window.location.href, window.history.state);
     this.refreshProxyProfiles({ autoMatch: !logfile });
 
     // 获取当前监控的项目名称
@@ -1388,6 +1392,15 @@ class AppBase extends React.Component {
     return entries;
   }
 
+  _syncLiveSessionLink({ empty = false } = {}) {
+    if (!this._liveLinkScope || this._isLocalLog || this._unmounted
+        || this._liveLinkScope !== sdkWorkspaceScope(window.location.href, window.history.state)) return;
+    const sessionId = this._v2Archive?.start?.archive?.sessionId;
+    if (!empty && (!sessionId || !this.state.mainAgentSessions.length)) return;
+    try { replaceLiveSessionLink(window, empty ? null : sessionId); }
+    catch (error) { reportSwallowed('log-v2.live-session-link', error); }
+  }
+
   async _initV2Snapshot() {
     const epoch = ++this._v2Epoch;
     this._v2SnapshotController?.abort();
@@ -1447,6 +1460,7 @@ class AppBase extends React.Component {
         this._resetV2Communication();
         return true;
       }
+      this._syncLiveSessionLink();
       const buffered = this._v2LiveBuffer;
       this._v2LiveBuffer = [];
       for (const commit of buffered) this._queueV2Commit(commit, epoch);
@@ -1462,6 +1476,7 @@ class AppBase extends React.Component {
         this._v2LiveNeedsReset = false;
         this._v2AppliedSeq = 0;
         this._v2Unavailable = error?.status === 404;
+        if (this._v2Unavailable) this._syncLiveSessionLink({ empty: true });
       }
       if (error?.code && error.code !== 'CXV_LOG_V2_SNAPSHOT_FAILED') {
         reportSwallowed('log-v2.snapshot', error);

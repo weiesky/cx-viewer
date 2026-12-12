@@ -7,10 +7,10 @@ import { sdkWorkspaceScope } from '../../utils/sdkWorkspaceNavigation';
 // Reuse their existing mount/unmount boundary when the viewed instance changes;
 // server-owned sessions and scratch processes remain alive independently.
 export default function WorkspaceRoot({ children }) {
-  const [scope, setScope] = useState(() => sdkWorkspaceScope(window.location.href));
+  const [scope, setScope] = useState(() => sdkWorkspaceScope(window.location.href, window.history.state));
   const approvalDismissals = useRef(new Map()).current;
   useEffect(() => {
-    const changed = () => flushSync(() => setScope(sdkWorkspaceScope(window.location.href)));
+    const changed = () => flushSync(() => setScope(sdkWorkspaceScope(window.location.href, window.history.state)));
     window.addEventListener('popstate', changed);
     window.addEventListener('hashchange', changed);
     return () => {

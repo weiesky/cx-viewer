@@ -4200,7 +4200,7 @@ class ChatView extends React.Component {
   // 点击工具调用中的文件路径，打开文件查看器
   // 绝对路径需要转为项目相对路径，以便与 FileExplorer 的 TreeNode 匹配
   // Reuse the exact native WorkspaceRoot identity, including instance/history.
-  _mdProbeScope = () => JSON.stringify([sdkWorkspaceScope(window.location.href), this.props.projectName || '']);
+  _mdProbeScope = () => JSON.stringify([sdkWorkspaceScope(window.location.href, window.history?.state), this.props.projectName || '']);
 
   handleChatMdClick = (e) => {
     const img = e.target.closest('.chat-md img');
@@ -4357,7 +4357,7 @@ class ChatView extends React.Component {
   };
 
   handleOpenToolFilePath = async (filePath, line) => {
-    const viewScope = sdkWorkspaceScope(window.location.href);
+    const viewScope = sdkWorkspaceScope(window.location.href, window.history?.state);
     if (!filePath) return;
     if (tryOpenWithSystem(filePath, 'chat-message')) return;
     let resolved = filePath;
@@ -4368,7 +4368,7 @@ class ChatView extends React.Component {
           const r = await fetch(apiUrl('/api/project-dir'));
           if (r.ok) {
             const data = await r.json();
-            if (this._unmounted || sdkWorkspaceScope(window.location.href) !== viewScope) return;
+            if (this._unmounted || sdkWorkspaceScope(window.location.href, window.history?.state) !== viewScope) return;
             if (data && data.dir) this._projectDirCache = data.dir;
           }
         } catch { /* ignore */ }
@@ -4377,7 +4377,7 @@ class ChatView extends React.Component {
         resolved = filePath.slice(this._projectDirCache.length + 1);
       }
     }
-    if (this._unmounted || sdkWorkspaceScope(window.location.href) !== viewScope) return;
+    if (this._unmounted || sdkWorkspaceScope(window.location.href, window.history?.state) !== viewScope) return;
     // 计算所有祖先目录路径，加入 expandedPaths 以展开目录树
     const parts = resolved.split('/');
     const ancestors = [];
