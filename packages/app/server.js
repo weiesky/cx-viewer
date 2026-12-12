@@ -1768,9 +1768,7 @@ function resolveRepoCwd(repoParam, projectDir = currentProjectDir()) {
   } catch { return null; }
 }
 
-// Per-file mutex 序列化「git status + checkout/clean」子命令对。多 tab 并发同文件
-// revert 时不再有 race 让两个 checkout 交错执行（最终状态不可预测）。
-const GIT_RESTORE_LOCK_CLEANUP_MS = 30000;
+// Keep file validation, Git status, and restore in the same per-file queue.
 const gitRestoreLocks = new Map();
 
 async function handleRequest(req, res) {
@@ -4735,32 +4733,25 @@ async function handleViewerRequest(req, res) {
           res.end(JSON.stringify({ error: 'Invalid repo parameter' }));
           return;
         }
-        const fullPath = join(cwd, filePath);
-        if (existsSync(fullPath)) {
-          // 只允许还原单个文件；目录会被 git clean -fd 递归删除，风险过高
-          if (statSync(fullPath).isDirectory()) {
-            res.writeHead(400, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ error: 'Path is a directory' }));
-            return;
-          }
-          const realFull = realpathSync(fullPath);
-          const realCwd = realpathSync(cwd);
-          if (!realFull.startsWith(realCwd + sep)) {
-            res.writeHead(400, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ error: 'Path traversal not allowed' }));
-            return;
-          }
-        }
-        // Per-file mutex 序列化「git status + checkout/clean」子命令对。多 tab 并发同文件
-        // revert 时不再有 race 让两个 checkout 交错执行（最终状态不可预测）。
-        // resolve() 规整 ./foo.js / foo.js / .//foo.js 为同一 lockKey，防形变绕过。
-        const lockKey = resolve(join(cwd, filePath));
-        const prev = gitRestoreLocks.get(lockKey) || Promise.resolve();
-        // .catch(() => {}) isolates each queued op — one failure doesn't skip the rest
+        const realCwd = realpathSync(cwd);
+        const fullPath = resolve(realCwd, filePath);
+        const prev = gitRestoreLocks.get(fullPath) || Promise.resolve();
+        // One failed restore must not prevent the next request from validating the file.
         const current = prev.catch(() => {}).then(async () => {
+          // Checkout can briefly remove the old file. Validate after any earlier
+          // restore of the same path has completed, before invoking Git again.
+          if (existsSync(fullPath)) {
+            if (statSync(fullPath).isDirectory()) {
+              throw Object.assign(new Error('Path is a directory'), { status: 400 });
+            }
+            const realFull = realpathSync(fullPath);
+            if (!realFull.startsWith(realCwd + sep)) {
+              throw Object.assign(new Error('Path traversal not allowed'), { status: 400 });
+            }
+          }
           // Use -z for NUL-terminated output: a glob/wildcard path never equals its own
           // literal name in the status list, so this exact-match gates out glob injection.
-          const { stdout: statusOut } = await gitExecFileAsync('git', ['status', '--porcelain', '-z', '--', filePath], { cwd, encoding: 'utf-8', timeout: 5000 });
+          const { stdout: statusOut } = await gitExecFileAsync('git', ['status', '--porcelain', '-z', '--', filePath], { cwd: realCwd, encoding: 'utf-8', timeout: 5000 });
           // -z output: <XY> <path>\0 …; match the exact filename after the NUL split
           const entries = statusOut.split('\0').filter(Boolean);
           const match = entries.find(e => e.length > 3 && e.substring(3) === filePath);
@@ -4772,23 +4763,19 @@ async function handleViewerRequest(req, res) {
           }
           const isUntracked = match.startsWith('??');
           if (isUntracked) {
-            await gitExecFileAsync('git', ['clean', '-fd', '--', filePath], { cwd, timeout: 10000 });
+            await gitExecFileAsync('git', ['clean', '-fd', '--', filePath], { cwd: realCwd, timeout: 10000 });
           } else {
-            await gitExecFileAsync('git', ['checkout', '--', filePath], { cwd, timeout: 10000 });
+            await gitExecFileAsync('git', ['checkout', '--', filePath], { cwd: realCwd, timeout: 10000 });
           }
         }).finally(() => {
-          if (gitRestoreLocks.get(lockKey) === current) gitRestoreLocks.delete(lockKey);
+          if (gitRestoreLocks.get(fullPath) === current) gitRestoreLocks.delete(fullPath);
         });
-        gitRestoreLocks.set(lockKey, current);
-        // setTimeout 兜底——防 finally 异常吞 entry 累积内存。
-        setTimeout(() => {
-          if (gitRestoreLocks.get(lockKey) === current) gitRestoreLocks.delete(lockKey);
-        }, GIT_RESTORE_LOCK_CLEANUP_MS).unref();
+        gitRestoreLocks.set(fullPath, current);
         await current;
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ ok: true }));
       } catch (err) {
-        res.writeHead(500, { 'Content-Type': 'application/json' });
+        res.writeHead(err.status || 500, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ error: err.message }));
       }
     });
