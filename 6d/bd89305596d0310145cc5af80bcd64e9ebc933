@@ -1,0 +1,36 @@
+packages/app/server.js
+  s_ce9e87f1df739f::t_243de58e6f596e 2034-2036,3063-3085
+  s_ce9e87f1df739f::t_1dd6c3ee432b01 87
+  s_ce9e87f1df739f::t_8e3c25432a6bbf 3086-3088
+apps/web/src/AppBase.jsx
+  s_ce9e87f1df739f::t_243de58e6f596e 955,960-977,981-1000
+  s_ce9e87f1df739f::t_a11253010e53ef 954,957,978-980
+packages/app/lib/log-v2/materializer.js
+  s_ce9e87f1df739f::t_1dd6c3ee432b01 664-681
+apps/web/src/i18n.js
+  s_ce9e87f1df739f::t_243de58e6f596e 15970-15977
+.changeset/read-only-session-links.md
+  s_ce9e87f1df739f::t_3c419959e972e6 1-5
+packages/app/tests/sdk-workspace-connections.test.js
+  s_ce9e87f1df739f::t_bada35b16ca39c 943-988
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6dbd89305596d0310145cc5af80bcd64e9ebc933",
+  "prompts": {},
+  "sessions": {
+    "s_ce9e87f1df739f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26bcf-a38e-7072-80a3-b85e54949344",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_1dd6c3ee432b01": 1,
+    "t_243de58e6f596e": 1
+  }
+}
