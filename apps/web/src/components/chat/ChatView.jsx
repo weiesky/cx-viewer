@@ -5147,6 +5147,7 @@ class ChatView extends React.Component {
             {this.state.currentGitDiff && (
               <div className={styles.overlayPanel}>
                 <GitDiffView
+                  sdkMode={this.props.sdkMode}
                   filePath={this.state.currentGitDiff.file}
                   repoPath={this.state.currentGitDiff.repo}
                   commitHash={this.state.currentGitDiff.commit || null}
