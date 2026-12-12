@@ -2486,6 +2486,37 @@ test('desktop prompt navigation skips history controls ahead of the requested bu
 });
 
 
+test('prompt navigation reveals the exact folded row when neighboring rows share its timestamp', t => {
+  const f = fixture(t), React = require('react');
+  const view = new f.ChatView({ cliMode: true, sdkMode: true, requests: [], mainAgentSessions: [{ sessionId: 'active' }] });
+  const frames = [];
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'requestAnimationFrame');
+  Object.defineProperty(globalThis, 'requestAnimationFrame', { configurable: true, value: callback => frames.push(callback) });
+  t.after(() => { if (previous) Object.defineProperty(globalThis, 'requestAnimationFrame', previous); else delete globalThis.requestAnimationFrame; });
+  const rows = Array.from({ length: 1800 }, (_, index) => React.createElement('span', {
+    key: index, role: 'user', text: `Prompt ${index}`, timestamp: '2026-12-13T00:00:00.000Z',
+  }));
+  view.buildAllItems = () => rows;
+  view.setState = (patch, callback) => { Object.assign(view.state, patch); view.render(); callback?.(); };
+  view.forceUpdate = () => view.render();
+  const scrolled = [];
+  view._doScrollToVisibleIdx = index => scrolled.push(view._currentVisible[index]?.key);
+  view._scrollHighlight.bind = () => {};
+  const allItems = view._applyMobileSlice(rows);
+  view.setState({ allItems, visibleCount: allItems.length, promptNavOpen: true });
+
+  const nav = view._buildUserPromptNav();
+  const target = descendants(nav, node => typeof node.props?.onClick === 'function' && node.type === 'div'
+    && node.props.children?.some(child => child?.props?.children === 'Prompt 63'))[0];
+  assert.ok(target, 'the folded prompt is already in the navigation');
+  target.props.onClick();
+  assert.equal(view.state.promptNavOpen, false);
+  while (frames.length) frames.shift()();
+  assert.deepEqual(scrolled, ['63']);
+  assert.equal(view.state.highlightVisibleIdx, 63);
+});
+
+
 test('active skills preserve authoritative scoped rows and exclude disabled or builtin entries', t => {
   const f = fixture(t, { component: 'CachePopoverContent', props: { requests: [], memory: null, codexMd: null, fsSkills: [
     { name: 'global-fixture', source: 'user', enabled: true },

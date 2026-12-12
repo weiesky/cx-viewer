@@ -1812,11 +1812,15 @@ class ChatView extends React.Component {
     this._foldExpansion = null;
   }
 
-  _expandFoldedHistory = () => {
+  _expandFoldedHistory = (afterReveal = null) => {
     const fold = this._foldState();
-    if (fold.offset <= 0 || this._foldExpansion?.fold === fold) return;
+    if (fold.offset <= 0) return;
+    if (this._foldExpansion?.fold === fold) {
+      if (afterReveal) this._foldExpansion.afterReveal = afterReveal;
+      return;
+    }
     this._cancelFoldExpansion();
-    const expansion = { fold, frame: null };
+    const expansion = { fold, frame: null, afterReveal };
     this._foldExpansion = expansion;
     const ownsView = () => !this._unmounted && this._foldExpansion === expansion
       && !this.props.isLocalLog && this._foldState() === fold;
@@ -1828,8 +1832,13 @@ class ChatView extends React.Component {
       }
       fold.offset = useVirtuoso ? 0 : Math.max(0, fold.offset - MOBILE_LOAD_MORE_STEP);
       this.handleLoadMore(() => {
-        if (ownsView() && fold.offset > 0) expansion.frame = requestAnimationFrame(step);
-        else if (this._foldExpansion === expansion) this._foldExpansion = null;
+        const current = ownsView();
+        if (current && fold.offset > 0) {
+          expansion.frame = requestAnimationFrame(step);
+        } else if (this._foldExpansion === expansion) {
+          this._foldExpansion = null;
+          if (current) expansion.afterReveal?.();
+        }
       }, ownsView);
     };
     this.forceUpdate();
@@ -2709,6 +2718,7 @@ class ChatView extends React.Component {
       offset = fold.initialized ? Math.min(fold.offset, allItems.length)
         : Math.max(0, allItems.length - FOLD_THRESHOLD);
     }
+    this._foldedPromptRows = null;
     if (offset === 0) {
       this._mobileSliceOffset = 0;
       return allItems;
@@ -2728,7 +2738,9 @@ class ChatView extends React.Component {
       }
       this._tsItemMap = newMap;
     }
-    return allItems.slice(offset);
+    const window = allItems.slice(offset);
+    if (!this.props.isLocalLog) this._foldedPromptRows = { source: allItems, window };
+    return window;
   }
 
   _extractSuggestion() {
@@ -4557,18 +4569,18 @@ class ChatView extends React.Component {
 
   /**
    * 构建用户 Prompt / 上下文压缩导航列表（侧边栏 hover popover 内容）
-   * 基于 _currentVisible（当前可见 items），保证每一项都能精确定位和高亮
+   * Include loaded prompts above the render window while a live conversation is folded.
    */
   _buildUserPromptNav() {
-    const visible = this._currentVisible;
-    if (!visible || visible.length === 0) return null;
+    const rows = this._promptNavRows;
+    if (!rows?.length) return null;
 
     // The render slice is fresh; cache stable content/filter/window/language inputs.
     const cacheKey = this._navCacheKey;
     if (cacheKey != null && this._navCacheKeyUsed === cacheKey && this._navCacheResult) return this._navCacheResult;
 
     // 纯逻辑（会话边界标记 / 去重 / 图片清理 / 无 ts 容错）抽到 utils/promptNav，便于单测；此处只管缓存与渲染。
-    const prompts = buildPromptNavItems(visible, this.props.mainAgentSessions);
+    const prompts = buildPromptNavItems(rows, this.props.mainAgentSessions);
     if (prompts.length === 0) { this._navCacheKeyUsed = cacheKey; this._navCacheResult = null; return null; }
 
     const result = (
@@ -4600,7 +4612,7 @@ class ChatView extends React.Component {
                   <div className={styles.userPromptNavSessionSep}><span>{t('ui.session')}</span></div>
                 )}
                 <div className={`${styles.userPromptNavItem} ${p.kind === 'compaction' ? styles.userPromptNavItemCompaction : ''}`}
-                  onClick={() => this._scrollToPromptNavItem(p.visibleIdx, p.timestamp)}>
+                  onClick={() => this._selectLoadedPrompt(rows[p.visibleIdx], p.timestamp)}>
                   {timeStr && <span className={styles.userPromptNavTime}>{timeStr}</span>}
                   {kindUi && <span className={kindUi.badgeCls}>{kindUi.label}</span>}
                   <span className={styles.userPromptNavText}>{textNodes}</span>
@@ -4614,6 +4626,19 @@ class ChatView extends React.Component {
     this._navCacheKeyUsed = cacheKey;
     this._navCacheResult = result;
     return result;
+  }
+
+  _selectLoadedPrompt(target, timestamp) {
+    if (!target) return;
+    const matches = row => row === target || (target.key != null && row?.key === target.key);
+    const findVisible = () => this._currentVisible?.findIndex(matches) ?? -1;
+    const index = findVisible();
+    if (index >= 0) {
+      this._scrollToPromptNavItem(index, timestamp);
+    } else if (this._promptNavRows?.some(matches)) {
+      if (this.state.promptNavOpen) this.setState({ promptNavOpen: false });
+      this._expandFoldedHistory(() => this._scrollToPromptNavItem(findVisible(), timestamp));
+    }
   }
 
   /**
@@ -4756,16 +4781,10 @@ class ChatView extends React.Component {
     }
     const collectedRoles = Array.from(collectedRolesMap.values());
 
-    let filteredItems = allItems;
-    const _selSize = this.state.roleFilterSelected.size;
-    if (_selSize > 0 && _selSize < collectedRoles.length) {
-      filteredItems = allItems.filter(item => {
-        if (!item || !item.props) return true;
-        return isConversationItemVisibleForRoles(item.props, this.state.roleFilterSelected);
-      });
-    }
-
-    const _isFiltering = _selSize > 0 && _selSize < collectedRoles.length;
+    const selectedRoles = this.state.roleFilterSelected;
+    const _isFiltering = selectedRoles.size > 0 && selectedRoles.size < collectedRoles.length;
+    const allowedRole = item => !item?.props || isConversationItemVisibleForRoles(item.props, selectedRoles);
+    const filteredItems = _isFiltering ? allItems.filter(allowedRole) : allItems;
 
     // Live streaming overlay: 实时打字机效果，独立于 mainAgentSessions / dedup 路径
     // SDK shell progress reuses the existing tool cards until the canonical
@@ -4850,8 +4869,10 @@ class ChatView extends React.Component {
     const targetIdx = this._scrollTargetIdx;
     const { highlightTs, highlightFading, highlightVisibleIdx } = this.state;
     const visible = filteredItems.slice(0, _isFiltering ? filteredItems.length : visibleCount);
-    // 缓存 visible，供 _buildUserPromptNav / _scrollToPromptNavItem 使用
     this._currentVisible = visible;
+    // Use the full rows only when the matching render window has committed.
+    const foldedSource = this._foldedPromptRows?.window === allItems ? this._foldedPromptRows.source : null;
+    this._promptNavRows = foldedSource ? (_isFiltering ? foldedSource.filter(allowedRole) : foldedSource) : visible;
     this._navRefIds = this._navRefIds || { map: new WeakMap(), next: 1 };
     const navRefId = value => {
       if (!value || typeof value !== 'object') return 0;
@@ -4859,7 +4880,7 @@ class ChatView extends React.Component {
       if (!id) { id = this._navRefIds.next++; this._navRefIds.map.set(value, id); }
       return id;
     };
-    this._navCacheKey = `${navRefId(allItems)}:${navRefId(this.props.mainAgentSessions)}:${_isFiltering ? [...this.state.roleFilterSelected].sort().join(',') : ''}:${visibleCount}:${visible.length}:${this.props.lang || ''}`;
+    this._navCacheKey = `${navRefId(foldedSource || allItems)}:${navRefId(this.props.mainAgentSessions)}:${_isFiltering ? [...this.state.roleFilterSelected].sort().join(',') : ''}:${visibleCount}:${visible.length}:${this.props.lang || ''}`;
     // 优先使用精确的 visibleIdx（同一请求的多条消息共享 timestamp，findIndex 会匹配到第一条）
     // findIndex 用 displayTs ?? timestamp 作 key —— assistant bubble 的 props.timestamp 是 carrier
     // (= 下一次 entry 的 ts)，而 highlightTs 来自 scrollToTimestamp (= request 自身 ts)；只看 timestamp
@@ -4929,7 +4950,7 @@ class ChatView extends React.Component {
             {t('ui.loading')}
           </div>
         ) : (
-          <button type="button" className={styles.loadMoreBtn} onClick={this._expandFoldedHistory}>
+          <button type="button" className={styles.loadMoreBtn} onClick={() => this._expandFoldedHistory()}>
             {t('ui.viewMoreConversation', { count: this._mobileSliceOffset })}
           </button>
         )}
