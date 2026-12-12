@@ -3129,7 +3129,8 @@ test('original panel modal clamps width and unmounts the panel host on close', t
   assert.equal(require('react').Children.toArray(f.tree.props.children).length, 0);
 });
 
-test('guided update modal gates channels, byte progress and explicit restart confirmation', () => {
+test('guided update modal gates channels, byte progress and explicit restart confirmation', t => {
+  fixture(t);
   const { UpdateModal } = require(output);
   const original = require('antd').Modal.confirm; let confirmed; let restarted = 0;
   require('antd').Modal.confirm = options => { confirmed = options; };
@@ -3139,7 +3140,13 @@ test('guided update modal gates channels, byte progress and explicit restart con
     const ready = walk(UpdateModal({ ...props, state: { status: 'restart_required', version: '1.1.21' } }));
     const restart = ready.find(n => n.props?.danger && n.props?.onClick);
     restart.props.onClick(); assert.equal(restarted, 0); assert.equal(typeof confirmed.content, 'string');
-    confirmed.onOk(); assert.equal(restarted, 1);
+    assert.equal(confirmed.onOk(), undefined); assert.equal(restarted, 1);
+    const pending = UpdateModal({ ...props, state: { status: 'restart_required' }, restarting: true });
+    assert.equal(pending.props.onCancel, undefined);
+    assert.equal(pending.props.keyboard, false);
+    assert.equal(pending.props.maskClosable, false);
+    assert.equal(pending.props.closable, false);
+    assert.equal(pending.props.children.props.inert, '');
     const manual = walk(UpdateModal({ ...props, canRestart: false, state: { status: 'available', version: '1.1.21' } }));
     assert.equal(manual.some(n => n.props?.onClick === props.onRestart), false);
     assert.ok(manual.some(n => n.type === 'code' && n.props.children.includes('cx-viewer@latest')));
