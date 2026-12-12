@@ -41,6 +41,7 @@ export function applyAvatarAnimationTargets(items) {
 // to animated forever.
 export function isTeammateAvatarItem(props) {
   if (!props) return false;
-  return ((props.role === 'sub-agent-chat' || props.role === 'sub-agent') && props.isTeammate)
+  return (props.role === 'sub-agent-chat' && (props.isTeammate || !!(props.nativeAgentAvatar && props.runIdentity)))
+    || (props.role === 'sub-agent' && props.isTeammate)
     || props.role === 'teammate-message';
 }

@@ -162,7 +162,7 @@ class ChatMessage extends React.Component {
       p.onAskQuestionCancel !== n.onAskQuestionCancel ||
       p.onAskQuestionAutoCancel !== n.onAskQuestionAutoCancel ||
       p.askMetaMap !== n.askMetaMap ||
-      p.lang !== n.lang || p.runMembers !== n.runMembers || p.runMember !== n.runMember || p.minimalChat !== n.minimalChat || p.runIdentity !== n.runIdentity ||
+      p.lang !== n.lang || p.runMembers !== n.runMembers || p.runMember !== n.runMember || p.minimalChat !== n.minimalChat || p.runIdentity !== n.runIdentity || p.nativeAgentAvatar !== n.nativeAgentAvatar ||
       p.taskNotification?.taskId !== n.taskNotification?.taskId;
   }
 
@@ -1445,7 +1445,9 @@ class ChatMessage extends React.Component {
   }
 
   _renderSubAgentShell(innerContent) {
-    const { label } = this.props;
+    const { label, nativeAgentAvatar, runIdentity, isTeammate, animateAvatar } = this.props;
+    const avatarKey = nativeAgentAvatar && runIdentity ? `sa:${runIdentity}` : (isTeammate ? label : null);
+    const avatar = avatarKey ? getTeammateAvatar(avatarKey, { animated: animateAvatar !== false }) : null;
     return (
       <div className={styles.messageRowEnd}>
         <div className={styles.contentColLimited}>
@@ -1456,11 +1458,9 @@ class ChatMessage extends React.Component {
           </div>
           {this.renderHighlightBubble(styles.bubbleAssistant, innerContent)}
         </div>
-        {(() => { const ta = this.props.isTeammate ? getTeammateAvatar(label, { animated: this.props.animateAvatar !== false }) : null; return (
-          <div className={styles.avatar} style={{ background: ta ? ta.color : 'var(--bg-sub-avatar)' }}
-            dangerouslySetInnerHTML={{ __html: ta ? ta.svg : getSvgAvatar(this._getSubAvatarType()) }}
-          />
-        ); })()}
+        <div className={styles.avatar} style={{ background: avatar ? avatar.color : 'var(--bg-sub-avatar)' }}
+          dangerouslySetInnerHTML={{ __html: avatar ? avatar.svg : getSvgAvatar(this._getSubAvatarType()) }}
+        />
       </div>
     );
   }
