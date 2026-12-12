@@ -297,7 +297,7 @@ class ChatView extends React.Component {
       sdkTaskSnapshot: { sessionId: null, tasks: [] },
       sdkAgentSnapshot: { sessionId: null, agents: [] },
       activeAgentsBarVisible: false,
-      sdkCompactNotices: [], sdkCompacting: false,
+      sdkCompactNotices: [], sdkCompacting: false, sdkCompactNoticeTurn: null,
       sdkErrors: [],
       sdkRetry: null,
       proxyModalVisible: false,
@@ -3004,8 +3004,12 @@ class ChatView extends React.Component {
                 items.some(item => item.id === pending.id && item.status === 'dispatching') ? { ...pending, dispatchingSeen: true } : pending),
               this.props.mainAgentSessions, items, this._queueViewScope(),
               { allowTextAck: this.props.sessionUpperBoundTs == null });
+            // An ordinary turn has a durable queue-active identity. Replayed frames
+            // for that same turn must leave a later compaction notice visible.
+            const activeTurn = validActive ? JSON.stringify([epoch, active.id]) : prev.sdkCompactNoticeTurn;
             return { sdkQueuedInputs: items, sdkQueuePaused: msg.paused === true, sdkCompacting: msg.operation === 'compact',
-              sdkQueueEpoch: epoch, pendingInputs, optimisticQueueMessages };
+              sdkQueueEpoch: epoch, pendingInputs, optimisticQueueMessages, sdkCompactNoticeTurn: activeTurn,
+              sdkCompactNotices: activeTurn !== prev.sdkCompactNoticeTurn ? [] : prev.sdkCompactNotices };
           }, () => { if (!this.state.optimisticQueueMessages.length) this._clearOptimisticQueueSweepTimer(); });
           return;
         }
@@ -5288,7 +5292,15 @@ class ChatView extends React.Component {
                 : '';
               return (
                 <div className={styles.sdkNoticeBanner} role="status" key={`sdkc-${n.ts}`}>
-                  {this.state.sdkCompacting ? t('ui.sdkCompacting') : t('ui.sdkCompacted')}{this.state.sdkCompacting ? '' : tokens}
+                  <span>{this.state.sdkCompacting ? t('ui.sdkCompacting') : `${t('ui.sdkCompacted')}${tokens}`}</span>
+                  {!this.state.sdkCompacting && (
+                    <button
+                      type="button"
+                      className={styles.sdkNoticeBannerClose}
+                      aria-label={t('ui.imageLightbox.close')}
+                      onClick={() => this.setState(prev => prev.sdkCompactNotices.at(-1) === n ? { sdkCompactNotices: [] } : null)}
+                    >×</button>
+                  )}
                 </div>
               );
             })()}
