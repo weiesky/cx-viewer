@@ -1,0 +1,63 @@
+packages/app/lib/log-v2/prompt-images.js
+  s_ce9e87f1df739f::t_93b41471f47fd4 1,4-20,23,29,38-40,42-48,58-59,61-65,67-68,70-73,75-107
+  s_ce9e87f1df739f::t_ad928b1da81d76 49-57,60,66
+  s_ce9e87f1df739f::t_fe51dc6b0568ba 2,69
+  s_ce9e87f1df739f::t_7d0dc696f2615b 3,41
+  s_ce9e87f1df739f::t_5291a2e2a7970d 21-22,24-28,30-37,74
+packages/app/lib/log-v2/session-summary.js
+  s_ce9e87f1df739f::t_93b41471f47fd4 132,151,155,161
+apps/web/src/components/viewers/LogTable.jsx
+  s_ce9e87f1df739f::t_23f7807aa06731 153-166
+  s_ce9e87f1df739f::t_fe51dc6b0568ba 1,8-9,14-33,38-40,45-46,75-77,81-83,102-106,151,168
+  s_ce9e87f1df739f::t_7d0dc696f2615b 152,167
+packages/app/server.js
+  s_ce9e87f1df739f::t_fe51dc6b0568ba 88,2034,2036,3089-3110
+  s_ce9e87f1df739f::t_3272bed635c758 3111-3113
+packages/app/tests/log-v2-session-summary.test.js
+  s_ce9e87f1df739f::t_23f7807aa06731 502-503
+  s_ce9e87f1df739f::t_7d0dc696f2615b 15-17,32,480-497,499-501,504-519
+  s_ce9e87f1df739f::t_ad928b1da81d76 8,498
+  s_ce9e87f1df739f::t_ecaabe823ce222 520-521
+scripts/tarball-baseline.json
+  s_ce9e87f1df739f::t_7d0dc696f2615b 441
+packages/app/lib/log-v2/reader-worker.js
+  s_ce9e87f1df739f::t_93b41471f47fd4 3,113-114
+  s_ce9e87f1df739f::t_dd1c0f40f57edd 115
+packages/app/lib/log-v2/schema.js
+  s_ce9e87f1df739f::t_93b41471f47fd4 232-234
+apps/web/src/App.module.css
+  s_ce9e87f1df739f::t_fe51dc6b0568ba 1071-1079
+.changeset/v2-archive-prompt-thumbnails.md
+  s_4d1926b8bcd92f::t_a96c68884e835c 1-5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "300634c2066e99be14d712e40158435cc5b1ee90",
+  "prompts": {},
+  "sessions": {
+    "s_4d1926b8bcd92f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4a3145ae-61c4-4a7e-a815-04a08a3aa718",
+        "model": "k3"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    },
+    "s_ce9e87f1df739f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26bcf-a38e-7072-80a3-b85e54949344",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_23f7807aa06731": 4,
+    "t_7d0dc696f2615b": 4,
+    "t_93b41471f47fd4": 4,
+    "t_ad928b1da81d76": 4,
+    "t_fe51dc6b0568ba": 4
+  }
+}
