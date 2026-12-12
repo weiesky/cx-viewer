@@ -479,6 +479,40 @@ test('log-picker folder size includes an incomplete canonical timeline tail', ()
 });
 
 
+test('overview rebuild removes paired harness wrappers and preserves user markup and incomplete examples', () => {
+  const root = mkdtempSync(join(tmpdir(), 'cxv-v2-summary-wrappers-'));
+  try {
+    const writer = LogV2Writer.open(writerOptions(root));
+    const input = [
+      { role: 'user', content: '<environment_context>private cwd</environment_context><context>User markup</context><environment_context>private tail</environment_context>' },
+      user('Account for <system-reminder>outer <system-reminder>inner</system-reminder></system-reminder> both cases'),
+      user('Explain <system-reminder/> and <environment_context> as literal tags'),
+      user('<codex_internal_context><objective>Keep the native objective</objective></codex_internal_context>'),
+      user('<system-reminder>hidden only</system-reminder>'),
+    ];
+    writer.append(entry('2026-07-15T08:01:00.000Z', input, 'turn-wrappers'), {
+      sessionId: 'summary-session', rootThreadId: 'summary-session', threadId: 'summary-session', agentRole: 'main', isRoot: true,
+    });
+    const expected = [
+      '<context>User markup</context>', 'Account for  both cases',
+      'Explain <system-reminder/> and <environment_context> as literal tags', 'Keep the native objective',
+    ];
+    assert.deepEqual(summarizeV2SessionArchive(writer.sessionDir).previews, expected);
+
+    const legacy = readSessionSummary(writer.sessionDir);
+    delete legacy.promptProjectionVersion;
+    legacy.userPrompts[0].text += '<environment_context>stale private context</environment_context>';
+    writeSessionSummary(writer.sessionDir, legacy, { durable: false });
+    assert.equal(readSessionSummary(writer.sessionDir), null);
+    assert.ok(readSessionSummary(writer.sessionDir, { allowOlderPromptProjection: true }));
+    assert.deepEqual(summarizeV2SessionArchive(writer.sessionDir).previews, expected);
+    assert.deepEqual(readSessionSummary(writer.sessionDir).userPrompts.map(prompt => prompt.text), expected);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+
 test('archived prompt image slots resolve embedded and scoped uploads across summary upgrades', () => {
   const root = mkdtempSync(join(tmpdir(), 'cxv-archived-prompt-image-'));
   const cwd = join(root, 'owner', 'same');
@@ -495,7 +529,7 @@ test('archived prompt image slots resolve embedded and scoped uploads across sum
     writeFileSync(foreign, bytes);
     const writer = LogV2Writer.open({ ...writerOptions(root), canonicalCwd: cwd });
     writer.append(entry('2026-07-15T08:01:00.000Z', [{ role: 'user', type: 'message', content: [
-      { type: 'input_text', text: `A literal [Image] and [Image: source: ${realpathSync(usable)}]` },
+      { type: 'input_text', text: `A literal [Image]<environment_context>[Image]</environment_context> and [Image: source: ${realpathSync(usable)}]` },
       { type: 'input_image', image_url: `data:image/png;base64,${bytes.toString('base64')}` },
       { type: 'input_text', text: `[Image: source: ${foreign}]` },
       { type: 'input_image', image_url: 'https://example.invalid/remote.png' },

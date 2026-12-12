@@ -22,6 +22,7 @@ import { atomicWriteJsonSync, sha256, stableJsonStringify, withFileLockSync } fr
 export const SESSION_SUMMARY_FILE = 'summary.json';
 const SESSION_LOCK_FILE = '.append.lock';
 const MAX_FIXED_POINT_ITERATIONS = 16;
+const PROMPT_PROJECTION_VERSION = 1;
 
 function promptText(projected) {
   const parts = [];
@@ -45,7 +46,7 @@ function opaqueFingerprint(value) {
 
 /** Project exactly one item through the shared user-prompt classifier. */
 export function projectPromptItemForSummary(item) {
-  const projected = projectUserPromptItem(item);
+  const projected = projectUserPromptItem(item, { archivePreview: true });
   if (!projected) return null;
   const text = promptText(projected);
   if (!text) return null;
@@ -68,6 +69,7 @@ export function createSessionSummaryState(manifest) {
   return {
     kind: SESSION_SUMMARY_KIND,
     version: 1,
+    promptProjectionVersion: PROMPT_PROJECTION_VERSION,
     sessionId: manifest.sessionId,
     rootThreadId: manifest.rootThreadId,
     throughSeq: 0,
@@ -256,7 +258,9 @@ export function readSessionTimelineIdentity(sessionDir, expectedBytes = null) {
   }
 }
 
-export function readSessionSummary(sessionDir, { manifest = null, timelineBytes = null } = {}) {
+export function readSessionSummary(sessionDir, {
+  manifest = null, timelineBytes = null, allowOlderPromptProjection = false,
+} = {}) {
   const path = join(resolve(sessionDir), SESSION_SUMMARY_FILE);
   if (!existsSync(path)) return null;
   const stats = statSync(path);
@@ -267,6 +271,7 @@ export function readSessionSummary(sessionDir, { manifest = null, timelineBytes 
   if (manifest && (value.sessionId !== manifest.sessionId || value.rootThreadId !== manifest.rootThreadId)) {
     throw new Error('V2 session summary identity mismatch');
   }
+  if (!allowOlderPromptProjection && value.promptProjectionVersion !== PROMPT_PROJECTION_VERSION) return null;
   if (timelineBytes != null && value.indexedTimelineBytes !== timelineBytes) return null;
   const hasStrongIdentity = value.timelineFileId !== undefined
     || value.timelineFileVersion !== undefined || value.timelineTailHash !== undefined;

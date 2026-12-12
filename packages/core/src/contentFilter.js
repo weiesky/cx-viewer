@@ -276,6 +276,51 @@ export function isSkillText(text) {
   return /^Base directory for this skill:/i.test(text.trim());
 }
 
+// Known native and compatibility protocol wrappers. Ordinary user tags such as
+// <task>, <context>, and HTML examples are left intact.
+const HARNESS_TAGS = new Set([
+  'environment_context', 'codex_internal_context', 'user_instructions', 'system-reminder',
+  'local-command-caveat', 'local-command-stdout', 'command-name', 'command-message',
+  'command-args', 'teammate-message', 'task-notification',
+]);
+const TAG = /<(\/?)([A-Za-z][A-Za-z0-9_-]*)(?:\s[^<>]*?)?(\/?)>/g;
+
+// Excise strictly paired blocks. Same-name nesting and mis-nested closes
+// follow the upstream pairing rules. Unmatched and self-closing tags stay.
+export function stripHarnessTags(text) {
+  if (typeof text !== 'string' || !text.includes('<')) return text;
+  const stack = [];
+  const lastOpen = new Map();
+  const ranges = [];
+  for (const match of text.matchAll(TAG)) {
+    const [, closing, rawName, selfClosing] = match;
+    const name = rawName.toLowerCase();
+    if (!HARNESS_TAGS.has(name) || selfClosing) continue;
+    const previous = lastOpen.get(name);
+    if (!closing) {
+      lastOpen.set(name, stack.length);
+      stack.push({ name, start: match.index, previous });
+    } else if (previous != null) {
+      ranges.push([stack[previous].start, match.index + match[0].length]);
+      while (stack.length > previous) {
+        const open = stack.pop();
+        if (open.previous == null) lastOpen.delete(open.name);
+        else lastOpen.set(open.name, open.previous);
+      }
+    }
+  }
+  if (!ranges.length) return text;
+  ranges.sort((a, b) => a[0] - b[0]);
+  let result = '';
+  let cursor = 0;
+  for (const [start, end] of ranges) {
+    if (start < cursor) continue;
+    result += text.slice(cursor, start);
+    cursor = end;
+  }
+  return result + text.slice(cursor);
+}
+
 /**
  * 判断文本是否为系统注入文本（不应作为用户消息展示）
  */
@@ -285,15 +330,7 @@ export function isSkillText(text) {
  */
 function stripSystemTags(text) {
   if (!text) return '';
-  let out = text
-    .replace(/<user_instructions>[\s\S]*?<\/system-reminder>/gi, '')
-    .replace(/<local-command-caveat>[\s\S]*?<\/local-command-caveat>/gi, '')
-    .replace(/<local-command-stdout>[\s\S]*?<\/local-command-stdout>/gi, '')
-    .replace(/<command-name>[\s\S]*?<\/command-name>/gi, '')
-    .replace(/<command-message>[\s\S]*?<\/command-message>/gi, '')
-    .replace(/<command-args>[\s\S]*?<\/command-args>/gi, '')
-    .replace(/<teammate-message[\s\S]*?<\/teammate-message>/gi, '')
-    .replace(/<task-notification>[\s\S]*?<\/task-notification>/gi, '')
+  let out = stripHarnessTags(text.replace(/<user_instructions>[\s\S]*?<\/system-reminder>/gi, ''))
     // harness 注入队友消息轮的包裹文本：前缀行 + 尾部 IMPORTANT 免责段。
     // 尾段用 ^...m 多行锚定——段落必须起行才剥，用户正文中段引用该句不受影响；
     // 只锚定句首短语、不绑定其后的破折号/措辞（harness 微调标点不致尾段泄漏成 user 气泡）
@@ -330,13 +367,13 @@ export function isSyntheticPromptText(text) {
   return false;
 }
 
-export function isSystemText(text) {
+export function isSystemText(text, { preserveMarkup = false } = {}) {
   if (!text) return true;
   const trimmed = text.trim();
   if (!trimmed) return true;
   // 包含 plan 内容的文本块不应被过滤（即使开头有系统标签）
   if (/Implement the following plan:/i.test(trimmed)) return false;
-  if (/^<[a-zA-Z_][\w-]*[\s>]/i.test(trimmed)) return true;
+  if (!preserveMarkup && /^<[a-zA-Z_][\w-]*[\s>]/i.test(trimmed)) return true;
   if (/^\[SUGGESTION MODE:/i.test(trimmed)) return true;
   // Codex 输出截断时注入的系统消息
   if (/^Your response was cut off because it exceeded the output token limit/i.test(trimmed)) return true;
@@ -365,10 +402,14 @@ export function isSystemText(text) {
 //          返回剥离后正文，否则 ''（应隐藏）。
 // 解决「系统标签起首 + 真实正文」字符串被 isSystemText 整条吞掉（数组路径有此回收，字符串路径原先没有）。
 // 注意：用户手打未闭合 <user_instructions>（无配对）仍判系统文本而隐藏——沿用当前行为，本函数不改变它。
-export function extractDisplayText(str) {
+export function extractDisplayText(str, { archivePreview = false } = {}) {
   if (typeof str !== 'string' || !str.trim()) return '';
   const ultraplan = parseUltraplanPrompt(str);
   if (ultraplan) return ultraplan.displayText;
+  if (archivePreview) {
+    const text = stripSystemTags(str);
+    return !isSystemText(text, { preserveMarkup: true }) ? text : '';
+  }
   if (!isSystemText(str)) return str;                  // Pass1：已是用户文本，原样
   const recovered = stripSystemTags(str);               // Pass2：二次回收
   return (recovered && !isSystemText(recovered)) ? recovered : '';
