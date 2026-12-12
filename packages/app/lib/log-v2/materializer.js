@@ -661,6 +661,24 @@ export function findV2SessionFileBySessionId(logDir, sessionId, {
   return matches[0]?.file || null;
 }
 
+/** Resolve a shared link to a readable root conversation without rebuilding summary files. */
+export function resolveV2SessionLink(logDir, { sessionId, projectId }) {
+  const { archives } = discoverV2SessionArchives(logDir, { projectId });
+  const candidates = archives.filter(({ manifest }) => manifest.source !== 'app-server-global'
+    && (!sessionId || manifest.sessionId === sessionId));
+  if (sessionId && new Set(candidates.map(({ project }) => project.projectId)).size > 1) return null;
+  for (const candidate of candidates.reverse()) {
+    try {
+      const { sessionDir, timelinePath, project, manifest } = resolveV2SessionFile(logDir, candidate.file);
+      if (manifest.sessionId !== candidate.manifest.sessionId || project.projectId !== candidate.project.projectId) continue;
+      const timelineStat = lstatSync(timelinePath);
+      if (!timelineStat.isFile() || !cachedRootMainActivity(sessionDir, manifest, timelineStat)) continue;
+      return { file: candidate.file, project: project.projectId, sessionId: manifest.sessionId };
+    } catch { /* Removed or damaged archives cannot resolve a link. */ }
+  }
+  return null;
+}
+
 function rootMainActivity(sessionDir, manifest) {
   let lastMainActivity = null;
   let expectedSeq = 1;

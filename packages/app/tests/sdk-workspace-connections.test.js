@@ -940,3 +940,49 @@ test('the live SDK snapshot selects the current thread even when another thread 
     sdk.closeSdkSession(anchor);
   }
 });
+
+
+test('shared session links find archived main threads independently of live same-name workspaces', async () => {
+  const { LogV2Writer } = await import('../lib/log-v2/writer.js');
+  const oldId = '1ab12345-1111-7111-8111-111111111111';
+  const newestId = '2ab12345-2222-7222-8222-222222222222';
+  const emptyId = '3ab12345-3333-7333-8333-333333333333';
+  const logDir = join(root, 'logs');
+  const canonicalCwd = join(root, 'archive-only');
+  const projectId = '历史项目';
+  const write = (sessionId, day, input) => {
+    const timestamp = `2026-11-${day}T09:00:00.000Z`;
+    const writer = LogV2Writer.open({ rootDir: logDir, canonicalCwd, projectId,
+      sessionId, rootThreadId: sessionId, source: 'app-server', startReason: 'startup',
+      createdAt: timestamp, durability: 'buffered' });
+    if (input) writer.append({ timestamp, url: 'codex://shared-link',
+      body: { input: [{ role: 'user', content: input }] }, response: { status: 200 },
+    }, { sessionId, rootThreadId: sessionId, threadId: sessionId, agentRole: 'main', isRoot: true });
+    return writer.sessionDir;
+  };
+  const oldSessionDir = write(oldId, '21', 'Historical target');
+  write(newestId, '22', 'Latest shareable conversation');
+  write(emptyId, '23', null);
+  const before = sdk.listSdkSessions();
+  const summaryPath = join(oldSessionDir, 'summary.json');
+  const summary = readFileSync(summaryPath);
+
+  const archive = await http(`/api/resolve-session?sid=${oldId.toUpperCase()}&instance=unavailable`);
+  assert.equal(archive.status, 200, archive.text);
+  assert.equal(archive.json().project, projectId);
+  assert.equal(archive.json().sessionId, oldId);
+  const snapshot = await http(`/api/log-v2/snapshot?file=${encodeURIComponent(archive.json().file)}`);
+  assert.equal(snapshot.status, 200, snapshot.text);
+  assert.ok(snapshot.frames().some(frame => frame.archive?.sessionId === oldId));
+  const latest = await http(`/api/resolve-session?project=${encodeURIComponent(projectId)}`);
+  assert.equal(latest.status, 200, latest.text);
+  assert.equal(latest.json().sessionId, newestId);
+  assert.equal((await http(`/api/resolve-session?sid=${emptyId}`)).status, 404);
+  assert.equal((await http(`/api/resolve-session?sid=${oldId}&project=other`)).status, 400);
+  assert.equal((await http('/api/resolve-session?project=..%2Foutside')).status, 400);
+  const foreign = await fetch(`http://127.0.0.1:${port}/api/resolve-session?sid=${oldId}`,
+    { headers: { 'sec-fetch-site': 'cross-site' } });
+  assert.equal(foreign.status, 403);
+  assert.deepEqual(sdk.listSdkSessions(), before);
+  assert.deepEqual(readFileSync(summaryPath), summary);
+});
