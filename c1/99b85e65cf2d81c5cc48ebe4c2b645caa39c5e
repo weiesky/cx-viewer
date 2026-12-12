@@ -1,0 +1,30 @@
+.changeset/role-filter-avatar-theme.md
+  s_ce9e87f1df739f::t_b1c51cc7f3f903 1-5
+apps/web/src/components/chat/ChatView.jsx
+  s_ce9e87f1df739f::t_8cdadd86152a28 4658,4662,4679
+apps/web/src/components/chat/RoleFilterBar.jsx
+  s_ce9e87f1df739f::t_f175f79f025ef4 22
+apps/web/src/components/chat/RoleFilterBar.module.css
+  s_ce9e87f1df739f::t_bbe54ecee3628c 52-56
+apps/web/src/utils/helpers.js
+  s_ce9e87f1df739f::t_1349552fa5d5fc 174,177
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c199b85e65cf2d81c5cc48ebe4c2b645caa39c5e",
+  "prompts": {},
+  "sessions": {
+    "s_ce9e87f1df739f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26bcf-a38e-7072-80a3-b85e54949344",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_7e1016769f1fd8": 1
+  }
+}
