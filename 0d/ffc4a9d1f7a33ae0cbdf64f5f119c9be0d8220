@@ -1,0 +1,26 @@
+apps/web/src/i18n.js
+  s_ce9e87f1df739f::t_6877a8dbb1dc1b 3807-3826
+.changeset/short-active-agents-title.md
+  s_ce9e87f1df739f::t_6877a8dbb1dc1b 1-5
+apps/web/src/components/chat/ActiveAgentsBar.jsx
+  s_ce9e87f1df739f::t_6877a8dbb1dc1b 44-45
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0dffc4a9d1f7a33ae0cbdf64f5f119c9be0d8220",
+  "prompts": {},
+  "sessions": {
+    "s_ce9e87f1df739f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26bcf-a38e-7072-80a3-b85e54949344",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_6877a8dbb1dc1b": 1
+  }
+}
