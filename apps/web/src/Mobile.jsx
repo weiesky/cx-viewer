@@ -19,6 +19,7 @@ import ToolApprovalPanel from './components/approval/ToolApprovalPanel';
 import ApprovalModal from './components/approval/ApprovalModal';
 import MobileGitDiff from './components/mobile/MobileGitDiff';
 import MobileFileExplorer from './components/mobile/MobileFileExplorer';
+import WorkspaceManagerModal from './components/mobile/WorkspaceManagerModal';
 import MobileStats from './components/mobile/MobileStats';
 import VoicePackSettings from './components/settings/VoicePackSettings';
 import CachePopoverContent from './components/dashboard/CachePopoverContent';
@@ -66,6 +67,7 @@ class Mobile extends AppBase {
       projectPrefsModalOpen: false,
       mobileTerminalVisible: false,
       mobileFileExplorerVisible: false,
+      workspaceManagerVisible: false,
       mobileCachePanelVisible: false,  // 手机模式：点击血条划出的侧边抽屉
       globalPermission: null,     // { permission, handlers } — 全局权限审批浮层
       globalPlanApproval: null,   // { plan, handlers } — 全局计划审批浮层
@@ -133,6 +135,7 @@ class Mobile extends AppBase {
       mobileSettingsVisible: false,
       mobileTerminalVisible: false,
       mobileFileExplorerVisible: false,
+      workspaceManagerVisible: false,
       mobileCachePanelVisible: false,
       // PC-aligned modals: 也纳入互斥关闭, 避免点击其他菜单项时这 3 个仍残留
       pluginModalVisible: false,
@@ -641,19 +644,17 @@ class Mobile extends AppBase {
                   {t('ui.resume.navTitle')}
                 </button>
                 )}
-                {/* [+] new parallel project (mirrors the PC header [+] button).
-                    Hidden in the Electron chat tab (window.tabBridge) where the
-                    picker is a dead control. */}
                 {!mobileIsLocalLog && (this.state.sdkMode || this.state.ptyMode) && (typeof window === 'undefined' || !window.tabBridge) && (
                 <button
                   className={styles.mobileMenuItem}
-                  onClick={() => { this.setState({ ...this._closeAllMobileOverlays(), newProjectOpen: true }); }}
+                  onClick={() => { this.setState({ ...this._closeAllMobileOverlays(), workspaceManagerVisible: true }); }}
                 >
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <line x1="12" y1="5" x2="12" y2="19" />
-                    <line x1="5" y1="12" x2="19" y2="12" />
+                    <rect x="3" y="4" width="14" height="14" rx="2" />
+                    <line x1="3" y1="9" x2="17" y2="9" />
+                    <path d="M21 8v10a2 2 0 0 1-2 2H7" />
                   </svg>
-                  {t('ui.resume.newProject')}
+                  {t('ui.workspaceManager.title')}
                 </button>
                 )}
                 {/* 3. 插件管理 */}
@@ -1272,6 +1273,12 @@ class Mobile extends AppBase {
             onResumeSession={row => { this.closeMobileResume(); this.handleResumeSession(row); }} />
         </Modal>
         {this.renderNewProjectModal()}
+        {this.state.workspaceManagerVisible && !mobileIsLocalLog && (
+          <WorkspaceManagerModal
+            onClose={() => this.setState({ workspaceManagerVisible: false })}
+            onOpenNewProject={() => this.setState({ workspaceManagerVisible: false, newProjectOpen: true })}
+          />
+        )}
       </div>
       </ConfigProvider>
       </ApprovalModal>

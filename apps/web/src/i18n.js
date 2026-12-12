@@ -3804,6 +3804,26 @@ const i18nData = {
     "tr": "Etkin alt ajanlar / takım arkadaşları",
     "uk": "Активні субагенти / тімейти"
   },
+  "ui.activeAgents.titleShort": {
+    "zh": "活跃 SubAgent",
+    "en": "Active SubAgents",
+    "zh-TW": "活躍 SubAgent",
+    "ko": "활성 SubAgent",
+    "ja": "アクティブな SubAgent",
+    "de": "Aktive SubAgents",
+    "es": "SubAgentes activos",
+    "fr": "Sous-agents actifs",
+    "it": "SubAgent attivi",
+    "da": "Aktive SubAgents",
+    "pl": "Aktywne SubAgenty",
+    "ru": "Активные субагенты",
+    "ar": "وكلاء فرعيون نشطون",
+    "no": "Aktive SubAgenter",
+    "pt-BR": "SubAgentes ativos",
+    "th": "SubAgent ที่ใช้งานอยู่",
+    "tr": "Etkin alt ajanlar",
+    "uk": "Активні субагенти"
+  },
   "ui.loadEarlierShard": {
     "zh": "加载更早历史",
     "en": "Load earlier history",
@@ -4451,6 +4471,38 @@ const i18nData = {
     "th": "ดูเพิ่มเติม ({count})",
     "tr": "Daha fazla göster ({count})",
     "uk": "Показати більше ({count})"
+  },
+  "ui.workspaceManager.title": {
+    "zh": "工作区管理", "en": "Workspace manager", "zh-TW": "工作區管理",
+    "ko": "워크스페이스 관리", "ja": "ワークスペース管理", "de": "Arbeitsbereichsverwaltung",
+    "es": "Gestión de espacios de trabajo", "fr": "Gestion des espaces de travail", "it": "Gestione aree di lavoro",
+    "da": "Arbejdsområdeadministration", "pl": "Zarządzanie obszarami roboczymi", "ru": "Управление рабочими пространствами",
+    "ar": "إدارة مساحات العمل", "no": "Arbeidsområdeadministrasjon", "pt-BR": "Gerenciar áreas de trabalho",
+    "th": "จัดการเวิร์กสเปซ", "tr": "Çalışma alanı yönetimi", "uk": "Керування робочими просторами"
+  },
+  "ui.workspaceManager.switchTitle": {
+    "zh": "切换工作区", "en": "Switch workspace", "zh-TW": "切換工作區",
+    "ko": "워크스페이스 전환", "ja": "ワークスペースの切り替え", "de": "Arbeitsbereich wechseln",
+    "es": "Cambiar de espacio de trabajo", "fr": "Changer d'espace de travail", "it": "Cambia area di lavoro",
+    "da": "Skift arbejdsområde", "pl": "Przełącz obszar roboczy", "ru": "Переключить рабочее пространство",
+    "ar": "تبديل مساحة العمل", "no": "Bytt arbeidsområde", "pt-BR": "Trocar de área de trabalho",
+    "th": "สลับเวิร์กสเปซ", "tr": "Çalışma alanı değiştir", "uk": "Перемкнути робочий простір"
+  },
+  "ui.workspaceManager.emptyLive": {
+    "zh": "暂无活动中的工作区", "en": "No live workspaces", "zh-TW": "目前沒有活動中的工作區",
+    "ko": "활성 워크스페이스가 없습니다", "ja": "アクティブなワークスペースはありません", "de": "Keine aktiven Arbeitsbereiche",
+    "es": "No hay espacios de trabajo activos", "fr": "Aucun espace de travail actif", "it": "Nessuna area di lavoro attiva",
+    "da": "Ingen aktive arbejdsområder", "pl": "Brak aktywnych obszarów roboczych", "ru": "Нет активных рабочих пространств",
+    "ar": "لا توجد مساحات عمل نشطة", "no": "Ingen aktive arbeidsområder", "pt-BR": "Nenhuma área de trabalho ativa",
+    "th": "ไม่มีเวิร์กสเปซที่ใช้งานอยู่", "tr": "Aktif çalışma alanı yok", "uk": "Немає активних робочих просторів"
+  },
+  "ui.workspaceManager.currentTag": {
+    "zh": "当前", "en": "Current", "zh-TW": "目前",
+    "ko": "현재", "ja": "現在", "de": "Aktuell",
+    "es": "Actual", "fr": "Actuel", "it": "Corrente",
+    "da": "Aktuel", "pl": "Bieżący", "ru": "Текущий",
+    "ar": "الحالي", "no": "Gjeldende", "pt-BR": "Atual",
+    "th": "ปัจจุบัน", "tr": "Mevcut", "uk": "Поточний"
   },
   "ui.resume.newProject": {
     "zh": "新建工作区", "en": "New workspace", "zh-TW": "新建工作區",
@@ -10256,26 +10308,6 @@ const i18nData = {
     "th": "รวมเทิร์นที่มีเฉพาะการเรียกใช้เครื่องมือติดกันของเอเจนต์เดียวกันเป็นบับเบิลเดียว: พรอมต์ระบบที่เพิ่มเข้ามาจะพับเป็นไอคอนสีเทา (วางเมาส์เพื่ออ่าน) และป้ายเครื่องมือจะแสดงเวลาที่เรียกเมื่อวางเมาส์ ใช้ได้เฉพาะเมื่อปิด \"แสดงเนื้อหาทั้งหมดแบบเต็ม\"",
     "tr": "Aynı ajanın art arda gelen yalnızca araç çağrısı içeren turlarını tek bir balonda birleştirir: eklenen sistem istemleri gri bir simgeye katlanır (okumak için üzerine gelin), araç etiketleri üzerine gelindiğinde çağrı zamanını gösterir. Yalnızca \"Tüm içeriği tam olarak göster\" kapalıyken geçerlidir.",
     "uk": "Об'єднує послідовні ходи одного агента, що містять лише виклики інструментів, в одну бульбашку: додані системні підказки згортаються в сіру іконку (наведіть, щоб прочитати), мітки інструментів показують час виклику при наведенні. Діє лише коли «Показати весь вміст повністю» вимкнено."
-  },
-  "ui.toolsUsed": {
-    "zh": "调用工具: ",
-    "en": "Tools used: ",
-    "zh-TW": "調用工具: ",
-    "ko": "사용한 도구: ",
-    "ja": "使用ツール: ",
-    "de": "Verwendete Tools: ",
-    "es": "Herramientas usadas: ",
-    "fr": "Outils utilisés : ",
-    "it": "Strumenti usati: ",
-    "da": "Brugte værktøjer: ",
-    "pl": "Użyte narzędzia: ",
-    "ru": "Инструменты: ",
-    "ar": "الأدوات المستخدمة: ",
-    "no": "Brukte verktøy: ",
-    "pt-BR": "Ferramentas usadas: ",
-    "th": "เครื่องมือที่ใช้: ",
-    "tr": "Kullanılan araçlar: ",
-    "uk": "Використані інструменти: "
   },
   "ui.diffSummary": {
     "zh": "+{added} -{removed}",

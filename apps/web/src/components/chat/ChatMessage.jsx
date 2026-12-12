@@ -29,6 +29,7 @@ import { isPlanApprovalPrompt } from '../../utils/promptClassifier';
 import ToolResultView from '../viewers/ToolResultView';
 import { getPlanApprovalForToolUse, isNonInteractivePlanTool } from './interactionOwnership';
 import { isAskToolName, isPlanToolName } from '../../utils/toolNameAliases.js';
+import { getToolSummary } from '../../utils/toolSummary';
 import { getToolPatchOperations } from '../../utils/applyPatchParser.js';
 import ApplyPatchView from './ApplyPatchView';
 
@@ -1081,6 +1082,7 @@ class ChatMessage extends React.Component {
         </div>
       );
     };
+    const summary = getToolSummary(tu.name, tu.input);
     return (
       <Popover
         key={`stag-${tu.id}`}
@@ -1092,7 +1094,12 @@ class ChatMessage extends React.Component {
         mouseEnterDelay={0.5}
         {...((isMobile && !isPad) ? { trigger: 'click', ...(!isIOS && { getPopupContainer: (node) => node.parentElement }) } : {})}
       >
-        <span className={styles.simplifiedToolTag}>{tu.name}{this._renderToolStatus(tu.id)}</span>
+        <span className={styles.simplifiedToolTag}>
+          <span className={styles.simplifiedToolText}>
+            {tu.name}{summary && <span className={styles.simplifiedToolSummary}>: {summary}</span>}
+          </span>
+          {this._renderToolStatus(tu.id)}
+        </span>
       </Popover>
     );
   }
@@ -1224,22 +1231,13 @@ class ChatMessage extends React.Component {
     });
 
     const simplify = !this.props.showFullToolContent;
-    let simplifiedLabelAdded = !!this.props.runMember;
     toolUseBlocks.forEach((tu, tuIdx) => {
       const tr = toolResultMap[tu.id];
       const fullDisplay = isFullDisplayTool(tu.name) || this._getToolPatchOperations(tu).length > 0;
       if (simplify && !fullDisplay) {
-        // 简化模式：首个标签前加 "使用工具: " 标签
-        if (!simplifiedLabelAdded) {
-          simplifiedLabelAdded = true;
-          innerContent.push(
-            <span key={`stag-label-${tuIdx}`} className={styles.simplifiedToolLabel}>{t('ui.toolsUsed')}</span>
-          );
-        }
         // 简化模式：非完整展示工具只显示标签，hover/click 显示完整内容
         innerContent.push(this._renderSimplifiedToolPill(tu, tr));
       } else {
-        simplifiedLabelAdded = false; // 遇到完整展示工具后重置，下一组简化标签前重新显示 label
         innerContent.push(this.renderToolCall(tu));
       }
 
@@ -1288,7 +1286,6 @@ class ChatMessage extends React.Component {
       }
     }
     const simplify = !this.props.showFullToolContent;
-    let simplifiedLabelAdded = !!this.props.runMember;
 
     // 3. groups 索引：globalIndex → group object（按 serverToolUseIndex 或 webSearchResultIndex）
     const groupStartMap = new Map();
@@ -1331,15 +1328,8 @@ class ChatMessage extends React.Component {
         const tr = toolResultMap[tu.id];
         const fullDisplay = isFullDisplayTool(tu.name) || this._getToolPatchOperations(tu).length > 0;
         if (simplify && !fullDisplay) {
-          if (!simplifiedLabelAdded) {
-            simplifiedLabelAdded = true;
-            innerContent.push(
-              <span key={`stag-label-${i}`} className={styles.simplifiedToolLabel}>{t('ui.toolsUsed')}</span>
-            );
-          }
           innerContent.push(this._renderSimplifiedToolPill(tu, tr));
         } else {
-          simplifiedLabelAdded = false;
           innerContent.push(this.renderToolCall(tu));
         }
         const isFirstPendingTool = !tr && tuIdxInList >= 0 && !toolUseGlobalIndices.slice(0, tuIdxInList).some(gi => !toolResultMap[content[gi].id]);

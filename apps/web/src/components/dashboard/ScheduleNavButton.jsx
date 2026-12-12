@@ -11,7 +11,7 @@ import { ScheduleIcon } from '../common/quickMenuIcons';
 import styles from './ScheduleNavButton.module.css';
 
 /**
- * Scheduled-task entry in the left nav rail. Mirrors WorkflowButton/TeamButton:
+ * Scheduled-task countdown entry in the composer, terminal toolbar, or nav rail.
  * a single icon button that renders nothing when there are no pending tasks, and
  * shows a hover Popover listing every pending task with a live countdown.
  * Clicking a row asks the parent (ChatView) to open ScheduleTaskModal focused on
@@ -30,7 +30,7 @@ async function _fetchJson(path, signal) {
 // (no live session) doesn't hammer the API from every open tab.
 const OVERDUE_RELOAD_COOLDOWN_MS = 15000;
 
-export default function ScheduleNavButton({ project, instance, onOpenTask, navBtnClass, modalOpen = false }) {
+export default function ScheduleNavButton({ project, instance, onOpenTask, navBtnClass, modalOpen = false, popoverPlacement = 'right' }) {
   const [tasks, setTasks] = useState([]);
   const [tz, setTz] = useState(null);
   const [clockOffset, setClockOffset] = useState(0);
@@ -161,14 +161,14 @@ export default function ScheduleNavButton({ project, instance, onOpenTask, navBt
       open={open && !modalOpen}
       onOpenChange={(value) => { if (!modalOpenRef.current) setOpen(value); }}
       destroyOnHidden
-      placement="right"
+      placement={popoverPlacement}
       arrow={{ pointAtCenter: true }}
       autoAdjustOverflow={false}
       align={{ overflow: { adjustX: true, shiftY: true } }}
       overlayInnerStyle={{ background: 'var(--bg-elevated)', border: '1px solid var(--border-light)', padding: 0 }}
     >
       <button
-        className={`${navBtnClass || ''} ${styles.stNavBtn}`}
+        className={navBtnClass}
         title={t('ui.schedule.title')}
         aria-label={t('ui.schedule.title')}
         aria-haspopup="dialog"

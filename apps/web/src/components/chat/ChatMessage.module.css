@@ -379,20 +379,12 @@
   .liveToolStatus :global(.anticon-spin) { animation: none; }
 }
 
-.simplifiedToolLabel {
-  display: inline-block;
-  font-size: 12px;
-  color: var(--text-disabled-faint);
-  margin-right: 4px;
-  line-height: 24px;
-  vertical-align: middle;
-}
-
-/* 弱化版工具标签:去掉边框、保留淡底(--bg-code:白底 #F5F5F5 / 暗底 #14141F),
-   文字用极淡 --text-disabled-faint(白底 rgba(0,0,0,.35) / 暗底 rgba(255,255,255,.45)),
-   两套主题自动适配。hover 仅把文字提亮一档给出可点击反馈。 */
 .simplifiedToolTag {
-  display: inline-block;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: min(420px, 100%);
   padding: 0 10px;
   margin: 2px 4px 2px 0;
   font-size: 12px;
@@ -407,6 +399,27 @@
 .simplifiedToolTag:hover {
   background: var(--bg-code-hover);
   color: var(--text-secondary);
+}
+
+/* The inline summary sits one shade fainter than the tool name (both themes);
+   on hover it brightens along with the rest of the pill. */
+.simplifiedToolSummary {
+  color: var(--text-summary-faint);
+}
+
+.simplifiedToolTag:hover .simplifiedToolSummary {
+  color: inherit;
+}
+
+/* Keep Codex execution status visible when a long command is truncated. */
+.simplifiedToolText {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.simplifiedToolTag .liveToolStatus {
+  flex-shrink: 0;
 }
 
 .simplifiedToolPopoverContent {
