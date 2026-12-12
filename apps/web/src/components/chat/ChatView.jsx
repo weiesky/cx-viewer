@@ -4655,11 +4655,11 @@ class ChatView extends React.Component {
       const role = item.props.role;
       if (role === 'user' || role === 'plan-prompt') {
         if (!collectedRolesMap.has('user')) {
-          collectedRolesMap.set('user', { key: 'user', name: userProfile?.name || 'User', avatarType: 'user', color: 'rgba(255,255,255,0.1)', avatarImg: userProfile?.avatar || null });
+          collectedRolesMap.set('user', { key: 'user', name: userProfile?.name || 'User', avatarType: 'user', avatarImg: userProfile?.avatar || null });
         }
       } else if (role === 'assistant') {
         if (!collectedRolesMap.has('assistant')) {
-          collectedRolesMap.set('assistant', { key: 'assistant', name: modelInfo?.short || modelInfo?.name || 'Codex', avatarType: 'agent', color: modelInfo?.color || 'rgba(255,255,255,0.1)', avatarSvg: modelInfo?.svg || null, avatarMonochrome: modelInfo?.monochrome === true });
+          collectedRolesMap.set('assistant', { key: 'assistant', name: modelInfo?.short || modelInfo?.name || 'Codex', avatarType: 'agent', color: modelInfo?.color, avatarSvg: modelInfo?.svg || null, avatarMonochrome: modelInfo?.monochrome === true });
         }
       } else if (role === 'sub-agent-chat') {
         const label = item.props.label || 'SubAgent';
@@ -4676,7 +4676,7 @@ class ChatView extends React.Component {
             else if (st === 'plan') avatarType = 'sub-plan';
           }
           const tmA = isTeammate ? getTeammateAvatar(label, { animated: false }) : null;
-          collectedRolesMap.set(key, { key, name: label.length > 12 ? label.slice(0, 12) + '…' : label, avatarType, avatarSvg: tmA ? tmA.svg : undefined, color: tmA ? tmA.color : 'rgba(255,255,255,0.1)' });
+          collectedRolesMap.set(key, { key, name: label.length > 12 ? label.slice(0, 12) + '…' : label, avatarType, avatarSvg: tmA ? tmA.svg : undefined, color: tmA?.color });
         }
       }
     }
