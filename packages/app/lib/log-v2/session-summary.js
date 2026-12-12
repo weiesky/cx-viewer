@@ -129,6 +129,7 @@ export function applyRootInputSnapshot(state, input, rootInputRevision = state.r
       occurrence = {
         occurrenceId: nextOccurrenceId(state),
         fingerprint: projected.fingerprint,
+        itemHash: hashes[index],
         text: projected.text,
         truncated: projected.truncated,
       };
@@ -147,15 +148,17 @@ export function appendRepeatedRootPrompt(state, input) {
   for (let index = input.length - 1; index >= 0; index--) {
     const projected = projectPromptItemForSummary(input[index]);
     if (!projected) continue;
+    const hash = itemHash(input[index]);
     const occurrence = {
       occurrenceId: nextOccurrenceId(state),
       fingerprint: projected.fingerprint,
+      itemHash: hash,
       text: projected.text,
       truncated: projected.truncated,
     };
     state.userPrompts.push(occurrence);
     if (index < state.activeRootInput.length
-        && state.activeRootInput[index].hash === itemHash(input[index])) {
+        && state.activeRootInput[index].hash === hash) {
       state.activeRootInput[index] = {
         ...state.activeRootInput[index],
         promptOccurrenceId: occurrence.occurrenceId,

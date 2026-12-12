@@ -1,5 +1,6 @@
 import { parentPort, workerData } from 'node:worker_threads';
 import { dirname } from 'node:path';
+import { readArchivedPromptImage } from './prompt-images.js';
 
 import {
   findActiveV2SessionFile,
@@ -108,6 +109,9 @@ if (operation === 'wire-live-session') {
     parentPort.postMessage({ type: 'result', value: result });
   } else if (operation === 'wire-summaries') {
     const result = readV2WireSummariesForWinners(payload.logDir, payload.file, payload.winners);
+    parentPort.postMessage({ type: 'result', value: result });
+  } else if (operation === 'prompt-image') {
+    const result = readArchivedPromptImage(payload.logDir, payload.file, payload.prompt, payload.image);
     parentPort.postMessage({ type: 'result', value: result });
   } else if (operation === 'active-file') {
     const result = findActiveV2SessionFile(payload.logDir, payload.options);

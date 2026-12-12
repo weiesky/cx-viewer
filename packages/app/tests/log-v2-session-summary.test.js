@@ -5,13 +5,16 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
+import { readArchivedPromptImage } from '../lib/log-v2/prompt-images.js';
+import { workspaceUploadPaths } from '../lib/workspace-upload-paths.js';
 
 import {
   projectArchiveDirectoryName,
@@ -26,6 +29,7 @@ import {
   projectPromptItemForSummary,
   readSessionSummary,
   rebuildSessionSummary,
+  writeSessionSummary,
 } from '../lib/log-v2/session-summary.js';
 import { LogV2Writer } from '../lib/log-v2/writer.js';
 import { summarizeV2SessionArchive } from '../lib/log-v2/materializer.js';
@@ -471,5 +475,47 @@ test('log-picker folder size includes an incomplete canonical timeline tail', ()
     assert.equal(readSessionSummary(restarted.sessionDir).archiveBytes, directoryLogicalBytes(restarted.sessionDir));
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+
+test('archived prompt image slots resolve embedded and scoped uploads across summary upgrades', () => {
+  const root = mkdtempSync(join(tmpdir(), 'cxv-archived-prompt-image-'));
+  const cwd = join(root, 'owner', 'same');
+  const sibling = join(root, 'sibling', 'same');
+  const ownerUploads = workspaceUploadPaths(cwd, 'same').temporary;
+  const siblingUploads = workspaceUploadPaths(sibling, 'same').temporary;
+  try {
+    mkdirSync(ownerUploads, { recursive: true });
+    mkdirSync(siblingUploads, { recursive: true });
+    const usable = join(ownerUploads, 'fixture.png');
+    const foreign = join(siblingUploads, 'fixture.png');
+    const bytes = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64');
+    writeFileSync(usable, bytes);
+    writeFileSync(foreign, bytes);
+    const writer = LogV2Writer.open({ ...writerOptions(root), canonicalCwd: cwd });
+    writer.append(entry('2026-07-15T08:01:00.000Z', [{ role: 'user', type: 'message', content: [
+      { type: 'input_text', text: `A literal [Image] and [Image: source: ${realpathSync(usable)}]` },
+      { type: 'input_image', image_url: `data:image/png;base64,${bytes.toString('base64')}` },
+      { type: 'input_text', text: `[Image: source: ${foreign}]` },
+      { type: 'input_image', image_url: 'https://example.invalid/remote.png' },
+    ] }], 'turn-image'), { sessionId: 'summary-session', rootThreadId: 'summary-session',
+      threadId: 'summary-session', agentRole: 'main', isRoot: true });
+    const file = relative(root, join(writer.sessionDir, 'timeline.jsonl')).split(sep).join('/');
+    const old = readSessionSummary(writer.sessionDir);
+    delete old.userPrompts[0].itemHash;
+    writeSessionSummary(writer.sessionDir, old, { durable: false });
+    assert.equal(readArchivedPromptImage(root, file, 0, 0), null);
+    assert.deepEqual(readArchivedPromptImage(root, file, 0, 1), { type: 'image/png', bytes });
+    assert.deepEqual(readArchivedPromptImage(root, file, 0, 2), { type: 'image/png', bytes });
+    assert.equal(readArchivedPromptImage(root, file, 0, 3), null);
+    assert.equal(readArchivedPromptImage(root, file, 0, 4), null);
+    assert.equal(readArchivedPromptImage(root, file, 1, 1), null);
+    rmSync(usable);
+    assert.equal(readArchivedPromptImage(root, file, 0, 1), null);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(ownerUploads, { recursive: true, force: true });
+    rmSync(siblingUploads, { recursive: true, force: true });
   }
 });

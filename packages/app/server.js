@@ -85,6 +85,7 @@ import {
   readV2WireSummariesAsync,
   resolveV2SessionFile,
   resolveV2SessionLink,
+  runReaderWorker,
 } from './lib/log-v2/materializer.js';
 import {
   createV2SessionEntryStream,
@@ -2030,8 +2031,9 @@ async function handleViewerRequest(req, res) {
   }
 
   const isResolveSessionLink = url === '/api/resolve-session' && method === 'GET';
+  const isArchivedPromptImage = url === '/api/log-v2/prompt-image' && method === 'GET';
   if ((url.startsWith('/api/') || url === '/events') && !url.startsWith('/api/workspaces')
-      && url !== '/api/cli-mode' && !isResolveSessionLink) {
+      && url !== '/api/cli-mode' && !isResolveSessionLink && !isArchivedPromptImage) {
     try {
       if (isSdkMode && parsedUrl.searchParams.has('instance')) req.cxvSdkSession = sdkViewForUrl(parsedUrl);
       else if (ptyWorkspaces || parsedUrl.searchParams.has('instance')) req.cxvPtySession = ptyViewForUrl(parsedUrl);
@@ -3080,6 +3082,31 @@ async function handleViewerRequest(req, res) {
       sendJson(res, result ? 200 : 404, result ? { ok: true, ...result } : { error: 'Session not found' });
     } catch {
       sendJson(res, 500, { error: 'Session lookup failed' });
+    }
+    return;
+  }
+
+  if (isArchivedPromptImage) {
+    res.setHeader('Cache-Control', 'private, no-store');
+    if (req.headers['sec-fetch-site'] === 'cross-site') {
+      sendJson(res, 403, { error: 'Forbidden: cross-site request' });
+      return;
+    }
+    const file = parsedUrl.searchParams.get('file');
+    const prompt = parsedUrl.searchParams.get('prompt');
+    const image = parsedUrl.searchParams.get('image');
+    if (!file || !/^\d{1,8}$/.test(prompt || '') || !/^\d{1,3}$/.test(image || '')) {
+      sendJson(res, 400, { error: 'Invalid archived image reference' });
+      return;
+    }
+    try {
+      const result = await runReaderWorker('prompt-image', { logDir: LOG_DIR, file, prompt: Number(prompt), image: Number(image) });
+      if (!result) { sendJson(res, 404, { error: 'Archived image unavailable' }); return; }
+      res.writeHead(200, { 'Content-Type': result.type, 'Content-Length': result.bytes.length,
+        'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': 'sandbox' });
+      res.end(result.bytes);
+    } catch (error) {
+      sendJson(res, error.code === 'ACCESS_DENIED' ? 403 : 404, { error: 'Archived image unavailable' });
     }
     return;
   }
