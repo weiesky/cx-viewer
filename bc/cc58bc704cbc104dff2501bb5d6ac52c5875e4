@@ -1,0 +1,35 @@
+.changeset/side-by-side-git-diff.md
+  s_ce9e87f1df739f::t_d2088486ac2aa2 1-5
+apps/web/src/components/chat/ChatView.jsx
+  s_ce9e87f1df739f::t_c9b083511d2c3c 5150
+apps/web/src/components/git/FullFileDiffView.jsx
+  s_ce9e87f1df739f::t_87acefdac79afb 1,3,28,138-145,148-165,167,169,176,238-360,369-375,380,390-392,401,412
+apps/web/src/components/git/FullFileDiffView.module.css
+  s_ce9e87f1df739f::t_12b5e68ab9b515 64-66,179-345
+apps/web/src/components/git/GitDiffView.jsx
+  s_ce9e87f1df739f::t_c068884501214f 1-2,6-8,22-31,93-106,139-151,164,171,187,194
+apps/web/src/components/git/GitDiffView.module.css
+  s_ce9e87f1df739f::t_0c7a3ba27e9db5 106-110
+apps/web/src/i18n.js
+  s_ce9e87f1df739f::t_fbb56ae16edc3c 8762-8841
+apps/web/src/utils/splitDiff.js
+  s_ce9e87f1df739f::t_da9f35231857fb 1-263
+apps/web/tests/split-diff.test.js
+  s_ce9e87f1df739f::t_4dc00037c5b714 1-375
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bccc58bc704cbc104dff2501bb5d6ac52c5875e4",
+  "prompts": {},
+  "sessions": {
+    "s_ce9e87f1df739f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26bcf-a38e-7072-80a3-b85e54949344",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  }
+}
