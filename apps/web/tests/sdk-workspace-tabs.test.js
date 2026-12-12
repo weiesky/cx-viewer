@@ -2461,6 +2461,31 @@ test('composer navigation shares native targets, closes on more or selection and
 });
 
 
+test('desktop prompt navigation skips history controls ahead of the requested bubble', t => {
+  const f = fixture(t), React = require('react');
+  const view = new f.ChatView({ cliMode: true, sdkMode: true, requests: [], mainAgentSessions: [],
+    shards: { hasMore: true }, onLoadMoreHistory() {} });
+  view.state.allItems = [React.createElement('span', { key: 'first', role: 'user', text: 'First prompt' }),
+    React.createElement('span', { key: 'second', role: 'user', text: 'Second prompt' })];
+  view.state.visibleCount = 2;
+  view._mobileSliceOffset = 4;
+  const controls = descendants(view.render(), node => node.props?.['data-chat-history-control'] === true);
+  assert.equal(controls.length, 2);
+
+  const scrolled = [];
+  const child = (name, control = false) => ({
+    hasAttribute: key => control && key === 'data-chat-history-control',
+    scrollIntoView: options => scrolled.push([name, options]),
+  });
+  const headers = controls.map((_, i) => child(`control ${i}`, true));
+  for (const count of [0, 1, 2]) {
+    view.containerRef.current = { children: [...headers.slice(0, count), child('first'), child('second')] };
+    view._scrollToPromptNavItem(1, null);
+  }
+  assert.deepEqual(scrolled, Array.from({ length: 3 }, () => ['second', { behavior: 'smooth', block: 'center' }]));
+});
+
+
 test('active skills preserve authoritative scoped rows and exclude disabled or builtin entries', t => {
   const f = fixture(t, { component: 'CachePopoverContent', props: { requests: [], memory: null, codexMd: null, fsSkills: [
     { name: 'global-fixture', source: 'user', enabled: true },

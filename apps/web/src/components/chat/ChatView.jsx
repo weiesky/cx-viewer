@@ -4544,7 +4544,7 @@ class ChatView extends React.Component {
 
   /**
    * 滚动到指定 Prompt 或 compaction 导航目标，并触发高亮动画。
-   * @param {number} visibleIdx — visible 数组中的索引（与 containerRef.children 一一对应）
+   * @param {number} visibleIdx — 当前可见消息数组中的索引
    * @param {string|null} timestamp — 消息时间戳（用于高亮，遗留消息可能为 null）
    */
   _scrollToPromptNavItem(visibleIdx, timestamp) {
@@ -4566,10 +4566,11 @@ class ChatView extends React.Component {
     if (useVirtuoso && this.virtuosoRef.current) {
       this.virtuosoRef.current.scrollToIndex({ index: idx, align: 'center', behavior: 'smooth' });
     } else {
-      const el = this.containerRef.current;
-      if (el && el.children[idx]) {
-        el.children[idx].scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }
+      const children = this.containerRef.current?.children;
+      let start = 0;
+      // History controls precede the bubbles in the non-virtualized list.
+      while (children?.[start]?.hasAttribute('data-chat-history-control')) start++;
+      children?.[start + idx]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
   }
 
@@ -4860,7 +4861,7 @@ class ChatView extends React.Component {
     ) : null;
 
     const loadMoreBtn = this._mobileSliceOffset > 0 ? (
-      <div className={styles.loadMoreWrap}>
+      <div className={styles.loadMoreWrap} data-chat-history-control>
         {this.props.isLocalLog ? (
           // logfile 只读模式自动渐进扩窗中：展示加载态而非可点按钮（_maybeScheduleLocalLogAutoFill 驱动）
           <div className={`${styles.loadMoreBtn} ${styles.loadMoreBtnLoading}`}>
@@ -4877,7 +4878,7 @@ class ChatView extends React.Component {
 
     const shards = this.props.shards;
     const shardBtn = (shards && shards.hasMore) ? (
-      <div className={styles.loadMoreWrap}>
+      <div className={styles.loadMoreWrap} data-chat-history-control>
         {this.props.loadingMore ? (
           <div className={`${styles.loadMoreBtn} ${styles.loadMoreBtnLoading}`}>
             <span className={styles.loadMoreSpinner} />
