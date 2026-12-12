@@ -1049,3 +1049,21 @@
   flex-direction: column;
   overflow: hidden;
 }
+
+.imagePlaceholder {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--text-tertiary);
+  line-height: inherit;
+  vertical-align: middle;
+}
+
+/* Size the inline glyph with the surrounding text. */
+.imagePlaceholderIcon {
+  width: 1em;
+  height: 1em;
+  color: inherit;
+  flex-shrink: 0;
+  vertical-align: -0.1em;
+}
