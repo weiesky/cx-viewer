@@ -1,0 +1,27 @@
+apps/web/src/components/viewers/LogTable.jsx
+  s_ce9e87f1df739f::t_b43e9223442255 7,18-20,60-63,88-89,93-98
+  s_ce9e87f1df739f::t_dff64b7a17d2f5 66
+apps/web/src/App.module.css
+  s_ce9e87f1df739f::t_b43e9223442255 1070-1077
+.changeset/archived-log-preview-triggers.md
+  s_ce9e87f1df739f::t_b43e9223442255 1-5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4b77b7e01fb7654e65d84c927a073eef41201e0e",
+  "prompts": {},
+  "sessions": {
+    "s_ce9e87f1df739f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26bcf-a38e-7072-80a3-b85e54949344",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_b43e9223442255": 3
+  }
+}
