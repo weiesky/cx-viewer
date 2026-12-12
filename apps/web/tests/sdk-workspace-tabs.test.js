@@ -215,6 +215,13 @@ test('the original SDK context-usage and MCP tabs follow Context and fall back o
   assert.deepEqual(f.requests, [], 'rendering and revisiting an unsupported detail never sends HTTP/model controls');
   panel.props = { ...panel.props, currentTab: 'context-usage' };
   assert.equal(tabs(panel.render()).props.activeKey, 'context-usage');
+  const mainProps = panel.props;
+  const subAgent = { ...request, mainAgent: false, subAgent: true };
+  panel.props = { ...mainProps, request: subAgent };
+  const otherAgent = tabs(panel.render());
+  assert.deepEqual(otherAgent.props.items.map(item => item.key), ['request', 'response', 'context']);
+  assert.equal(otherAgent.props.activeKey, 'context');
+  panel.props = mainProps;
   const nextProps = { ...panel.props, sdkMode: false };
   assert.equal(panel.shouldComponentUpdate(nextProps, panel.state), true);
   panel.props = nextProps;

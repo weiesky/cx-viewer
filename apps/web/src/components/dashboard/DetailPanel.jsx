@@ -681,7 +681,8 @@ class DetailPanel extends React.Component {
 
     // 一次 render 只解析一次上一条 MainAgent 请求——Body Diff 与 ContextTab 的 tools diff 复用同一结果，
     // 避免 getPrevMainAgentRequest()（内部可能跑 restoreSlimmedEntry 重建）被重复调用两次。
-    const prevMainAgent = isMainAgent(request) ? this.getPrevMainAgentRequest() : null;
+    const isMain = isMainAgent(request);
+    const prevMainAgent = isMain ? this.getPrevMainAgentRequest() : null;
 
     // Diff logic for mainAgent requests
     let diffBlock = null;
@@ -875,7 +876,7 @@ class DetailPanel extends React.Component {
           </div>
         ),
       }] : []),
-      ...(this.props.sdkMode ? [{
+      ...(this.props.sdkMode && isMain ? [{
         key: 'context-usage',
         label: t('ui.contextUsage.tab'),
         children: (
