@@ -2,10 +2,25 @@ import React, { useMemo } from 'react';
 import { Table, Checkbox, Button, Tag, Popover } from 'antd';
 import { DownloadOutlined } from '@ant-design/icons';
 import { t } from '../../i18n';
+import { replaceUserImageRefs } from '@cxv/core/userImageRefs';
 import { formatSize, formatTimestamp } from '../../utils/formatters';
+import ImagePlaceholder, { ImagePlaceholderIcon } from '../common/ImagePlaceholder';
 import styles from '../../App.module.css';
 
 const EMPTY_SET = new Set();
+
+// V2 summaries can carry image markers without an archive-bound attachment locator.
+function renderPreviewText(text, compact) {
+  const parts = replaceUserImageRefs(text, '[Image]').split('[Image]');
+  if (parts.length === 1) return text;
+  return parts.flatMap((part, index) => {
+    if (index === parts.length - 1) return [part];
+    const icon = compact
+      ? <ImagePlaceholderIcon key={index} label={t('ui.logPreviewImagePlaceholder')} />
+      : <ImagePlaceholder key={index} />;
+    return [part, icon];
+  });
+}
 
 function LogTable({ logs, mobile, selectedLogs = EMPTY_SET, onToggleSelect, onOpenLog, onDownloadLog, pagination = false }) {
   const columns = useMemo(() => [
@@ -60,13 +75,17 @@ function LogTable({ logs, mobile, selectedLogs = EMPTY_SET, onToggleSelect, onOp
               <div className={styles.previewPopover}>
                 {texts.map((text, i) => (
                   <div key={i} className={styles.previewItem}>
-                    <pre className={styles.previewText}>{text}</pre>
+                    <pre className={styles.previewText}>{renderPreviewText(text, false)}</pre>
                   </div>
                 ))}
               </div>
             }
           >
-            <span className={styles.tablePreviewTextClickable} style={{ textDecoration: mobile ? 'underline dotted #666' : 'none' }}>{displayText}</span>
+            <span
+              className={styles.tablePreviewTextClickable}
+              style={{ textDecoration: mobile ? 'underline dotted #666' : 'none' }}
+              onClick={mobile ? (event) => event.stopPropagation() : undefined}
+            >{renderPreviewText(displayText, true)}</span>
           </Popover>
         );
       },
