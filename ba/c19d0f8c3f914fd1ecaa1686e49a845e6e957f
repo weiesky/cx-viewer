@@ -1,0 +1,25 @@
+apps/web/src/components/chat/ChatView.jsx
+  s_ce9e87f1df739f::t_e327f8354ef23e 1815,1817-1821,1823,1835-1841,2721,2741-2743,4572,4575-4576,4583,4615,4631-4643,4784-4787,4873-4875,4883,4953
+apps/web/tests/sdk-workspace-tabs.test.js
+  s_ce9e87f1df739f::t_85fb6017dde30f 2489-2519
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bac19d0f8c3f914fd1ecaa1686e49a845e6e957f",
+  "prompts": {},
+  "sessions": {
+    "s_ce9e87f1df739f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26bcf-a38e-7072-80a3-b85e54949344",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_0328f5b3f18e2f": 4,
+    "t_b87b831a142d76": 4
+  }
+}
