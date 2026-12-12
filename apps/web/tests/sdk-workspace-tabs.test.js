@@ -1820,11 +1820,24 @@ test('SDK compaction notice uses the original composer slot, keeps ten records a
     : [node, ...React.Children.toArray(node.props?.children).flatMap(walk)];
   const notices = walk(chat.render()).filter(node => String(node.key).includes('sdkc-'));
   assert.equal(notices.length, 1);
-  assert.doesNotMatch(React.Children.toArray(notices[0].props.children).join(''), /\d+k|→/, 'unknown counts must not become numbers');
+  assert.doesNotMatch(React.Children.toArray(notices[0].props.children)[0].props.children, /\d+k|→/, 'unknown counts must not become numbers');
   const container = walk(chat.render()).find(node => node.ref === chat.inputStackRef);
   const children = React.Children.toArray(container.props.children);
   const noticeIndex = children.findIndex(node => String(node.key).includes('sdkc-'));
   assert.ok(noticeIndex >= 0 && noticeIndex < children.findIndex(node => node.type?.name === 'ChatInputBar'));
+  const startTurn = id => chat._onTerminalWsMessage({
+    type: 'queue-state', instanceKey: 'a', epoch: 'test-epoch', items: [],
+    activeInput: { id, text: 'next prompt', timestamp: '2026-12-13T00:00:00Z' },
+  });
+  startTurn('first');
+  assert.deepEqual(chat.state.sdkCompactNotices, []);
+  chat._onTerminalWsMessage({ type: 'sdk-compact', instanceKey: 'a', trigger: 'after-start' });
+  startTurn('first');
+  assert.equal(chat.state.sdkCompactNotices.at(-1).trigger, 'after-start');
+  const banner = walk(chat.render()).find(node => String(node.key).includes('sdkc-'));
+  React.Children.toArray(banner.props.children)[1].props.onClick();
+  assert.deepEqual(chat.state.sdkCompactNotices, []);
+  chat._onTerminalWsMessage({ type: 'sdk-compact', instanceKey: 'a', trigger: 'native-14' });
   chat._unmounted = true;
   chat._onTerminalWsMessage({ type: 'sdk-compact', instanceKey: 'a', trigger: 'late' });
   assert.equal(chat.state.sdkCompactNotices.at(-1).trigger, 'native-14');
@@ -2445,6 +2458,31 @@ test('composer navigation shares native targets, closes on more or selection and
   assert.equal(descendants(view._renderNavSidebar(false), node => node.type === 'img' && node.props.alt === 'User').length, 1);
   view.props = { ...view.props, terminalVisible: false }; assert.equal(view._useComposerPromptNav(), true);
   view.props = { ...view.props, cliMode: false }; assert.equal(view._useComposerPromptNav(), false);
+});
+
+
+test('desktop prompt navigation skips history controls ahead of the requested bubble', t => {
+  const f = fixture(t), React = require('react');
+  const view = new f.ChatView({ cliMode: true, sdkMode: true, requests: [], mainAgentSessions: [],
+    shards: { hasMore: true }, onLoadMoreHistory() {} });
+  view.state.allItems = [React.createElement('span', { key: 'first', role: 'user', text: 'First prompt' }),
+    React.createElement('span', { key: 'second', role: 'user', text: 'Second prompt' })];
+  view.state.visibleCount = 2;
+  view._mobileSliceOffset = 4;
+  const controls = descendants(view.render(), node => node.props?.['data-chat-history-control'] === true);
+  assert.equal(controls.length, 2);
+
+  const scrolled = [];
+  const child = (name, control = false) => ({
+    hasAttribute: key => control && key === 'data-chat-history-control',
+    scrollIntoView: options => scrolled.push([name, options]),
+  });
+  const headers = controls.map((_, i) => child(`control ${i}`, true));
+  for (const count of [0, 1, 2]) {
+    view.containerRef.current = { children: [...headers.slice(0, count), child('first'), child('second')] };
+    view._scrollToPromptNavItem(1, null);
+  }
+  assert.deepEqual(scrolled, Array.from({ length: 3 }, () => ['second', { behavior: 'smooth', block: 'center' }]));
 });
 
 

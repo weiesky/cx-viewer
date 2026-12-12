@@ -297,7 +297,7 @@ class ChatView extends React.Component {
       sdkTaskSnapshot: { sessionId: null, tasks: [] },
       sdkAgentSnapshot: { sessionId: null, agents: [] },
       activeAgentsBarVisible: false,
-      sdkCompactNotices: [], sdkCompacting: false,
+      sdkCompactNotices: [], sdkCompacting: false, sdkCompactNoticeTurn: null,
       sdkErrors: [],
       sdkRetry: null,
       proxyModalVisible: false,
@@ -3004,8 +3004,12 @@ class ChatView extends React.Component {
                 items.some(item => item.id === pending.id && item.status === 'dispatching') ? { ...pending, dispatchingSeen: true } : pending),
               this.props.mainAgentSessions, items, this._queueViewScope(),
               { allowTextAck: this.props.sessionUpperBoundTs == null });
+            // An ordinary turn has a durable queue-active identity. Replayed frames
+            // for that same turn must leave a later compaction notice visible.
+            const activeTurn = validActive ? JSON.stringify([epoch, active.id]) : prev.sdkCompactNoticeTurn;
             return { sdkQueuedInputs: items, sdkQueuePaused: msg.paused === true, sdkCompacting: msg.operation === 'compact',
-              sdkQueueEpoch: epoch, pendingInputs, optimisticQueueMessages };
+              sdkQueueEpoch: epoch, pendingInputs, optimisticQueueMessages, sdkCompactNoticeTurn: activeTurn,
+              sdkCompactNotices: activeTurn !== prev.sdkCompactNoticeTurn ? [] : prev.sdkCompactNotices };
           }, () => { if (!this.state.optimisticQueueMessages.length) this._clearOptimisticQueueSweepTimer(); });
           return;
         }
@@ -4540,7 +4544,7 @@ class ChatView extends React.Component {
 
   /**
    * 滚动到指定 Prompt 或 compaction 导航目标，并触发高亮动画。
-   * @param {number} visibleIdx — visible 数组中的索引（与 containerRef.children 一一对应）
+   * @param {number} visibleIdx — 当前可见消息数组中的索引
    * @param {string|null} timestamp — 消息时间戳（用于高亮，遗留消息可能为 null）
    */
   _scrollToPromptNavItem(visibleIdx, timestamp) {
@@ -4562,10 +4566,11 @@ class ChatView extends React.Component {
     if (useVirtuoso && this.virtuosoRef.current) {
       this.virtuosoRef.current.scrollToIndex({ index: idx, align: 'center', behavior: 'smooth' });
     } else {
-      const el = this.containerRef.current;
-      if (el && el.children[idx]) {
-        el.children[idx].scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }
+      const children = this.containerRef.current?.children;
+      let start = 0;
+      // History controls precede the bubbles in the non-virtualized list.
+      while (children?.[start]?.hasAttribute('data-chat-history-control')) start++;
+      children?.[start + idx]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
   }
 
@@ -4856,7 +4861,7 @@ class ChatView extends React.Component {
     ) : null;
 
     const loadMoreBtn = this._mobileSliceOffset > 0 ? (
-      <div className={styles.loadMoreWrap}>
+      <div className={styles.loadMoreWrap} data-chat-history-control>
         {this.props.isLocalLog ? (
           // logfile 只读模式自动渐进扩窗中：展示加载态而非可点按钮（_maybeScheduleLocalLogAutoFill 驱动）
           <div className={`${styles.loadMoreBtn} ${styles.loadMoreBtnLoading}`}>
@@ -4873,7 +4878,7 @@ class ChatView extends React.Component {
 
     const shards = this.props.shards;
     const shardBtn = (shards && shards.hasMore) ? (
-      <div className={styles.loadMoreWrap}>
+      <div className={styles.loadMoreWrap} data-chat-history-control>
         {this.props.loadingMore ? (
           <div className={`${styles.loadMoreBtn} ${styles.loadMoreBtnLoading}`}>
             <span className={styles.loadMoreSpinner} />
@@ -5288,7 +5293,15 @@ class ChatView extends React.Component {
                 : '';
               return (
                 <div className={styles.sdkNoticeBanner} role="status" key={`sdkc-${n.ts}`}>
-                  {this.state.sdkCompacting ? t('ui.sdkCompacting') : t('ui.sdkCompacted')}{this.state.sdkCompacting ? '' : tokens}
+                  <span>{this.state.sdkCompacting ? t('ui.sdkCompacting') : `${t('ui.sdkCompacted')}${tokens}`}</span>
+                  {!this.state.sdkCompacting && (
+                    <button
+                      type="button"
+                      className={styles.sdkNoticeBannerClose}
+                      aria-label={t('ui.imageLightbox.close')}
+                      onClick={() => this.setState(prev => prev.sdkCompactNotices.at(-1) === n ? { sdkCompactNotices: [] } : null)}
+                    >×</button>
+                  )}
                 </div>
               );
             })()}
