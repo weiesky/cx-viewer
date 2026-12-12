@@ -84,6 +84,7 @@ import {
   readV2WireSnapshotAsync,
   readV2WireSummariesAsync,
   resolveV2SessionFile,
+  resolveV2SessionLink,
 } from './lib/log-v2/materializer.js';
 import {
   createV2SessionEntryStream,
@@ -2030,7 +2031,9 @@ async function handleViewerRequest(req, res) {
     } catch (error) { sendJson(res, 400, { error: error.message }); return; }
   }
 
-  if ((url.startsWith('/api/') || url === '/events') && !url.startsWith('/api/workspaces') && url !== '/api/cli-mode') {
+  const isResolveSessionLink = url === '/api/resolve-session' && method === 'GET';
+  if ((url.startsWith('/api/') || url === '/events') && !url.startsWith('/api/workspaces')
+      && url !== '/api/cli-mode' && !isResolveSessionLink) {
     try {
       if (isSdkMode && parsedUrl.searchParams.has('instance')) req.cxvSdkSession = sdkViewForUrl(parsedUrl);
       else if (ptyWorkspaces || parsedUrl.searchParams.has('instance')) req.cxvPtySession = ptyViewForUrl(parsedUrl);
@@ -3054,6 +3057,32 @@ async function handleViewerRequest(req, res) {
       ? await sdkManager.fetchSkills({ instanceKey: requestSdkView.instanceKey })
       : { ok: false, reason: 'unsupported' };
     sendJson(res, 200, result);
+    return;
+  }
+
+  // Archive links identify a persistent conversation independently of the live view.
+  if (isResolveSessionLink) {
+    res.setHeader('Cache-Control', 'no-store');
+    if (req.headers['sec-fetch-site'] === 'cross-site') {
+      sendJson(res, 403, { error: 'Forbidden: cross-site request' });
+      return;
+    }
+    const ids = parsedUrl.searchParams.getAll('sid');
+    const projects = parsedUrl.searchParams.getAll('project');
+    const sessionId = ids[0]?.trim().toLowerCase();
+    const projectId = projects[0]?.trim();
+    const validId = !!sessionId && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(sessionId);
+    const validProject = !!projectId && projectId.length <= 230 && !/[\x00-\x1f\x7f/\\]/.test(projectId);
+    if (ids.length + projects.length !== 1 || !(validId || validProject)) {
+      sendJson(res, 400, { error: 'Invalid session link' });
+      return;
+    }
+    try {
+      const result = resolveV2SessionLink(LOG_DIR, { sessionId, projectId });
+      sendJson(res, result ? 200 : 404, result ? { ok: true, ...result } : { error: 'Session not found' });
+    } catch {
+      sendJson(res, 500, { error: 'Session lookup failed' });
+    }
     return;
   }
 

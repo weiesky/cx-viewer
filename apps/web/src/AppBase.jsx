@@ -951,11 +951,53 @@ class AppBase extends React.Component {
       .then(data => { if (!this._unmounted) this.setState({ userProfile: data }); })
       .catch(() => { });
 
-    this.refreshProxyProfiles({ autoMatch: true });
+    this._initializeViewerFromLocation();
+  }
 
-    // 获取当前监控的项目名称
+  _initializeViewerFromLocation() {
     const params = new URLSearchParams(window.location.search);
     const logfile = params.get('logfile');
+    if (logfile || !window.location.hash?.startsWith('#/')) {
+      this._initializeViewer(params, logfile);
+      return;
+    }
+    void this._bootSessionLink(params);
+  }
+
+  async _bootSessionLink(params) {
+    const hash = window.location.hash;
+    let resolved;
+    try {
+      const token = decodeURIComponent(hash.slice(2)).trim();
+      if (token && !/^tmp-[0-9a-f]{8,}$/i.test(token)) {
+        const key = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(token) ? 'sid' : 'project';
+        const response = await fetch(apiUrl(`/api/resolve-session?${new URLSearchParams({ [key]: token })}`));
+        if (response.ok) resolved = await response.json();
+      }
+    } catch (error) { reportSwallowed('log-v2.session-link', error); }
+    if (this._unmounted) return;
+    if (window.location.hash !== hash) {
+      this._initializeViewerFromLocation();
+      return;
+    }
+    if (resolved?.ok === true && typeof resolved.file === 'string' && resolved.file) {
+      const target = new URL(window.location.href);
+      target.searchParams.delete('instance');
+      target.searchParams.delete('workspaces');
+      target.searchParams.delete('resume');
+      target.searchParams.set('logfile', resolved.file);
+      window.history.replaceState(window.history.state, '', target);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+      return;
+    }
+    message.warning(t('ui.deepLink.notFound'));
+    this._initializeViewer(params, null);
+  }
+
+  _initializeViewer(params, logfile) {
+    this.refreshProxyProfiles({ autoMatch: !logfile });
+
+    // 获取当前监控的项目名称
     fetch(apiUrl('/api/project-name'))
       .then(res => res.json())
       .then(data => {

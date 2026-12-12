@@ -15967,6 +15967,14 @@ const i18nData = {
     "tr": "daha fazla",
     "uk": "більше"
   },
+  "ui.deepLink.notFound": {
+    "zh": "链接指向的会话不存在或已失效", "en": "The linked session no longer exists or has expired", "zh-TW": "連結指向的會話不存在或已失效",
+    "ko": "링크된 세션이 없거나 만료되었습니다", "ja": "リンク先のセッションが存在しないか期限切れです", "de": "Die verlinkte Sitzung existiert nicht mehr oder ist abgelaufen",
+    "es": "La sesión enlazada ya no existe o ha expirado", "fr": "La session liée n'existe plus ou a expiré", "it": "La sessione collegata non esiste più o è scaduta",
+    "da": "Den linkede session findes ikke længere eller er udløbet", "pl": "Połączona sesja już nie istnieje lub wygasła", "ru": "Связанная сессия больше не существует или устарела",
+    "ar": "الجلسة المرتبطة لم تعد موجودة أو انتهت صلاحيتها", "no": "Den lenkede økten finnes ikke lenger eller er utløpt", "pt-BR": "A sessão vinculada não existe mais ou expirou",
+    "th": "เซสชันที่เชื่อมโยงไม่มีอยู่หรือหมดอายุแล้ว", "tr": "Bağlantılı oturum artık mevcut değil veya süresi doldu", "uk": "Пов'язаної сесії більше не існує або вона застаріла"
+  },
   "ui.userPromptNav": {
     "zh": "用户 Prompt 导航",
     "en": "User Prompt Nav",
