@@ -1,0 +1,34 @@
+apps/web/src/utils/sdkWorkspaceNavigation.js
+  s_ce9e87f1df739f::t_6bd0ad8f02f8e0 22-37,41-56
+  s_ce9e87f1df739f::t_a77aef045cdfba 57
+apps/web/src/components/dashboard/WorkspaceRoot.jsx
+  s_ce9e87f1df739f::t_6bd0ad8f02f8e0 10,13
+.changeset/live-v2-session-address.md
+  s_ce9e87f1df739f::t_6bd0ad8f02f8e0 1-5
+apps/web/src/components/chat/ChatView.jsx
+  s_ce9e87f1df739f::t_6bd0ad8f02f8e0 4203,4360,4371,4380
+apps/web/src/AppBase.jsx
+  s_ce9e87f1df739f::t_6bd0ad8f02f8e0 32,506-508,963,972,990,1011,1395-1403,1463,1479
+apps/web/tests/sdk-workspace-navigation.test.js
+  s_ce9e87f1df739f::t_6bd0ad8f02f8e0 3,50-78
+  s_ce9e87f1df739f::t_4ed97c9ae34958 79
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "43cf2880e46edd47b0b5f4ee82aec39c9fab282f",
+  "prompts": {},
+  "sessions": {
+    "s_ce9e87f1df739f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26bcf-a38e-7072-80a3-b85e54949344",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_6bd0ad8f02f8e0": 4
+  }
+}
