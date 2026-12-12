@@ -37,6 +37,7 @@
   --text-muted: #666;
   --text-disabled: #555;
   --text-disabled-faint: rgba(255, 255, 255, 0.45);
+  --text-summary-faint: rgba(255, 255, 255, 0.36);
   --text-white: #fff;
   --text-gray: #6b7280;
   --text-light: #aaa;
@@ -213,6 +214,7 @@
   --text-muted: #888;
   --text-disabled: #AAA;
   --text-disabled-faint: rgba(0, 0, 0, 0.35);
+  --text-summary-faint: rgba(0, 0, 0, 0.28);
   --text-white: #1a1a1a;
   --text-gray: #6b7280;
   --text-light: #555;
