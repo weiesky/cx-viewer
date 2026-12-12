@@ -26,8 +26,8 @@ const TOUCH_TRIGGER_PROPS = (isMobile && !isPad)
 export default function TaskProgressHud({ snapshot }) {
   const [expanded, setExpanded] = useState(false);
 
-  const tasks = snapshot.tasks;
   const isDone = (x) => x.status === 'completed' || x.status === 'failed';
+  const tasks = snapshot.tasks.filter(task => !isDone(task) || task.subject?.trim() || task.description?.trim());
   const visible = tasks.length > 0 && tasks.some(x => !isDone(x));
 
   // Reset the expansion when the strip hides (empty / all done) so a later
@@ -47,8 +47,8 @@ export default function TaskProgressHud({ snapshot }) {
   const nextPending = tasks.find(x => x.status === 'pending');
   const currentTask = inProgress || nextPending;
   const current = inProgress
-    ? (inProgress.activeForm || inProgress.subject || `#${inProgress.taskId}`)
-    : (nextPending.subject || `#${nextPending.taskId}`);
+    ? (inProgress.activeForm || inProgress.subject?.trim() || inProgress.description?.trim() || `#${inProgress.taskId}`)
+    : (nextPending.subject?.trim() || nextPending.description?.trim() || `#${nextPending.taskId}`);
   // The header bubble shows the current task's DETAIL (same as a row's Popover),
   // not the title already visible in the strip. Empty detail → no bubble.
   const currentDetail = currentTask ? (currentTask.description || currentTask.subject || '') : '';
@@ -179,7 +179,7 @@ function TaskRow({ task }) {
           {...TOUCH_TRIGGER_PROPS}
         >
           <span className={`${styles.label} ${task.status === 'completed' ? styles.labelDone : ''} ${task.status === 'failed' ? styles.labelFailed : ''}`}>
-            {task.subject || `#${task.taskId}`}
+            {task.subject?.trim() || task.description?.trim() || `#${task.taskId}`}
           </span>
         </Popover>
         {task.status === 'in_progress' && task.activeForm && task.activeForm !== task.subject && (
