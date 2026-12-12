@@ -1,5 +1,7 @@
 # cc-viewer 逐提交对齐台账
 
+2026-12-13 阶段 1 第二批：首批已由 [PR #19](https://github.com/weiesky/cx-viewer/pull/19) 合并 `af152c6`，PR 与主线 CI 各 5 项通过。新增 `44178f2` → `bccc58b`，`2ee98b5` 请求详情和代理头像 → `ad28615/8758d00`，`d475681` 弹窗、导航、归档图标 → `a97312b/0bd265d/f644795`，`9acd811` 展示子项 → `014051e`。归档缩略图需独立按归档身份取图，IM、压缩和任务服务端生命周期不随界面子项核销。见[第二批逐项回执](./upstream-delta-plan-2026-12-13.md#阶段-1-第二批实施)。
+
 2026-12-13 第三轮增量：冻结 `d3c1f7f..b28e500`（上游 1.9.47），56 笔、353 净变更文件。阶段 1 首批共 9 个独立实现，`5014566` → `0dffc4a/64ba4a4/38d168f`，`d9f53d3` → `f334434`，`a5b2ae4` → `2347657/c199b85`，`1ff192b` 管理器 → `3fb4e0f`，`41e2b42` 工具摘要 → `71caf3b`，`9a2cc21` → `aa508cf`。逐项源码、Codex 适配、独立浏览器验证和剩余子项见[本轮计划](./upstream-delta-plan-2026-12-13.md)。B14/B16/B19-D2/B20 未核销。
 
 2026-12-01 发布完成：main e292f4f后的41笔本地提交整合为05a8e01，原始head 7caf4c7及backup/pre-release-1.2.1-20261201保留，逐项上游映射不变。Changesets消费14份patch→公开包1.2.1；[PR #17](https://github.com/weiesky/cx-viewer/pull/17)十项CI通过后合并5ff7532，main五项CI成功，v1.2.1与已验tree一致。[发布流程](https://github.com/weiesky/cx-viewer/actions/runs/46562373476)四项成功，OIDC/npm latest=1.2.1；正式隔离安装830文件/SHA/gitHead/bin/core/CLI通过。本地最终2934/2934、0skip/build/542边界/606源码/631包门/830预览；初轮继承环境23项失败、清理后全量通过分开记录。见[发布记录](./release-1.2.1-2026-12-01.md)/[JSON](./release-1.2.1-2026-12-01.json)。不新增上游核销；B14/B16/B19 D2/B20和未验平台边界保持，未更新全局安装或重启用户实例，原始图片/日志仅仓库外。

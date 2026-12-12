@@ -27,7 +27,7 @@ the agent stops at the first rung that holds:
 
 ## cc-viewer 功能对齐进度
 
-- 当前对齐（2026-12-13）：固定新增基线 `d3c1f7f..b28e500`（cc-viewer 1.9.47），56 笔提交、353 个净变更文件。按界面与查看器、会话与归档队列、安装更新与运行时三阶段推进。阶段 1 首批九笔已经隔离验证；后续仍有 Git 并排 diff、提示图片、代理头像及任务面板子项。阶段 2/3 待逐笔实施；B14 权限范围和 B19 D2 会话模型待产品选择，B16 依赖 B14。活动 GUI、Electron、真机与已有平台未验边界继续保留。见[本轮增量计划和提交映射](cc-viewer-alignment/upstream-delta-plan-2026-12-13.md)。
+- 当前对齐（2026-12-13）：固定新增基线 `d3c1f7f..b28e500`（cc-viewer 1.9.47），56 笔提交、353 个净变更文件。按界面与查看器、会话与归档队列、安装更新与运行时三阶段推进。阶段 1 首批九笔已由 PR #19 合并，第二批七笔已实施和隔离验证，包含 Git 并排 diff、提示图片、代理头像及任务面板。归档缩略图需要按归档身份授权取图，归阶段 2；阶段 2/3 按原计划实施。B14 权限范围和 B19 D2 会话模型待产品选择，B16 依赖 B14。活动 GUI、Electron、真机与已有平台未验边界继续保留。见[本轮增量计划和提交映射](cc-viewer-alignment/upstream-delta-plan-2026-12-13.md)。
 - 最新交付（2026-12-08）：cx-viewer@1.2.2 已发布 npm，latest=1.2.2。修复 SDK 刷新后实时对话选错线程、控制流重连中断对话加载，以及历史网络请求归档的打开和查看。[PR #18](https://github.com/weiesky/cx-viewer/pull/18) 经 10 项 CI 后合并至 19fc424，v1.2.2 指向同一提交；本地 2,938 项测试、合并后 CI、三 Node 验证、OIDC 发布及正式 registry 隔离安装通过。见[1.2.2 发布回执](cc-viewer-alignment/release-1.2.2-2026-12-08.md)和[1.2.1 发布回执](cc-viewer-alignment/release-1.2.1-2026-12-01.md)。B14 范围待答，B16 依赖 B14，B19 D2 与 B20 余项继续。活动 GUI、Electron GUI、Windows 完整运行、真机及自动压缩阈值实际触发待验。未更新全局安装、重启用户实例或修改全局 Codex 配置；活动旧后端须正常重启。验收图片与原始日志仅留在仓库外。
 - 源码优先迁移约束（2026-11-19 用户明确）：这是基线对齐，不是重新设计。每笔实施前先读固定基线 PR 的实际 diff、完整组件/调用链与 CSS，核对后续修复/回退；规划文档不能替代代码依据。保持上游布局、样式与交互，Codex 差异仅作有证据的最小必要适配；不得自行新增或重排界面。已偏离的实现须恢复待纠偏状态，测试通过不等于视觉对齐。详见[源码优先迁移规范](cc-viewer-alignment/migration-code-first.md)。
 - 专项入口：[cc-viewer-alignment/README.md](cc-viewer-alignment/README.md)；任务与依赖见[对齐规划](cc-viewer-alignment/cc-viewer-alignment-plan.md)，逐项状态与证据见[提交台账](cc-viewer-alignment/cc-viewer-alignment-commit-ledger.md)。
