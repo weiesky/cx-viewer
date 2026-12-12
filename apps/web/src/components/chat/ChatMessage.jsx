@@ -13,6 +13,7 @@ import MarkdownBlock from '../viewers/MarkdownBlock';
 import { IM_SOURCE_ICONS } from '../settings/imPlatforms';
 import { parseImOrigin } from '../../utils/imOrigin';
 import { getTeammateAvatar } from '../../utils/teammateAvatars';
+import { subAgentAvatarType } from '../../utils/conversationRoleFilter';
 import { renderAssistantText } from '../../utils/systemTags';
 import { apiUrl } from '../../utils/apiUrl';
 import { findUserImageRefs } from "@cxv/core/userImageRefs";
@@ -150,7 +151,7 @@ class ChatMessage extends React.Component {
       p.pendingAsk !== n.pendingAsk ||
       p.activePlanPrompt !== n.activePlanPrompt || p.activeDangerousPrompt !== n.activeDangerousPrompt ||
       p.activePtyPlanId !== n.activePtyPlanId ||
-      p.requestIndex !== n.requestIndex || p.label !== n.label || p.labelSuffix !== n.labelSuffix || p.isTeammate !== n.isTeammate ||
+      p.requestIndex !== n.requestIndex || p.label !== n.label || p.labelSuffix !== n.labelSuffix || p.avatarType !== n.avatarType || p.isTeammate !== n.isTeammate ||
       p.isUltraplan !== n.isUltraplan ||
       p.animateAvatar !== n.animateAvatar ||
       p.isHistoryLog !== n.isHistoryLog ||
@@ -1429,12 +1430,9 @@ class ChatMessage extends React.Component {
 
   _getSubAvatarType() {
     if (this.props.isTeammate) return 'teammate';
-    const label = this.props.label || '';
-    const match = label.match(/SubAgent:\s*(\w+)/i);
-    const st = match ? match[1].toLowerCase() : '';
-    if (st === 'explore' || st === 'search') return 'sub-search';
-    if (st === 'plan') return 'sub-plan';
-    return 'sub';
+    if (this.props.avatarType) return this.props.avatarType;
+    const match = (this.props.label || '').match(/SubAgent:\s*(\w+)/i);
+    return subAgentAvatarType(match?.[1]);
   }
 
   renderSubAgentChatMessage() {

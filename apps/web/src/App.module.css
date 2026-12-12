@@ -1067,3 +1067,11 @@
   flex-shrink: 0;
   vertical-align: -0.1em;
 }
+
+.previewImageFallbackIcon {
+  width: 1em;
+  height: 1em;
+  color: var(--text-tertiary);
+  flex-shrink: 0;
+  vertical-align: -0.1em;
+}

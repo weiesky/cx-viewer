@@ -42,6 +42,25 @@ test('independent native bridges keep same-numbered RPC, loop and transcript sta
   b._resetAppServerBridgeForTests();
 });
 
+test('native child turns retain the configured role separately from the display name', () => {
+  const bridge = createAppServerBridge();
+  const entries = [];
+  bridge._resetAppServerBridgeForTests({ cwd: '/fixture/project', project: 'project',
+    writeLogEntry: entry => { entries.push(entry); return { written: true }; } });
+  try {
+    server(bridge, 'thread/started', { thread: { id: 'root' } });
+    server(bridge, 'thread/started', { thread: { id: 'child', source: { subAgent: {
+      thread_spawn: { parent_thread_id: 'root', agent_nickname: 'Sage', agent_role: 'explorer' },
+    } } } });
+    server(bridge, 'turn/started', { threadId: 'child', turn: { id: 'turn', status: 'inProgress' } });
+    server(bridge, 'item/completed', { threadId: 'child', turnId: 'turn', item: { id: 'answer', type: 'agentMessage', text: 'Found the file' } });
+    server(bridge, 'turn/completed', { threadId: 'child', turn: { id: 'turn', status: 'completed' } });
+    const turn = entries.find(entry => entry.url === 'codex://app-server/turn');
+    assert.equal(turn?.subAgentName, 'Sage');
+    assert.equal(turn?.body.metadata.agent_role, 'explorer');
+  } finally { bridge._resetAppServerBridgeForTests(); }
+});
+
 test('raw sidecars and RPC route maps are not shared between bridge owners', () => {
   const root = mkdtempSync(join(tmpdir(), 'cxv-b7-bridge-raw-'));
   const bridges = [createAppServerBridge(), createAppServerBridge()];

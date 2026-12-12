@@ -4,7 +4,7 @@ import { DownloadOutlined } from '@ant-design/icons';
 import { t } from '../../i18n';
 import { replaceUserImageRefs } from '@cxv/core/userImageRefs';
 import { formatSize, formatTimestamp } from '../../utils/formatters';
-import ImagePlaceholder, { ImagePlaceholderIcon } from '../common/ImagePlaceholder';
+import { ImagePlaceholderIcon } from '../common/ImagePlaceholder';
 import styles from '../../App.module.css';
 
 const EMPTY_SET = new Set();
@@ -15,10 +15,9 @@ function renderPreviewText(text, compact) {
   if (parts.length === 1) return text;
   return parts.flatMap((part, index) => {
     if (index === parts.length - 1) return [part];
-    const icon = compact
-      ? <ImagePlaceholderIcon key={index} label={t('ui.logPreviewImagePlaceholder')} />
-      : <ImagePlaceholder key={index} />;
-    return [part, icon];
+    return [part, <ImagePlaceholderIcon key={index}
+      className={compact ? undefined : styles.previewImageFallbackIcon}
+      label={t('ui.logPreviewImagePlaceholder')} />];
   });
 }
 
@@ -58,9 +57,13 @@ function LogTable({ logs, mobile, selectedLogs = EMPTY_SET, onToggleSelect, onOp
         }
         const first = texts[0];
         const displayText = (first.length <= 30 && texts.length > 1) ? `${first} | ${texts[1]}` : first;
+        const display = renderPreviewText(displayText, true);
+        if (texts.length === 1 && typeof display === 'string') {
+          return <span className={styles.tablePreviewText}>{display}</span>;
+        }
         return (
           <Popover
-            trigger={mobile ? 'click' : 'hover'}
+            trigger={mobile ? 'click' : ['hover', 'focus']}
             placement={mobile ? 'bottomLeft' : 'leftTop'}
             autoAdjustOverflow={{ adjustX: false, adjustY: true }}
             overlayInnerStyle={{
@@ -82,10 +85,17 @@ function LogTable({ logs, mobile, selectedLogs = EMPTY_SET, onToggleSelect, onOp
             }
           >
             <span
+              tabIndex={0}
+              role={mobile ? 'button' : undefined}
               className={styles.tablePreviewTextClickable}
               style={{ textDecoration: mobile ? 'underline dotted #666' : 'none' }}
               onClick={mobile ? (event) => event.stopPropagation() : undefined}
-            >{renderPreviewText(displayText, true)}</span>
+              onKeyDown={mobile ? (event) => {
+                if (event.key !== 'Enter' && event.key !== ' ') return;
+                event.preventDefault();
+                event.currentTarget.click();
+              } : undefined}
+            >{display}</span>
           </Popover>
         );
       },

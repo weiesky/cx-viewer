@@ -12,6 +12,7 @@ function RoleFilterBar({ roles, selectedRoles, onToggle, style }) {
         return (
           <button key={r.key}
             className={selected ? styles.roleChipActive : styles.roleChip}
+            aria-pressed={selected}
             onClick={() => onToggle(r.key)}
           >
             {r.avatarImg ? (
@@ -25,7 +26,7 @@ function RoleFilterBar({ roles, selectedRoles, onToggle, style }) {
               dangerouslySetInnerHTML={{ __html: r.avatarSvg || getSvgAvatar(r.avatarType) }}
             />
             <span className={styles.roleName}>{r.name}</span>
-            {selected && <span className={styles.roleCheck}>✓</span>}
+            {selected && <span className={styles.roleCheck} aria-hidden="true">✓</span>}
           </button>
         );
       })}

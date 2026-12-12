@@ -25,7 +25,7 @@ import { mergeToolRuns } from '../../utils/toolRunMerge.js';
 import { isSystemText, classifyUserContent, isMainAgent, isTeammate, resolveTeammateNames, extractDisplayText } from "@cxv/core/contentFilter";
 import { classifyRequest, formatRequestTag, formatTeammateLabel } from "@cxv/core/requestType";
 import { shouldExcludeFromConversation } from '../../utils/conversationEntryNormalize';
-import { isConversationItemVisibleForRoles } from '../../utils/conversationRoleFilter';
+import { getSubAgentFilterRole, isConversationItemVisibleForRoles, subAgentAvatarType } from '../../utils/conversationRoleFilter';
 import { resolveContextCompactionRecordBySourceKey } from '../../utils/contextCompaction';
 import { playEvent as playVoiceEvent } from '../../utils/voicePackPlayer';
 import { buildChunksForAnswer, buildBracketPasteSequentialRequest } from "@cxv/core/ptyChunkBuilder";
@@ -2290,6 +2290,7 @@ class ChatView extends React.Component {
                 ? formatTeammateLabel(cls.subType, req.body?.model)
                 : formatRequestTag(cls.type, cls.subType),
               isTeammate: isTeammateEntry,
+              avatarType: isTeammateEntry ? 'teammate' : subAgentAvatarType(req.body?.metadata?.agent_role || cls.subType),
               requestIndex: i,
               // All teammate entries stay healable: a truthy cls.subType can
               // be a raw id upgraded to a real name later. Object reference,
@@ -2562,7 +2563,7 @@ class ChatView extends React.Component {
           const sa = subAgentEntries[subIdx];
           if (sa.timestamp) tsItemMap[sa.timestamp] = rawAllItems.length;
           rawAllItems.push(
-            <ChatMessage key={`sub-${sa.requestIndex}-${sa.timestamp}`} role="sub-agent-chat" nativeAgentAvatar={this.props.sdkMode} runIdentity={sa.req?._agentThreadId || sa.req?._v2Descriptor?.threadId || sa.req?._threadId || sa.req?.body?.metadata?.thread_id} content={sa.content} toolResultMap={sa.toolResultMap} label={sa.label} isTeammate={sa.isTeammate} timestamp={sa.timestamp} collapseToolResults={collapseToolResults} expandThinking={expandThinking} showFullToolContent={showFullToolContent} minimalChat={this.props.minimalChat} requestIndex={sa.requestIndex} onViewRequest={onViewRequest} onOpenFile={this.handleOpenToolFilePath} isHistoryLog={isHistoryLog} />
+            <ChatMessage key={`sub-${sa.requestIndex}-${sa.timestamp}`} role="sub-agent-chat" nativeAgentAvatar={this.props.sdkMode} runIdentity={sa.req?._agentThreadId || sa.req?._v2Descriptor?.threadId || sa.req?._threadId || sa.req?.body?.metadata?.thread_id} content={sa.content} toolResultMap={sa.toolResultMap} label={sa.label} avatarType={sa.avatarType} isTeammate={sa.isTeammate} timestamp={sa.timestamp} collapseToolResults={collapseToolResults} expandThinking={expandThinking} showFullToolContent={showFullToolContent} minimalChat={this.props.minimalChat} requestIndex={sa.requestIndex} onViewRequest={onViewRequest} onOpenFile={this.handleOpenToolFilePath} isHistoryLog={isHistoryLog} />
           );
           subIdx++;
         }
@@ -2585,7 +2586,7 @@ class ChatView extends React.Component {
         if (bound && sa.timestamp > bound) break;
         if (sa.timestamp) tsItemMap[sa.timestamp] = rawAllItems.length;
         rawAllItems.push(
-          <ChatMessage key={`sub-${sa.requestIndex}-${sa.timestamp}`} role="sub-agent-chat" nativeAgentAvatar={this.props.sdkMode} runIdentity={sa.req?._agentThreadId || sa.req?._v2Descriptor?.threadId || sa.req?._threadId || sa.req?.body?.metadata?.thread_id} content={sa.content} toolResultMap={sa.toolResultMap} label={sa.label} isTeammate={sa.isTeammate} timestamp={sa.timestamp} collapseToolResults={collapseToolResults} expandThinking={expandThinking} showFullToolContent={showFullToolContent} minimalChat={this.props.minimalChat} requestIndex={sa.requestIndex} onViewRequest={onViewRequest} onOpenFile={this.handleOpenToolFilePath} isHistoryLog={isHistoryLog} />
+          <ChatMessage key={`sub-${sa.requestIndex}-${sa.timestamp}`} role="sub-agent-chat" nativeAgentAvatar={this.props.sdkMode} runIdentity={sa.req?._agentThreadId || sa.req?._v2Descriptor?.threadId || sa.req?._threadId || sa.req?.body?.metadata?.thread_id} content={sa.content} toolResultMap={sa.toolResultMap} label={sa.label} avatarType={sa.avatarType} isTeammate={sa.isTeammate} timestamp={sa.timestamp} collapseToolResults={collapseToolResults} expandThinking={expandThinking} showFullToolContent={showFullToolContent} minimalChat={this.props.minimalChat} requestIndex={sa.requestIndex} onViewRequest={onViewRequest} onOpenFile={this.handleOpenToolFilePath} isHistoryLog={isHistoryLog} />
         );
         subIdx++;
       }
@@ -4672,21 +4673,11 @@ class ChatView extends React.Component {
           collectedRolesMap.set('assistant', { key: 'assistant', name: modelInfo?.short || modelInfo?.name || 'Codex', avatarType: 'agent', color: modelInfo?.color, avatarSvg: modelInfo?.svg || null, avatarMonochrome: modelInfo?.monochrome === true });
         }
       } else if (role === 'sub-agent-chat') {
-        const label = item.props.label || 'SubAgent';
-        const key = `sub:${label}`;
+        const { key, name, avatarType } = getSubAgentFilterRole(item.props);
         if (!collectedRolesMap.has(key)) {
-          const isTeammate = item.props.isTeammate;
-          let avatarType = 'sub';
-          if (isTeammate) {
-            avatarType = 'teammate';
-          } else {
-            const match = label.match(/SubAgent:\s*(\w+)/i);
-            const st = match ? match[1].toLowerCase() : '';
-            if (st === 'explore' || st === 'search') avatarType = 'sub-search';
-            else if (st === 'plan') avatarType = 'sub-plan';
-          }
-          const tmA = isTeammate ? getTeammateAvatar(label, { animated: false }) : null;
-          collectedRolesMap.set(key, { key, name: label.length > 12 ? label.slice(0, 12) + '…' : label, avatarType, avatarSvg: tmA ? tmA.svg : undefined, color: tmA?.color });
+          const portrait = item.props.isTeammate ? getTeammateAvatar(name, { animated: false }) : null;
+          collectedRolesMap.set(key, { key, name: name.length > 12 ? name.slice(0, 12) + '…' : name,
+            avatarType, avatarSvg: portrait?.svg, color: portrait?.color });
         }
       }
     }
@@ -4697,11 +4688,7 @@ class ChatView extends React.Component {
     if (_selSize > 0 && _selSize < collectedRoles.length) {
       filteredItems = allItems.filter(item => {
         if (!item || !item.props) return true;
-        return isConversationItemVisibleForRoles(
-          item.props.role,
-          item.props.label,
-          this.state.roleFilterSelected,
-        );
+        return isConversationItemVisibleForRoles(item.props, this.state.roleFilterSelected);
       });
     }
 

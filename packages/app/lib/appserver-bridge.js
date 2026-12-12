@@ -1105,6 +1105,9 @@ export function createAppServerBridge() {
    */
   function buildFullRequestBody(state = getThreadState(), threadId = state.threadId) {
     const identity = getAgentIdentity(threadId);
+    const thread = _threadMetaById.get(threadId) || state.threadMeta;
+    const agentRole = _subAgentThreads.get(threadId)?.agentRole || thread?.agentRole
+      || getSubAgentSourceInfo(thread?.source)?.agentRole;
     const systemPrompt = state.systemPrompt
       || (identity.subAgent
         ? `You are Codex subagent (${identity.subAgentName || 'subagent'}), a general-purpose agent.`
@@ -1125,6 +1128,7 @@ export function createAppServerBridge() {
         turn_id: state.turnId,
         cwd: state.cwd || _cwd || _currentProject,
         ...identity,
+        ...(identity.subAgent && typeof agentRole === 'string' && agentRole ? { agent_role: agentRole } : {}),
         ...(isTemporaryTitleThread(state.threadMeta) ? { threadSource: 'thread_title', ephemeral: true } : {}),
         ...(state.threadMeta?.preview ? { thread_preview: state.threadMeta.preview } : {}),
         ...(_serverInfo ? { server: _serverInfo } : {}),
