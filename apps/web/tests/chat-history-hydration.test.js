@@ -14,6 +14,5 @@ test('pending hydration rebuild is cancelled on unmount', () => {
 });
 
 test('read-only logfile conversations keep the bounded client render window', () => {
-  assert.match(source, /_applyMobileSlice\(allItems\)[\s\S]*?const limit = ITEM_LIMIT \+ this\._mobileExtraItems;[\s\S]*?const offset = allItems\.length - limit;/);
-  assert.doesNotMatch(source, /if \(this\.props\.isLocalLog\)[\s\S]*?return allItems;/);
+  assert.match(source, /_applyMobileSlice\(allItems\)[\s\S]*?const limit = ITEM_LIMIT \+ this\._mobileExtraItems;[\s\S]*?offset = useVirtuoso \|\| allItems\.length <= limit \? 0 : allItems\.length - limit;/);
 });

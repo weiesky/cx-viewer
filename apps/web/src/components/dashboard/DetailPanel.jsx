@@ -245,10 +245,7 @@ class DetailPanel extends React.Component {
   async loadRawFrames(request = this.getCurrentRequest(), { force = false } = {}) {
     const ref = request?._codexRaw;
     if (!ref) return;
-    const selectedFile = typeof window === 'undefined'
-      ? null
-      : new URLSearchParams(window.location.search).get('logfile');
-    const file = selectedFile || ref.logFile || null;
+    const file = this.props.archiveFile || ref.logFile || null;
     const rawKey = `${file || 'current'}|${ref.streamId}|${ref.sidecar}|${ref.fromSeq}|${ref.toSeq}`;
     if (!force && this.state.rawLoading && this.state.rawKey === rawKey) return;
     if (!force && this.state.rawFrames && this.state.rawKey === rawKey) return;

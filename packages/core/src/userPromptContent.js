@@ -1,5 +1,5 @@
 import { IMAGE_EXTS } from "./userImageRefs.js";
-import { extractDisplayText } from "./contentFilter.js";
+import { extractDisplayText, stripHarnessTags } from "./contentFilter.js";
 
 const RASTER_DATA_URL_RE = /^data:(image\/(?:png|jpeg|gif|webp|avif|bmp));base64,/i;
 export const MAX_INLINE_PROMPT_IMAGE_CHARS = 14 * 1024 * 1024;
@@ -158,9 +158,13 @@ function appendSegment(segments, segment, budget) {
   return true;
 }
 
-function appendTextSegment(segments, value, budget = null) {
-  const normalized = normalizeCodexUserText(value);
-  const displayText = extractDisplayText(normalized);
+function appendTextSegment(segments, value, budget = null, archivePreview = false) {
+  // Standalone native goal wrappers carry the user's objective. Mixed
+  // archive text goes through the paired filter before any whole-block rule.
+  const standaloneGoal = archivePreview && typeof value === 'string' && /^\s*<codex_internal_context\b/.test(value)
+    && !stripHarnessTags(value, { archivePreview: true }).trim();
+  const normalized = !archivePreview || standaloneGoal ? normalizeCodexUserText(value) : value;
+  const displayText = extractDisplayText(normalized, { archivePreview });
   if (!displayText) return;
   const totalRemaining = budget ? MAX_PROJECTED_TEXT_CHARS - budget.textChars : displayText.length;
   const charLimit = Math.max(0, Math.min(
@@ -195,10 +199,10 @@ function appendTextSegment(segments, value, budget = null) {
   if (truncated) noteTruncation(budget);
 }
 
-function projectContent(content, budget = null) {
+function projectContent(content, budget, archivePreview) {
   const segments = [];
   if (typeof content === 'string') {
-    appendTextSegment(segments, content, budget);
+    appendTextSegment(segments, content, budget, archivePreview);
     return segments;
   }
   const blocks = Array.isArray(content) ? content : [content];
@@ -208,7 +212,7 @@ function projectContent(content, budget = null) {
       break;
     }
     if (typeof block === 'string') {
-      appendTextSegment(segments, block, budget);
+      appendTextSegment(segments, block, budget, archivePreview);
       continue;
     }
     if (!block || typeof block !== 'object') continue;
@@ -216,7 +220,7 @@ function projectContent(content, budget = null) {
     const blockType = typeof blockTypeValue === 'string' ? blockTypeValue : '';
     if (TEXT_BLOCK_TYPES.has(blockType)) {
       const text = ownValue(block, 'text') ?? ownValue(block, 'input_text');
-      appendTextSegment(segments, text, budget);
+      appendTextSegment(segments, text, budget, archivePreview);
       continue;
     }
     if (IMAGE_BLOCK_TYPES.has(blockType)) {
@@ -228,7 +232,7 @@ function projectContent(content, budget = null) {
 }
 
 /** Project one Responses input item into plain user-authored text/image segments. */
-function projectUserPromptItemWithBudget(item, budget) {
+function projectUserPromptItemWithBudget(item, budget, archivePreview = false) {
   if (!item || typeof item !== 'object' || ownValue(item, 'role') !== 'user') return null;
   const itemTypeValue = ownValue(item, 'type');
   const itemType = typeof itemTypeValue === 'string' ? itemTypeValue : '';
@@ -240,7 +244,7 @@ function projectUserPromptItemWithBudget(item, budget) {
     if (typeof text === 'string') content = text;
   }
   const truncationsBefore = budget?.truncations || 0;
-  const segments = projectContent(content, budget);
+  const segments = projectContent(content, budget, archivePreview);
   if (segments.length === 0) return null;
   const rawId = ownValue(item, 'id');
   return {
@@ -252,8 +256,8 @@ function projectUserPromptItemWithBudget(item, budget) {
   };
 }
 
-export function projectUserPromptItem(item) {
-  return projectUserPromptItemWithBudget(item, createProjectionBudget());
+export function projectUserPromptItem(item, { archivePreview = false } = {}) {
+  return projectUserPromptItemWithBudget(item, createProjectionBudget(), archivePreview);
 }
 
 function streamingStringFingerprint(value) {

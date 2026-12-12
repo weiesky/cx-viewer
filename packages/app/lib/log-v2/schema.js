@@ -149,6 +149,9 @@ export function validateSessionSummary(value) {
   }
   if (value.kind !== SESSION_SUMMARY_KIND) errors.push(`kind must be ${SESSION_SUMMARY_KIND}`);
   if (value.version !== 1) errors.push('version must be 1');
+  if (value.promptProjectionVersion !== undefined && !positiveInteger(value.promptProjectionVersion)) {
+    errors.push('promptProjectionVersion must be a positive integer when present');
+  }
   for (const field of ['sessionId', 'rootThreadId']) {
     if (!nonEmptyString(value[field])) errors.push(`${field} is required`);
   }

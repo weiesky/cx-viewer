@@ -97,7 +97,7 @@ export function readArchivedPromptImage(logDir, file, promptIndex, imageIndex) {
   const item = readContentObjectSync(sessionDir, { algorithm: 'sha256', hash,
     path: `objects/${hash.slice(0, 2)}/${hash.slice(2, 4)}/${hash}.json` });
   if (projectPromptItemForSummary(item)?.fingerprint !== prompt.fingerprint) return null;
-  const image = imageAt(projectUserPromptItem(item), imageIndex);
+  const image = imageAt(projectUserPromptItem(item, { archivePreview: true }), imageIndex);
   if (image?.sourceType === 'file') return readScopedUpload(image.source, project);
   if (image?.sourceType !== 'data') return null;
   const match = INLINE_IMAGE.exec(image.source);

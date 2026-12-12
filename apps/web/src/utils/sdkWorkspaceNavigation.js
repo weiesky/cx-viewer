@@ -1,7 +1,10 @@
 export function sdkWorkspacePageUrl(href, instanceKey, { preserveLogfile = false } = {}) {
   const target = new URL(href);
   target.searchParams.delete('resume');
-  if (!preserveLogfile) target.searchParams.delete('logfile');
+  if (!preserveLogfile) {
+    target.searchParams.delete('logfile');
+    if (target.hash.startsWith('#/')) target.hash = '';
+  }
   if (instanceKey) {
     target.searchParams.set('instance', instanceKey);
     target.searchParams.delete('workspaces');
@@ -17,8 +20,11 @@ export function sdkWorkspaceAfterClose(currentInstanceKey, closedInstanceKey, su
 }
 
 export function sdkWorkspaceScope(href) {
-  const params = new URL(href).searchParams;
-  return JSON.stringify([params.get('instance'), params.get('workspaces'), params.get('logfile')]);
+  const { hash, searchParams } = new URL(href);
+  const logfile = searchParams.get('logfile');
+  const sessionLink = !logfile && hash.startsWith('#/') ? hash : null;
+  return JSON.stringify([searchParams.get('instance'), searchParams.get('workspaces'), logfile,
+    sessionLink, sessionLink ? searchParams.get('resume') : null]);
 }
 
 export function navigateSdkWorkspace(instanceKey) {

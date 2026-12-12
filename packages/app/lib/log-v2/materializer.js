@@ -749,7 +749,9 @@ function cachedRootMainActivity(sessionDir, manifest, timelineStat = null) {
   // bound to this exact timeline byte watermark. Older summaries lack the
   // field and take the one-time canonical scan below.
   try {
-    const summary = readSessionSummary(sessionDir, { manifest, timelineBytes: stat.size });
+    const summary = readSessionSummary(sessionDir, {
+      manifest, timelineBytes: stat.size, allowOlderPromptProjection: true,
+    });
     const exactIdentity = summary
       && summary.timelineFileId === canonicalIdentity.fileId
       && summary.timelineFileVersion === canonicalIdentity.fileVersion

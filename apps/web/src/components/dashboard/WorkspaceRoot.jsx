@@ -12,10 +12,14 @@ export default function WorkspaceRoot({ children }) {
   useEffect(() => {
     const changed = () => flushSync(() => setScope(sdkWorkspaceScope(window.location.href)));
     window.addEventListener('popstate', changed);
-    return () => window.removeEventListener('popstate', changed);
+    window.addEventListener('hashchange', changed);
+    return () => {
+      window.removeEventListener('popstate', changed);
+      window.removeEventListener('hashchange', changed);
+    };
   }, []);
-  const [instance, , logfile] = JSON.parse(scope);
-  const liveSdkView = !!instance && !logfile;
+  const [instance, , logfile, sessionLink] = JSON.parse(scope);
+  const liveSdkView = !!instance && !logfile && !sessionLink;
   const rememberDismissals = ids => {
     if (!liveSdkView) return;
     const copy = new Set([...ids].filter(id => typeof id === 'string' && /^(ask|ptyPlan):/.test(id)).slice(0, 256));

@@ -502,6 +502,7 @@ class App extends AppBase {
                     onTabChange={this.handleTabChange}
                     onViewInChat={this.handleViewInChat}
                     expandDiff={prefs.expandDiff}
+                    archiveFile={this._isLocalLog && this._v2Archive ? this._localLogFile : null}
                     hydrateRequest={this._v2Archive ? this.hydrateV2Request : null}
                   />
                 </div>

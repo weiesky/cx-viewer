@@ -2486,6 +2486,37 @@ test('desktop prompt navigation skips history controls ahead of the requested bu
 });
 
 
+test('prompt navigation reveals the exact folded row when neighboring rows share its timestamp', t => {
+  const f = fixture(t), React = require('react');
+  const view = new f.ChatView({ cliMode: true, sdkMode: true, requests: [], mainAgentSessions: [{ sessionId: 'active' }] });
+  const frames = [];
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'requestAnimationFrame');
+  Object.defineProperty(globalThis, 'requestAnimationFrame', { configurable: true, value: callback => frames.push(callback) });
+  t.after(() => { if (previous) Object.defineProperty(globalThis, 'requestAnimationFrame', previous); else delete globalThis.requestAnimationFrame; });
+  const rows = Array.from({ length: 1800 }, (_, index) => React.createElement('span', {
+    key: index, role: 'user', text: `Prompt ${index}`, timestamp: '2026-12-13T00:00:00.000Z',
+  }));
+  view.buildAllItems = () => rows;
+  view.setState = (patch, callback) => { Object.assign(view.state, patch); view.render(); callback?.(); };
+  view.forceUpdate = () => view.render();
+  const scrolled = [];
+  view._doScrollToVisibleIdx = index => scrolled.push(view._currentVisible[index]?.key);
+  view._scrollHighlight.bind = () => {};
+  const allItems = view._applyMobileSlice(rows);
+  view.setState({ allItems, visibleCount: allItems.length, promptNavOpen: true });
+
+  const nav = view._buildUserPromptNav();
+  const target = descendants(nav, node => typeof node.props?.onClick === 'function' && node.type === 'div'
+    && node.props.children?.some(child => child?.props?.children === 'Prompt 63'))[0];
+  assert.ok(target, 'the folded prompt is already in the navigation');
+  target.props.onClick();
+  assert.equal(view.state.promptNavOpen, false);
+  while (frames.length) frames.shift()();
+  assert.deepEqual(scrolled, ['63']);
+  assert.equal(view.state.highlightVisibleIdx, 63);
+});
+
+
 test('active skills preserve authoritative scoped rows and exclude disabled or builtin entries', t => {
   const f = fixture(t, { component: 'CachePopoverContent', props: { requests: [], memory: null, codexMd: null, fsSkills: [
     { name: 'global-fixture', source: 'user', enabled: true },
@@ -2641,20 +2672,53 @@ test('editor replay cannot remount an unsaved editor and foreign instance events
 });
 
 
-test('the desktop conversation window keeps its newest 800 rows and expands earlier by 300 without losing navigation offsets', t => {
-  const f = fixture(t), chat = new f.ChatView({ requests: [], mainAgentSessions: [] });
+test('the desktop live conversation keeps a fixed fold, expands once and preserves navigation offsets', t => {
+  const f = fixture(t), props = { requests: [], mainAgentSessions: [{ sessionId: 'active' }] };
+  const chat = new f.ChatView(props);
+  const staticFrames = [];
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'requestAnimationFrame');
+  Object.defineProperty(globalThis, 'requestAnimationFrame', { configurable: true, value: callback => staticFrames.push(callback) });
+  t.after(() => { if (previous) Object.defineProperty(globalThis, 'requestAnimationFrame', previous); else delete globalThis.requestAnimationFrame; });
   chat.setState = (patch, callback) => { Object.assign(chat.state, typeof patch === 'function' ? patch(chat.state) : patch); callback?.(); };
-  const rows = Array.from({ length: 1200 }, (_, index) => ({ key: 'row-' + index }));
-  chat._tsItemMap = { earlier: 100, visible: 500, latest: 1199 }; chat._scrollTargetIdx = 700;
-  const current = chat._applyMobileSlice(rows); assert.equal(current.length, 800); assert.equal(current[0].key, 'row-400');
-  assert.equal(chat._mobileSliceOffset, 400); assert.equal(chat._totalItemCount, 1200);
-  assert.deepEqual(chat._tsItemMap, { visible: 100, latest: 799 }); assert.equal(chat._scrollTargetIdx, 300);
-  chat.state.allItems = current;
-  chat.buildAllItems = () => { chat._tsItemMap = { earlier: 100, visible: 500, latest: 1199 }; chat._scrollTargetIdx = 700; return rows; };
-  chat.handleLoadMore(); assert.equal(chat.state.allItems.length, 1100); assert.equal(chat.state.allItems[0].key, 'row-100');
-  assert.equal(chat._mobileSliceOffset, 100); assert.deepEqual(chat._tsItemMap, { earlier: 0, visible: 400, latest: 1099 });
-  assert.equal(chat._scrollTargetIdx, 600); chat.handleLoadMore(); assert.equal(chat.state.allItems.length, 1200);
-  assert.equal(chat._mobileSliceOffset, 0); assert.equal(chat._scrollTargetIdx, 700);
+  chat.forceUpdate = () => {};
+  const rows = Array.from({ length: 1800 }, (_, index) => ({ key: 'row-' + index }));
+  chat.buildAllItems = () => {
+    chat._tsItemMap = { earlier: 100, visible: 850, latest: rows.length - 1 };
+    chat._scrollTargetIdx = 900;
+    return rows;
+  };
+  const apply = () => { chat.state.allItems = chat._applyMobileSlice(chat.buildAllItems()); };
+  apply();
+  assert.equal(chat.state.allItems.length, 1000);
+  assert.equal(chat.state.allItems[0].key, 'row-800');
+  assert.deepEqual(chat._tsItemMap, { visible: 50, latest: 999 });
+  assert.equal(chat._scrollTargetIdx, 100);
+
+  rows.push({ key: 'live' });
+  apply();
+  assert.equal(chat._mobileSliceOffset, 800);
+  assert.equal(chat.state.allItems.length, 1001);
+
+  chat._expandFoldedHistory();
+  staticFrames.shift()();
+  assert.equal(chat.state.allItems[0].key, 'row-500');
+  assert.equal(chat._scrollTargetIdx, 400);
+  while (staticFrames.length) staticFrames.shift()();
+  assert.equal(chat._mobileSliceOffset, 0);
+  assert.equal(chat._scrollTargetIdx, 900);
+  assert.equal(chat.state.allItems.length, 1801);
+  rows.push({ key: 'another-live' });
+  apply();
+  assert.equal(chat.state.allItems.length, 1802);
+
+  chat.props = { ...props, mainAgentSessions: [{ sessionId: 'departing' }] };
+  apply();
+  chat._expandFoldedHistory();
+  chat.props = { ...props, mainAgentSessions: [{ sessionId: 'replacement' }] };
+  apply();
+  staticFrames.shift()();
+  assert.equal(chat.state.allItems[0].key, 'row-802');
+  assert.equal(staticFrames.length, 0);
 });
 
 
