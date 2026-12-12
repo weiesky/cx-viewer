@@ -229,6 +229,9 @@ export function validateSessionSummary(value) {
       if (!sha256Digest(prompt.fingerprint)) {
         errors.push(`userPrompts[${index}].fingerprint must be a SHA-256 digest`);
       }
+      if (prompt.itemHash !== undefined && !sha256Hex(prompt.itemHash)) {
+        errors.push(`userPrompts[${index}].itemHash must be a SHA-256 hex digest`);
+      }
       if (typeof prompt.text !== 'string') errors.push(`userPrompts[${index}].text must be a string`);
       if (typeof prompt.truncated !== 'boolean') errors.push(`userPrompts[${index}].truncated must be a boolean`);
     });

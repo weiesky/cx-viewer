@@ -438,6 +438,7 @@
   "lib/log-v2/layout.js",
   "lib/log-v2/materializer.js",
   "lib/log-v2/project-id.js",
+  "lib/log-v2/prompt-images.js",
   "lib/log-v2/reader-worker.js",
   "lib/log-v2/reducer.js",
   "lib/log-v2/request-summary.js",
