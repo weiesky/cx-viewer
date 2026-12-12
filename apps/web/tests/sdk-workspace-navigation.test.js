@@ -12,6 +12,9 @@ test('workspace navigation preserves login/base path but leaves old history and 
   assert.equal(page.searchParams.has('resume'), false);
   const canonical = new URL(sdkWorkspacePageUrl('https://viewer.example/base/?logfile=history', 'a', { preserveLogfile: true }));
   assert.equal(canonical.searchParams.get('logfile'), 'history');
+  const shared = new URL(sdkWorkspacePageUrl('https://viewer.example/base/#/previous-session', 'b'));
+  assert.equal(shared.searchParams.get('instance'), 'b');
+  assert.equal(shared.hash, '');
 });
 
 test('opening the workspace picker does not select or stop a resident session', () => {
@@ -34,4 +37,13 @@ test('view identity includes exact instances, selector and archive but excludes 
   for (const search of ['instance=b', 'workspaces=1', 'instance=a&logfile=archive']) {
     assert.notEqual(scope, sdkWorkspaceScope(`https://viewer.example/base/?${search}`));
   }
+});
+
+test('session hashes are distinct view identities only when no archive file is explicit', () => {
+  const scope = (url) => sdkWorkspaceScope(`https://viewer.example/base/${url}`);
+  assert.notEqual(scope('#/first'), scope('#/second'));
+  assert.notEqual(scope(''), scope('#/first'));
+  assert.notEqual(scope('?resume=1#/first'), scope('#/first'));
+  assert.equal(scope('?logfile=exact#/first'), scope('?logfile=exact#/second'));
+  assert.equal(scope('#details'), scope(''));
 });

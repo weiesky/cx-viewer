@@ -29,7 +29,7 @@ import { getDefaultBindingsForLocale as vpDefaultBindingsForLocale } from "@cxv/
 import { mergeVoicePackInto } from "@cxv/core/approval-modal-prefs";
 import { saveEntries, loadEntries, clearEntries, getCacheMeta, saveSessionEntries, loadSessionEntries } from './utils/entryCache';
 import SdkWorkspaceTabs from './components/dashboard/SdkWorkspaceTabs';
-import { sdkWorkspacePageUrl, navigateSdkWorkspace } from './utils/sdkWorkspaceNavigation';
+import { sdkWorkspacePageUrl, sdkWorkspaceScope, navigateSdkWorkspace } from './utils/sdkWorkspaceNavigation';
 import { buildSessionIndex, splitHotCold, mergeSessionIndices, HOT_SESSION_COUNT, assignMessageTimestamps, applyInPlaceLastMsgReplace, getSessionStableId, resolveDisplaySessions, getLatestSessionByActivity, applyBatchEntryTimestamps } from './utils/sessionManager';
 import { mergeMainAgentSessions as _mergeMainAgentSessions, isColdIngestMergeBlockedEntry, isMergeBlockedEntry } from './utils/sessionMerge';
 import { createConversationEntryNormalizer, shouldExcludeFromConversation, stampConversationMessageCount } from './utils/conversationEntryNormalize';
@@ -965,29 +965,39 @@ class AppBase extends React.Component {
   }
 
   async _bootSessionLink(params) {
-    const hash = window.location.hash;
+    const source = new URL(window.location.href);
+    const scope = sdkWorkspaceScope(source.href);
+    const controller = new AbortController();
+    this._sessionLinkController = controller;
     let resolved;
     try {
-      const token = decodeURIComponent(hash.slice(2)).trim();
+      const token = decodeURIComponent(source.hash.slice(2)).trim();
       if (token && !/^tmp-[0-9a-f]{8,}$/i.test(token)) {
         const key = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(token) ? 'sid' : 'project';
-        const response = await fetch(apiUrl(`/api/resolve-session?${new URLSearchParams({ [key]: token })}`));
+        const response = await fetch(apiUrl(`/api/resolve-session?${new URLSearchParams({ [key]: token })}`), {
+          signal: controller.signal,
+        });
         if (response.ok) resolved = await response.json();
       }
-    } catch (error) { reportSwallowed('log-v2.session-link', error); }
-    if (this._unmounted) return;
-    if (window.location.hash !== hash) {
-      this._initializeViewerFromLocation();
-      return;
+    } catch (error) {
+      if (error?.name !== 'AbortError') reportSwallowed('log-v2.session-link', error);
+    } finally {
+      if (this._sessionLinkController === controller) this._sessionLinkController = null;
     }
+    if (this._unmounted || sdkWorkspaceScope(window.location.href) !== scope) return;
     if (resolved?.ok === true && typeof resolved.file === 'string' && resolved.file) {
       const target = new URL(window.location.href);
-      target.searchParams.delete('instance');
-      target.searchParams.delete('workspaces');
-      target.searchParams.delete('resume');
-      target.searchParams.set('logfile', resolved.file);
-      window.history.replaceState(window.history.state, '', target);
-      window.dispatchEvent(new PopStateEvent('popstate'));
+      // Retire live routing before any archive reads. Keep a shareable hash-only
+      // route so later history navigation can resolve a different archive.
+      if (target.searchParams.has('instance') || target.searchParams.has('workspaces') || target.searchParams.has('resume')) {
+        target.searchParams.delete('instance');
+        target.searchParams.delete('workspaces');
+        target.searchParams.delete('resume');
+        window.history.replaceState(window.history.state, '', target);
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      } else {
+        this._initializeViewer(params, resolved.file);
+      }
       return;
     }
     message.warning(t('ui.deepLink.notFound'));
@@ -1003,7 +1013,7 @@ class AppBase extends React.Component {
       .then(data => {
         if (this._unmounted) return;
         if (data.instanceKey && !logfile && !params.has('instance') && params.get('workspaces') !== '1') {
-          window.location.replace(sdkWorkspacePageUrl(window.location.href, data.instanceKey, { preserveLogfile: true }));
+          window.location.replace(sdkWorkspacePageUrl(window.location.href, data.instanceKey));
           return;
         }
         const projectName = data.projectName || '';
@@ -1086,6 +1096,7 @@ class AppBase extends React.Component {
       this._tabBridgeDisposers = null;
     }
     this._unmounted = true;
+    this._sessionLinkController?.abort();
     this._streamTransport.closeAll();
     this._v2Epoch++;
     this._v2SnapshotController?.abort();
@@ -2441,7 +2452,7 @@ class AppBase extends React.Component {
   // ─── 模式切换 ──────────────────────────────────────────
 
   handleSdkWorkspaceClosed = data => {
-    if (this._unmounted || !data?.instanceKey) return;
+    if (this._unmounted || this._isLocalLog || !data?.instanceKey) return;
     const params = new URLSearchParams(window.location.search);
     if (params.has('logfile') || params.get('instance') !== data.instanceKey) return;
     this.props.onForgetApprovalDismissals?.();
