@@ -7,7 +7,7 @@ import styles from './UpdateModal.module.css';
 import { downloadPercent } from '../../utils/updateProgress';
 
 export default function UpdateModal({ open, onCancel, currentVersion, method, state, updateInfo, onCheck, onStart, onRestart, restarting, restartError, canRestart }) {
-  const busy = ['checking', 'downloading', 'installing', 'restarting'].includes(state?.status);
+  const busy = restarting || ['checking', 'downloading', 'installing', 'restarting'].includes(state?.status);
   const version = state?.status === 'latest' ? null : (state?.version || updateInfo?.version);
   const manual = canRestart === false || ['unsupported_channel', 'unsupported_layout', 'npm_unavailable'].includes(state?.errorCode);
   const anotherInstance = state?.errorCode === 'another_instance';
@@ -36,15 +36,16 @@ export default function UpdateModal({ open, onCancel, currentVersion, method, st
       {restartError && <Alert type="error" showIcon message={restartError} />}
     </>;
   }
-  return <Modal title={t('ui.update.title')} open={open} onCancel={onCancel} footer={null} width={560} maskClosable={!busy}>
-    <div className={styles.content}>
+  return <Modal title={t('ui.update.title')} open={open} onCancel={busy ? undefined : onCancel} footer={null} width={560}
+    maskClosable={!busy} closable={!busy} keyboard={!busy}>
+    <div className={styles.content} inert={restartingState ? '' : undefined}>
       <p><strong>{t('ui.update.current')}:</strong> v{currentVersion}</p>
       {version && <p><strong>{t('ui.update.latest')}:</strong> v{version}</p>}
       {content}
       <div className={styles.actions}>
         {method === 'npm' && !restarting && state?.status !== 'restart_required' && !manual && <Button onClick={onCheck} loading={state?.status === 'checking'} disabled={busy}>{t('ui.update.check')}</Button>}
         {method === 'npm' && !restarting && version && state?.status !== 'restart_required' && !manual && !anotherInstance && <Button type="primary" onClick={onStart} disabled={busy} loading={state?.status === 'downloading' || state?.status === 'installing'}>{state?.status === 'error' ? t('ui.update.retry') : t('ui.update.start')}</Button>}
-        {method === 'npm' && state?.status === 'restart_required' && !restarting && canRestart !== false && <Button type="primary" danger onClick={() => Modal.confirm({ title: t('ui.update.restart'), content: t('ui.update.restartWarning'), okText: t('ui.update.restart'), okButtonProps: { danger: true }, cancelText: t('ui.update.later'), onOk: onRestart })}>{t('ui.update.restart')}</Button>}
+        {method === 'npm' && state?.status === 'restart_required' && !restarting && canRestart !== false && <Button type="primary" danger onClick={() => Modal.confirm({ title: t('ui.update.restart'), content: t('ui.update.restartWarning'), okText: t('ui.update.restart'), okButtonProps: { danger: true }, cancelText: t('ui.update.later'), onOk: () => { void onRestart(); } })}>{t('ui.update.restart')}</Button>}
         {restartingState && <span className={styles.muted}>{t('ui.update.restarting')}</span>}
         <Button href="https://github.com/weiesky/cx-viewer/releases" target="_blank" rel="noopener noreferrer">{t('ui.update.goReleases')}</Button>
       </div>

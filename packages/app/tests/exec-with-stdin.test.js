@@ -15,5 +15,6 @@ test('early child exits with buffered input do not produce unhandled stdin EPIPE
 
 test('spawn failures and timeouts reject without leaving a late unhandled pipe error', async () => {
   await assert.rejects(execWithStdin('cxv-nonexistent-command-fixture', [], 'x'.repeat(1024 * 1024), { timeout: 1000 }), { code: 'ENOENT' });
-  await assert.rejects(execWithStdin(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], 'x'.repeat(1024 * 1024), { timeout: 50 }), /timeout/);
+  const source = "require('node:fs').closeSync(0); setTimeout(() => {}, 1500);";
+  await assert.rejects(execWithStdin(process.execPath, ['-e', source], 'x'.repeat(4 * 1024 * 1024), { timeout: 500 }), /timeout/);
 });

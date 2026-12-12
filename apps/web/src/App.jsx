@@ -21,6 +21,7 @@ import { isMainAgent } from "@cxv/core/contentFilter";
 import { classifyRequest } from "@cxv/core/requestType";
 import { apiUrl } from './utils/apiUrl';
 import UpdateModal from './components/update/UpdateModal';
+import RestartOverlay from './components/update/RestartOverlay';
 import { restartPollDecision } from './utils/updateProgress';
 import { reportSwallowed } from './utils/errorReport';
 import { BLUR_MASK_STYLE } from './utils/modalMask';
@@ -43,6 +44,7 @@ class App extends AppBase {
       updateJob: { status: 'idle', error: null },
       restarting: false,
       restartError: null,
+      restartOverlaySlow: false,
     });
     this.appHeaderRef = React.createRef();
     this._getTokenStatsContent = (closeParent) => this.appHeaderRef.current?.renderTokenStats?.(closeParent) ?? null;
@@ -106,19 +108,25 @@ class App extends AppBase {
   };
 
   restartForUpdate = async () => {
-    this.setState({ restarting: true, restartError: null });
+    this.setState({ restarting: true, restartError: null, restartOverlaySlow: false });
     try {
       const res = await fetch(apiUrl('/api/update/restart'), { method: 'POST' });
+      if (this._unmounted) return;
       if (!res.ok) {
         const data = await res.json();
         this.setState({ restarting: false, restartError: data.error || t('ui.update.restartFailed') });
         return;
       }
-      const deadline = Date.now() + 16 * 60 * 1000;
+      const startedAt = Date.now();
+      const deadline = startedAt + 16 * 60 * 1000;
+      const slowDeadline = startedAt + 2 * 60 * 1000;
       while (Date.now() < deadline) {
+        if (!this.state.restartOverlaySlow && Date.now() >= slowDeadline) this.setState({ restartOverlaySlow: true });
         await new Promise(resolve => setTimeout(resolve, 500));
+        if (this._unmounted) return;
         try {
           const info = await fetch(apiUrl('/api/version-info'), { cache: 'no-store', signal: AbortSignal.timeout(3000) }).then(r => r.ok ? r.json() : null);
+          if (this._unmounted) return;
           const decision = restartPollDecision({ info, previousProcessId: this.state.updateProcessId, targetVersion: this.state.updateJob.version });
           if (decision === 'reload') { window.location.reload(); return; }
           if (decision === 'restored') {
@@ -132,7 +140,9 @@ class App extends AppBase {
         } catch { /* Expected while the old process is shutting down. */ }
       }
       throw new Error(t('ui.update.restartTimeout'));
-    } catch (err) { this.setState({ restarting: false, restartError: err.message }); }
+    } catch (err) {
+      if (!this._unmounted) this.setState({ restarting: false, restartError: err.message });
+    }
   };
 
   // 套餐用量来自 response.headers。V2 使用 usage-only header 摘要，legacy
@@ -361,7 +371,7 @@ class App extends AppBase {
             <div className={styles.loadingText}>Loading...({fileLoadingCount})</div>
           </div>
         )}
-        <Layout className={styles.layout} ref={this._layoutRef} data-external-drag-zone={this.state.dragZone || undefined} onDragOver={this._onDragOver} onDragLeave={this._onDragLeave} onDrop={this._onDrop}>
+        <Layout className={styles.layout} ref={this._layoutRef} inert={this.state.restarting ? '' : undefined} data-external-drag-zone={this.state.dragZone || undefined} onDragOver={this._onDragOver} onDragLeave={this._onDragLeave} onDrop={this._onDrop}>
           <Layout.Header className={styles.header} inert={(typeof window !== 'undefined' && window.tabBridge && !this.state.sdkMode) ? '' : undefined} style={(typeof window !== 'undefined' && window.tabBridge && !this.state.sdkMode) ? { height: 0, minHeight: 0, padding: 0, overflow: 'hidden', border: 'none', lineHeight: 0 } : undefined}>
             <AppHeader
               ref={this.appHeaderRef}
@@ -535,7 +545,7 @@ class App extends AppBase {
 
         <UpdateModal
           open={this.state.updateModalVisible}
-          onCancel={() => this.setState({ updateModalVisible: false })}
+          onCancel={() => { if (!this.state.restarting) this.setState({ updateModalVisible: false }); }}
           currentVersion={typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : ''}
           method={isElectron ? 'electron' : (this.state.installMethod || 'npm')}
           state={this.state.updateJob}
@@ -546,6 +556,11 @@ class App extends AppBase {
           restarting={this.state.restarting}
           canRestart={this.state.canRestart}
           restartError={this.state.restartError}
+        />
+        <RestartOverlay
+          open={this.state.restarting}
+          version={this.state.updateJob?.version}
+          slow={this.state.restartOverlaySlow}
         />
         <Modal
           title={<span className={styles.modalTitleInline}><OpenFolderIcon apiEndpoint={apiUrl('/api/open-log-dir')} title={t('ui.openLogDir')} size={16} />{t('ui.importLocalLogs')}</span>}
