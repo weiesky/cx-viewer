@@ -173,3 +173,5 @@
 实际 Codex CLI 0.169.0 使用单独的 `CODEX_HOME`、回环 Responses 夹具，先报告 25,012 tokens。AppServer 和 exec 在 20,000 token 阈值下均请求一次压缩，后续原线程请求使用原生摘要。在 50,000 阈值下，两种传输均直接继续对话。AppServer 广播一条完成通知，exec 的 JSON 流只有线程、轮次和回复事件。本地总共 10 次模型请求。复现命令为 `node cc-viewer-alignment/probes/native-compact-execution.mjs --automatic /path/to/codex`。程序只把结果输出到标准输出。普通 PTY、用户活动实例和外部真实模型的阈值行为待验。
 
 [PR #30](https://github.com/weiesky/cx-viewer/pull/30) 五项 CI 通过，合并至 `e9522b3`。[主线 CI](https://github.com/weiesky/cx-viewer/actions/runs/49062130869)
+
+合并后的 Node 22 首轮在既有凭据并发写入测试中遇到连续两次锁释放。第二次零链接数的文件状态被误判为不安全路径，另一子进程还在退出时触发了下一个测试的清理错误。`8a0630f` 在可替换的路径上做有上限的重查，并让测试在清理前等待两个写入者都退出。新增复现覆盖两次连续释放和密钥消失仍拒绝读取。复现先失败后通过，凭据与队列定向 35 项通过。此维护修复独立于上游阶段 2 的提交核销。
