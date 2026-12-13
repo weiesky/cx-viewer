@@ -213,7 +213,13 @@ export class UpdateJob {
   }
   getState() { const { release, log, ...state } = this.state; return state; }
   subscribe(listener) { this.listeners.add(listener); listener(this.getState()); return () => this.listeners.delete(listener); }
-  setState(patch) { this.state = { ...this.state, ...patch, updatedAt: Date.now() }; for (const listener of this.listeners) { try { listener(this.getState()); } catch (err) { reportSwallowed('update-job.listener', err); } } }
+  setState(patch) {
+    this.state = { ...this.state, ...patch, updatedAt: Math.max(Date.now(), this.state.updatedAt + 1) };
+    for (const listener of this.listeners) {
+      try { listener(this.getState()); }
+      catch (err) { reportSwallowed('update-job.listener', err); }
+    }
+  }
   async check() {
     if (['checking', 'downloading', 'installing', 'restarting', 'restart_required'].includes(this.state.status)) return this.getState();
     this.setState({ status: 'checking', error: null, version: null, release: null });

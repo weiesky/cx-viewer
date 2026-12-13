@@ -90,10 +90,12 @@ class App extends AppBase {
 
   _applyUpdateJob = (data) => {
     if (!data?.status) return;
-    if (data.updatedAt && this.state.updateJob?.updatedAt && data.updatedAt < this.state.updateJob.updatedAt) return;
-    const patch = { updateJob: data };
-    if (data.status === 'latest' || data.status === 'available') patch.updateInfo = data.status === 'latest' ? null : { type: 'major', version: data.version };
-    this.setState(patch);
+    this.setState(previous => {
+      if (data.updatedAt && previous.updateJob?.updatedAt && data.updatedAt < previous.updateJob.updatedAt) return null;
+      const patch = { updateJob: data };
+      if (data.status === 'latest' || data.status === 'available') patch.updateInfo = data.status === 'latest' ? null : { type: 'major', version: data.version };
+      return patch;
+    });
   };
 
   checkUpdate = async () => {

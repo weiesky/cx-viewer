@@ -133,6 +133,14 @@ describe('update-job release verification', () => {
 });
 
 describe('UpdateJob state machine', () => {
+  it('orders update snapshots even when several transitions share a millisecond', (t) => {
+    t.mock.method(Date, 'now', () => 1000);
+    const job = new UpdateJob({ disableRestore: true });
+    job.setState({ status: 'downloading' });
+    const early = job.getState();
+    job.setState({ status: 'error' });
+    assert.ok(job.getState().updatedAt > early.updatedAt);
+  });
   it('checks, reports byte progress and stages a verified download without mutating the live package', async (t) => {
     const content = Buffer.from('package');
     const root = await fakeRoot(t);
