@@ -34,12 +34,12 @@
  */
 
 import { reportSwallowed } from './error-report.js';
+import { WORKSPACE_QUEUE_LIMIT as MAX_ITEMS, WORKSPACE_QUEUE_TEXT_LIMIT } from '../../lib/workspace-queue-store.js';
 import { buildBracketPasteSubmitChunks as bracketPasteSubmit, sanitizeBracketPasteText } from "@cxv/core/ptyChunkBuilder";
 
 // Native text keeps LF/TAB but cannot contain terminal control bytes or paste delimiters.
 const sanitizeInbound = text => sanitizeBracketPasteText(String(text)).replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, '');
 
-const MAX_ITEMS = 50;             // im-bridge-core MAX_QUEUE parity
 const STOP_ESC_DELAY_MS = 50;     // focus-in → ESC gap, mirrors ChatView's STOP_FOCUS_IN_ESC_DELAY_MS
 const INJECT_POLL_MS = 100;       // idle poll cadence before injecting
 const INJECT_POLL_MAX_MS = 2000;  // give up polling after this; NEVER inject unconditionally
@@ -52,6 +52,7 @@ const SCOPE_KEYS = ['project', 'sessionId', 'instanceKey'];
 export function createPtyChatQueue(initialDeps = null) {
   // Injected deps (see initChatQueue). Null until wired; every public entry no-ops safely then.
   let _deps = null;
+  let _restored = [];
   let _items = [];            // [{ id, text, ts, anchor }] queued FIFO (dispatching item is NOT here)
   let _dispatch = null;       // { item, index } single dispatch slot: at most one item is dispatching
   let _injecting = false;     // single-flight guard around one bracket-paste inject sequence
@@ -78,6 +79,32 @@ export function createPtyChatQueue(initialDeps = null) {
    */
   function initChatQueue(deps) {
     _deps = deps;
+    if (!deps?.queueStore) return;
+    try {
+      _restored = deps.queueStore.recover().flatMap(item => {
+        const text = sanitizeInbound(item.text).trim();
+        return text ? [{ ...item, text }] : [];
+      });
+    } catch (error) { reportSwallowed('chat-queue.recover', error); }
+  }
+
+  function _saveQueue({ items = _items, restored = _restored, dispatch = _dispatch } = {}) {
+    if (!_deps?.queueStore) return;
+    try {
+      _deps.queueStore.save([...restored, ...items.filter(item => item.persist)],
+        dispatch?.item.persist || dispatch?.item.restored ? dispatch.item : null, dispatch?.writing === true);
+    } catch (cause) {
+      throw Object.assign(new Error('Could not save the PTY queue', { cause }), { code: 'PTY_QUEUE_STORAGE' });
+    }
+  }
+
+  function _trySaveQueue(options) {
+    try { _saveQueue(options); return true; }
+    catch (error) { reportSwallowed('chat-queue.persist', error); return false; }
+  }
+
+  function _restoredForView(item) {
+    return { ...item, anchor: _deps?.currentAnchor?.() || null };
   }
 
   function _normalizeScope(anchor) {
@@ -117,6 +144,8 @@ export function createPtyChatQueue(initialDeps = null) {
       ts: item.ts,
       status,
       ...(item.requestId ? { requestId: item.requestId } : {}),
+      ...(item.restored === true ? { restored: true } : {}),
+      ...(item.restoredUncertain === true ? { restoredUncertain: true } : {}),
       anchor: _scopeOf(item),
     };
   }
@@ -132,10 +161,11 @@ export function createPtyChatQueue(initialDeps = null) {
     const scoped = _hasScope(filter);
     const include = (item) => !scoped || _matchesScope(item.anchor, filter);
     const snapshot = _items.filter(include).map((item) => _publicItem(item, 'queued'));
-    if (!_dispatch || !include(_dispatch.item)) return snapshot;
-    const before = _items.slice(0, _dispatch.index).filter(include).length;
-    snapshot.splice(Math.max(0, Math.min(before, snapshot.length)), 0, _publicItem(_dispatch.item, 'dispatching'));
-    return snapshot;
+    if (_dispatch && include(_dispatch.item)) {
+      const before = _items.slice(0, _dispatch.index).filter(include).length;
+      snapshot.splice(Math.max(0, Math.min(before, snapshot.length)), 0, _publicItem(_dispatch.item, 'dispatching'));
+    }
+    return snapshot.concat(_restored.map(_restoredForView).filter(include).map(item => _publicItem(item, 'queued')));
   }
 
   /**
@@ -236,10 +266,18 @@ export function createPtyChatQueue(initialDeps = null) {
   /** Put the dispatching item back at its original FIFO position (poll timeout / write failure). */
   function _restoreDispatch() {
     if (!_dispatch) return false;
-    const { item, index } = _dispatch;
+    const { item, index, writing } = _dispatch;
     _dispatch = null;
-    const at = Math.max(0, Math.min(index, _items.length));
-    _items.splice(at, 0, item);
+    if (item.restored || (item.persist && writing)) {
+      const { anchor, ...parked } = item;
+      _restored.push({ ...parked, restored: true,
+        ...(writing ? { restoredUncertain: true } : {}) });
+      if (item.persist && writing) _suppressDrain = true;
+    } else {
+      const at = Math.max(0, Math.min(index, _items.length));
+      _items.splice(at, 0, item);
+    }
+    if (writing) _trySaveQueue();
     _broadcast(item, 'queued');
     return true;
   }
@@ -254,8 +292,9 @@ export function createPtyChatQueue(initialDeps = null) {
   /** Resolve a failed dispatch without resurrecting a superseded item or poisoning FIFO. */
   function _failDispatch(item, gen, tag) {
     if (gen !== _gen || !_dispatch || _dispatch.item.id !== item.id) return;
-    if (!_targetGone(item)) { _restoreDispatch(); return; }
+    if (item.restored || (item.persist && _dispatch.writing) || !_targetGone(item)) { _restoreDispatch(); return; }
     _dispatch = null;
+    if (item.persist) _trySaveQueue();
     _broadcast(item, 'dispatching');
     reportSwallowed('chat-queue.target-gone', new Error('queued prompt target is no longer live'));
     _broadcastRejected('target-gone', item, item.anchor);
@@ -281,6 +320,14 @@ export function createPtyChatQueue(initialDeps = null) {
     const write = _deps.writeToPtySequentialFor && item.anchor
       ? (chunks, done, opts) => _deps.writeToPtySequentialFor(chunks, done, { ...(opts || {}), strict }, item.anchor)
       : _deps.writeToPtySequential;
+    if (item.persist || item.restored) {
+      if (!_trySaveQueue({ dispatch: { ..._dispatch, writing: true } })) {
+        _restoreDispatch();
+        _suppressDrain = true;
+        return;
+      }
+      _dispatch.writing = true;
+    }
     _injecting = true;
     try {
       write(bracketPasteSubmit(item.text), (ok) => {
@@ -288,7 +335,9 @@ export function createPtyChatQueue(initialDeps = null) {
         if (gen !== _gen) return; // clear()/stop() mid-flight: never re-park into a fresh queue
         if (!_dispatch || _dispatch.item.id !== item.id) return;
         if (ok) {
+          const writing = _dispatch.writing;
           _dispatch = null;
+          if (writing) _trySaveQueue();
           _broadcast(item, 'dispatching');
           return;
         }
@@ -352,13 +401,19 @@ export function createPtyChatQueue(initialDeps = null) {
     const clean = sanitizeInbound(text == null ? '' : String(text)).trim();
     if (!clean) return null;
     // The dispatch slot is still an outstanding message: count it against the cap.
-    if (_items.length + (_dispatch ? 1 : 0) >= MAX_ITEMS) {
+    const persist = _deps.queueStore && typeof requestId === 'string' && !anchor?.strictAnchor;
+    if (_items.length + _restored.length + (_dispatch ? 1 : 0) >= MAX_ITEMS
+        || (persist && clean.length > WORKSPACE_QUEUE_TEXT_LIMIT)) {
       // Negative ack: the frontend cleared the composer optimistically — never fail silently.
       console.warn('[chat-queue] queue full, rejecting message');
       _broadcastRejected('full', null, anchor);
       return null;
     }
     const item = _makeItem(clean, anchor, requestId);
+    if (persist) {
+      item.persist = true;
+      _saveQueue({ items: [..._items, item] });
+    }
     _items.push(item);
     _clearRescueTimer();
     _broadcast(item, 'queued');
@@ -391,6 +446,16 @@ export function createPtyChatQueue(initialDeps = null) {
       _broadcast(_dispatch.item, 'dispatching');
       return false;
     }
+    const restored = _restored.find(item => item.id === id);
+    if (restored) {
+      const scoped = _restoredForView(restored);
+      if (!_matchesScope(scoped.anchor, _normalizeScope(anchor))) return false;
+      const next = _restored.filter(item => item !== restored);
+      _saveQueue({ restored: next });
+      _restored = next;
+      _broadcast(scoped, 'queued');
+      return true;
+    }
     const idx = _items.findIndex((it) => it.id === id);
     if (idx < 0) return false;
     const item = _items[idx];
@@ -398,6 +463,7 @@ export function createPtyChatQueue(initialDeps = null) {
       _broadcast(item, 'queued');
       return false;
     }
+    if (item.persist) _saveQueue({ items: _items.filter(candidate => candidate !== item) });
     _items.splice(idx, 1);
     // Keep the dispatch slot's remembered FIFO position meaningful after a removal ahead of it.
     if (_dispatch && idx < _dispatch.index) _dispatch.index -= 1;
@@ -414,49 +480,31 @@ export function createPtyChatQueue(initialDeps = null) {
    */
   function clear(anchor) {
     const filter = _normalizeScope(anchor);
-    if (!_hasScope(filter)) {
-      // Full clear (legacy callers and stop/start paths).
-      _gen++;
-      _clearRescueTimer();
-      _clearPollTimer();
-      _clearEscTimer();
-      const hadState = !!_dispatch || _items.length > 0;
-      _dispatch = null;
-      _items = [];
-      if (hadState) _broadcast();
-      return;
+    const scoped = _hasScope(filter);
+    const hadItems = _items.length;
+    const items = scoped ? _items.filter(item => !_matchesScope(item.anchor, filter)) : [];
+    const dropped = _dispatch && (!scoped || _matchesScope(_dispatch.item.anchor, filter)) ? _dispatch : null;
+    let restored = _restored;
+    if (dropped?.item.restored || (dropped?.item.persist && dropped.writing)) {
+      const { anchor: oldAnchor, ...item } = dropped.item;
+      restored = [...restored, { ...item, restored: true,
+        ...(dropped.writing ? { restoredUncertain: true } : {}) }];
     }
-
-    // Scoped clear: keep other views' queued items AND their in-flight dispatch untouched.
-    let removedQueued = false;
-    const dispatchIndex = _dispatch ? _dispatch.index : 0;
-    let removedBeforeDispatch = 0;
-    const kept = [];
-    _items.forEach((item, idx) => {
-      if (_matchesScope(item.anchor, filter)) {
-        removedQueued = true;
-        if (_dispatch && idx < dispatchIndex) removedBeforeDispatch += 1;
-      } else {
-        kept.push(item);
-      }
-    });
-    _items = kept;
-    if (_dispatch) _dispatch.index = Math.max(0, dispatchIndex - removedBeforeDispatch);
-
-    const droppedItem = _dispatch && _matchesScope(_dispatch.item.anchor, filter) ? _dispatch.item : null;
-    if (droppedItem) {
-      // This dispatch belonged to the cleared scope: invalidate its completion so a late
-      // failure cannot requeue it after the switch.
+    if (hadItems !== items.length || dropped) _saveQueue({ items, restored, dispatch: dropped ? null : _dispatch });
+    if (_dispatch && !dropped) {
+      _dispatch.index = _items.slice(0, _dispatch.index).filter(item => items.includes(item)).length;
+    }
+    _items = items;
+    _restored = restored;
+    if (!scoped || dropped) {
       _gen++;
       _clearPollTimer();
       _clearEscTimer();
       _dispatch = null;
     }
-    if (_items.length === 0 && !_dispatch) _clearRescueTimer();
-    if (removedQueued || droppedItem) {
-      // A dropped dispatch carries its own scope; a pure queued-item clear is scoped by the
-      // filter itself (synthetic trigger, no item second argument).
-      _broadcast(droppedItem || { anchor: filter }, droppedItem ? 'dispatching' : undefined);
+    if (!_items.length && !_dispatch) _clearRescueTimer();
+    if (hadItems !== items.length || dropped || _restored.length) {
+      _broadcast(dropped?.item || { anchor: filter }, dropped ? 'dispatching' : undefined);
     }
   }
 
@@ -479,30 +527,35 @@ export function createPtyChatQueue(initialDeps = null) {
       _broadcast(_dispatch.item, 'dispatching');
       return false;
     }
-    const queuedIdx = _items.findIndex((it) => it.id === id);
-    if (queuedIdx >= 0 && !_matchesScope(_items[queuedIdx].anchor, filter)) {
-      _broadcast(_items[queuedIdx], 'queued');
+    const queuedIdx = _items.findIndex(item => item.id === id);
+    const restoredIdx = _restored.findIndex(item => item.id === id);
+    const recovered = restoredIdx >= 0 ? _restoredForView(_restored[restoredIdx]) : null;
+    const candidate = recovered || _items[queuedIdx];
+    if (!candidate) return false;
+    if ((recovered && !recovered.anchor?.sessionId) || !_matchesScope(candidate.anchor, filter)) {
+      _broadcast(candidate, 'queued');
       return false;
     }
     // `_dispatch` covers any send-now/drain dispatch in flight (including its ESC-delay window);
     // `_injecting` covers an in-flight paste; `_pollTimer` also covers a resume/drain poll.
     if (_dispatch || _injecting || _pollTimer) {
       // Rejected operation on a known item: replay so a client-side optimistic action reverts.
-      if (queuedIdx >= 0) _broadcast(_dispatch ? _dispatch.item : _items[queuedIdx], _dispatch ? 'dispatching' : 'queued');
+      _broadcast(_dispatch ? _dispatch.item : candidate, _dispatch ? 'dispatching' : 'queued');
       return false;
     }
     try {
       if (_deps.hasExternalInjection && _deps.hasExternalInjection()) {
-        if (queuedIdx >= 0) _broadcast(_items[queuedIdx], 'queued');
+        _broadcast(candidate, 'queued');
         return false;
       }
     } catch { return false; }
-    if (queuedIdx < 0) return false;
-    const [item] = _items.splice(queuedIdx, 1);
+    const item = candidate;
+    if (recovered) _restored.splice(restoredIdx, 1);
+    else _items.splice(queuedIdx, 1);
     _clearRescueTimer();
 
     const gen = _gen; // a clear()/stop() mid-flight invalidates the completion handlers below
-    _startDispatch(item, queuedIdx);
+    _startDispatch(item, recovered ? _items.length : queuedIdx);
 
     const inject = () => {
       if (gen !== _gen) return;
@@ -582,7 +635,12 @@ export function createPtyChatQueue(initialDeps = null) {
 
   /** Server shutdown: drop timers AND queue state — parked items belong to the dying session
    *  and must not drain into the fresh PTY after a stop/start cycle. */
-  function stop() {
+  function stop({ preserveQueue = false } = {}) {
+    if (!preserveQueue && (_restored.length || _items.some(item => item.persist)
+        || _dispatch?.item.persist || _dispatch?.item.restored)) {
+      _trySaveQueue({ items: [], restored: [], dispatch: null });
+    }
+    _restored = [];
     _clearRescueTimer();
     _clearPollTimer();
     _clearEscTimer();

@@ -902,3 +902,55 @@ describe('native PTY queue factory isolation', () => {
     } finally { queue.stop(); }
   });
 });
+
+
+describe('ordinary PTY queue recovery', () => {
+  it('parks recovered prompts until explicitly sent and preserves an interrupted write across a session reset', () => {
+    const { calls, deps, state } = makeDeps();
+    const writes = [];
+    const recovered = { id: 'q_started_abcd', text: 'recover me', ts: 10, restored: true };
+    let anchor = A;
+    deps.currentAnchor = () => anchor;
+    deps.queueStore = {
+      recover: () => [recovered],
+      save: (items, dispatch, writing) => writes.push({ items, dispatch, writing }),
+    };
+    cq.initChatQueue(deps);
+    cq.onTurnEnd();
+    assert.deepEqual(calls.seq, []);
+    assert.deepEqual(cq.getSnapshot(B), []);
+    assert.equal(cq.sendNow(recovered.id, B), false);
+    assert.deepEqual(cq.getSnapshot(A), [{ ...recovered, status: 'queued', anchor: PUBLIC_A }]);
+
+    state.holdSeq = true;
+    assert.equal(cq.sendNow(recovered.id, A), true);
+    assert.deepEqual(calls.seq, [pasteOf('recover me')]);
+    assert.deepEqual(writes.at(-1), { items: [], dispatch: { ...recovered, anchor: PUBLIC_A }, writing: true });
+    anchor = { ...A, sessionId: 'previous-dispatch-retired' };
+    cq.clear();
+    state.pendingComplete(false);
+    assert.deepEqual(cq.getSnapshot(anchor), [{ ...recovered, restoredUncertain: true, status: 'queued', anchor }]);
+    cq.onTurnEnd();
+    assert.equal(calls.seq.length, 1, 'the uncertain dispatch cannot be replayed');
+    assert.equal(cq.remove(recovered.id, anchor), true);
+    assert.deepEqual(writes.at(-1), { items: [], dispatch: null, writing: false });
+  });
+
+  it('persists browser prompts before acknowledgment, excludes scheduled prompts and keeps the store on update shutdown', () => {
+    const { calls, deps, state } = makeDeps();
+    const writes = [];
+    state.streaming = true;
+    deps.queueStore = {
+      recover: () => [],
+      save: (items, dispatch, writing) => writes.push({ items, dispatch, writing }),
+    };
+    cq.initChatQueue(deps);
+    const browser = cq.enqueue('browser prompt', A, 'request');
+    assert.deepEqual(writes.at(-1), { items: [browser], dispatch: null, writing: false });
+    cq.enqueue('scheduled prompt', { ...A, strictAnchor: true });
+    assert.equal(writes.length, 1);
+    cq.stop({ preserveQueue: true });
+    assert.equal(writes.length, 1);
+    assert.deepEqual(calls.seq, []);
+  });
+});

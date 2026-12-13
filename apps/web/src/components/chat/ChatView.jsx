@@ -3041,7 +3041,7 @@ class ChatView extends React.Component {
         } else {
           if (!msg.requestId && !msg.id) return;
           this._restoreRejectedPtyQueue(msg);
-          if (msg.reason === 'full' || msg.reason === 'target-gone' || msg.requestId) {
+          if (msg.reason === 'full' || msg.reason === 'target-gone' || msg.reason === 'storage' || msg.requestId) {
             message.warning(t(msg.reason === 'full' ? 'ui.chatInput.queueFull'
               : msg.reason === 'target-gone' ? 'ui.chatInput.queueTargetGone' : 'ui.sendFailed'));
           }

@@ -62,6 +62,7 @@ import { getGitDiffs, getUnpushedCommits, isValidCommitHash, isSafeRelativePath,
 import { getGitWorkingTreeLineStats } from './lib/git-change-stats.js';
 import { parseCodexInvocation } from "@cxv/core/cli-args";
 import { createPtyChatQueue } from './server/lib/pty-chat-queue.js';
+import { createWorkspaceQueueStore } from './lib/workspace-queue-store.js';
 import { createPtyWorkspaceRegistry } from './lib/pty-workspaces.js';
 import { CONTEXT_WINDOW_FILE, buildContextWindowEvent } from './lib/context-watcher.js';
 import { contextUsageForEntry, nativeContextWindow, sumUsageContextTokens } from "@cxv/core/context-rules";
@@ -881,13 +882,20 @@ const sdkManager = isSdkMode ? await import('./lib/sdk-manager.js') : null;
 const sdkBootCwd = resolve(process.env.CXV_PROJECT_DIR || process.cwd());
 
 let ptyWorkspaces = null;
+let ptyQueueLogDir = null;
+let ptyRestartPending = false;
 const ptyQueues = new Map();
-function stopPtyQueue(key) {
+export function markPtyQueueRestart() { ptyRestartPending = true; }
+function stopPtyQueue(key, preserveQueue = false) {
   const record = ptyQueues.get(key);
   if (!record) return;
-  ptyQueues.delete(key); record.removeExit?.(); record.queue.stop();
+  ptyQueues.delete(key);
+  record.removeExit?.();
+  record.queue.stop({ preserveQueue });
 }
-function stopPtyQueues() { for (const key of [...ptyQueues.keys()]) stopPtyQueue(key); }
+function stopPtyQueues(preserveQueue = false) {
+  for (const key of [...ptyQueues.keys()]) stopPtyQueue(key, preserveQueue);
+}
 function ptyQueueFor(scope) {
   if (!scope || !ptyWorkspaces) return null;
   const key = scope.instanceKey;
@@ -912,6 +920,11 @@ function ptyQueueFor(scope) {
       return pty.writeToPtySequential(chunks, done, options);
     };
     const queue = createPtyChatQueue({
+      queueStore: ptyQueueLogDir ? createWorkspaceQueueStore(ptyQueueLogDir, scope.cwd, 'pty') : null,
+      currentAnchor: () => {
+        const current = anchor();
+        return inputState().connected === true ? current : { ...current, sessionId: null };
+      },
       getPtyKind: () => inputState().connected === true && currentSession() && !pty.getPtyState().recovering
         ? pty.getPtyState().kind : null,
       isStreaming: () => inputState().active !== false || ptyLoopActive(scope),
@@ -925,22 +938,32 @@ function ptyQueueFor(scope) {
       broadcastWs: (message, item) => broadcastWsMessage({ ...message, ...scope, sessionId: currentSession(),
         ...(message.type === 'queue-rejected' && item ? { text: item.text } : {}) }),
     });
-    record = { queue, lastSession: currentSession(), removeExit: pty.onPtyExit(() => { stopPtyQueue(key); clearEditorSessions(key); }) };
+    record = { queue, lastSession: currentSession(), removeExit: pty.onPtyExit(() => {
+      stopPtyQueue(key, ptyRestartPending);
+      clearEditorSessions(key);
+    }) };
     ptyQueues.set(key, record);
   }
   const sid = currentSession();
-  if (record.lastSession && sid !== record.lastSession) record.queue.clear();
+  if (record.lastSession && sid !== record.lastSession) {
+    try { record.queue.clear(); }
+    catch (error) {
+      reportSwallowed('chat-queue.scope-clear', error);
+      return null;
+    }
+  }
   record.lastSession = sid;
   return { queue: record.queue, anchor: anchor(), ready: inputState().connected === true && !!sid };
 }
 
 
 // Trusted bootstrap only; executable/environment/runtime never come from HTTP.
-export function configurePtyWorkspaces({ boot, launch = null }) {
+export function configurePtyWorkspaces({ boot, launch = null, queueLogDir = null }) {
   if (isSdkMode || ptyWorkspaces) throw new Error('PTY workspaces already configured or unavailable');
   const registry = createPtyWorkspaceRegistry({ launch });
   registry.adopt({ ...boot, boot: true });
   ptyWorkspaces = registry;
+  ptyQueueLogDir = queueLogDir;
   return registry;
 }
 
@@ -6430,14 +6453,24 @@ async function setupTerminalWebSocket(httpServer) {
               if (!ready || !getPtyState().running || getPtyState().kind !== 'codex') {
                 safeSend({ type: 'queue-rejected', reason: 'unavailable', requestId: msg.requestId, ...ws.cxvPtySession }); return;
               }
-              const item = queue.enqueue(msg.text, anchor, msg.requestId);
-              safeSend({ type: item ? 'queue-message-accepted' : 'queue-rejected', requestId: msg.requestId,
-                ...(item ? { id: item.id } : { reason: 'full' }), ...ws.cxvPtySession });
+              try {
+                const item = queue.enqueue(msg.text, anchor, msg.requestId);
+                safeSend({ type: item ? 'queue-message-accepted' : 'queue-rejected', requestId: msg.requestId,
+                  ...(item ? { id: item.id } : { reason: 'full' }), ...ws.cxvPtySession });
+              } catch (error) {
+                if (error.code !== 'PTY_QUEUE_STORAGE') throw error;
+                safeSend({ type: 'queue-rejected', reason: 'storage', requestId: msg.requestId, ...ws.cxvPtySession });
+              }
             } else if (msg.type === 'queue-clear') queue.clear();
             else if (msg.type === 'queue-suppress') queue.suppressNextDrain();
             else if (typeof msg.id === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(msg.id)) {
-              if (msg.type === 'queue-remove') queue.remove(msg.id, anchor);
-              else queue.sendNow(msg.id, anchor);
+              try {
+                if (msg.type === 'queue-remove') queue.remove(msg.id, anchor);
+                else queue.sendNow(msg.id, anchor);
+              } catch (error) {
+                if (error.code !== 'PTY_QUEUE_STORAGE') throw error;
+                safeSend({ type: 'queue-rejected', reason: 'storage', id: msg.id, ...ws.cxvPtySession });
+              }
             }
             return;
           }
@@ -6850,7 +6883,7 @@ async function _doStop(deadlineAt) {
   try { await waitWithTimeout(() => runParallelHook('serverStopping'), Math.min(3000, remaining()), 'serverStopping hooks'); } catch { }
   pluginRoutes = [];
   for (const id of pendingCodexAsks.keys()) removePendingCodexAsk(id);
-  stopPtyQueues();
+  stopPtyQueues(ptyRestartPending);
   clearEditorSessions();
   const scratchShutdown = shutdownScratchPtys();
   // Keep its rejection observed while main workspaces shut down in parallel.

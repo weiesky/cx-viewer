@@ -1,32 +1,40 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { createSdkQueueStore } from '../lib/sdk-queue-store.js';
+import { createWorkspaceQueueStore } from '../lib/workspace-queue-store.js';
 import {
   getSdkQueueState, initSdkSession, removeSdkQueuedMessage, sendSdkQueuedNow, sendUserMessage, stopSession,
 } from '../lib/sdk-manager.js';
 
-test('an interrupted owner transfers its queue atomically and marks only the writing prompt uncertain', { timeout: 10000 }, async () => {
-  const root = mkdtempSync(join(tmpdir(), 'cxv-sdk-queue-recovery-'));
+test('interrupted owners transfer queues atomically and mark only the writing prompt uncertain', async (t) => {
+  for (const mode of ['sdk', 'pty']) {
+    await t.test(mode, { timeout: 10000 }, () => assertOwnerRecovery(mode));
+  }
+});
+
+async function assertOwnerRecovery(mode) {
+  const root = mkdtempSync(join(tmpdir(), 'cxv-queue-recovery-'));
   const cwd = join(root, 'one', 'same');
-  const key = 'cxv-' + '1'.repeat(32);
-  const target = createSdkQueueStore(root, cwd, key);
-  const items = ['unsubmitted', 'possibly submitted'].map(text => ({ id: randomUUID(), text, ts: Date.now() }));
-  const moduleUrl = new URL('../lib/sdk-queue-store.js', import.meta.url);
+  const key = 'cxv-' + createHash('sha256').update(cwd).digest('hex').slice(0, 32);
+  const target = createWorkspaceQueueStore(root, cwd, mode);
+  const items = ['unsubmitted', 'possibly submitted'].map((text, index) => ({
+    id: mode === 'sdk' ? randomUUID() : `q_test_${index}`, text, ts: Date.now(),
+  }));
+  const moduleUrl = new URL('../lib/workspace-queue-store.js', import.meta.url);
   const script = `
-    import { createSdkQueueStore } from ${JSON.stringify(moduleUrl.href)};
-    const [root, cwd, key, unsent, writing] = JSON.parse(process.argv[1]);
-    createSdkQueueStore(root, cwd, key).save([unsent], writing, true);
+    import { createWorkspaceQueueStore } from ${JSON.stringify(moduleUrl.href)};
+    const [root, cwd, mode, unsent, writing] = JSON.parse(process.argv[1]);
+    createWorkspaceQueueStore(root, cwd, mode).save([unsent], writing, true);
     console.log('ready');
     setInterval(() => {}, 1000);
   `;
-  const child = spawn(process.execPath, ['--input-type=module', '-e', script, JSON.stringify([root, cwd, key, ...items])],
+  const child = spawn(process.execPath, ['--input-type=module', '-e', script, JSON.stringify([root, cwd, mode, ...items])],
     { stdio: ['ignore', 'pipe', 'inherit'] });
   const exited = once(child, 'exit');
   try {
@@ -38,13 +46,14 @@ test('an interrupted owner transfers its queue atomically and marks only the wri
     assert.equal(child.kill('SIGKILL'), true);
     await exited;
 
-    const sibling = createSdkQueueStore(root, join(root, 'two', 'same'), 'cxv-' + '2'.repeat(32));
+    const sibling = createWorkspaceQueueStore(root, join(root, 'two', 'same'), mode);
     assert.deepEqual(sibling.recover(), []);
+    assert.deepEqual(createWorkspaceQueueStore(root, cwd, mode === 'sdk' ? 'pty' : 'sdk').recover(), []);
     assert.deepEqual(target.recover(), [
       { ...items[0], restored: true },
       { ...items[1], restored: true, restoredUncertain: true },
     ]);
-    const file = join(root, `.sdk-queue-${key}.json`);
+    const file = join(root, `.${mode}-queue-${key}.json`);
     const saved = JSON.parse(readFileSync(file, 'utf8'));
     assert.deepEqual(saved.owners.map(owner => owner.pid), [process.pid]);
     assert.deepEqual(target.recover(), [], 'the same owner does not adopt the prompts twice');
@@ -55,7 +64,7 @@ test('an interrupted owner transfers its queue atomically and marks only the wri
     await exited;
     rmSync(root, { recursive: true, force: true });
   }
-});
+}
 
 
 test('SDK restart parks browser prompts without replay or cross-workspace delivery', { timeout: 15000 }, async () => {
