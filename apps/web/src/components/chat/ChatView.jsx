@@ -900,7 +900,9 @@ class ChatView extends React.Component {
       // conversation switch instead of draining an old deferred submission.
       this._clearDeferSend();
       if (this.state.stopOptimistic) this._clearStopOptimistic();
-      if (this.state.pendingInputs.length || this.state.sdkQueuedInputs.length) this.setState({ pendingInputs: [], sdkQueuedInputs: [], optimisticQueueMessages: [] });
+      if (this.state.pendingInputs.length || this.state.sdkQueuedInputs.length) this.setState(prev => ({
+        pendingInputs: [], sdkQueuedInputs: prev.sdkQueuedInputs.filter(item => item.restored), optimisticQueueMessages: [],
+      }));
       return;
     }
     if (prevProps.mainAgentSessions !== this.props.mainAgentSessions
@@ -3568,8 +3570,14 @@ class ChatView extends React.Component {
   };
 
   _renderQueueBubbles = () => this._queueInputs().map(item => (
-    <div className={`${styles.queueBubble} ${item.status === 'dispatching' ? styles.queueBubbleDispatching : ''}`}
+    <div className={`${styles.queueBubble} ${item.status === 'dispatching' ? styles.queueBubbleDispatching : ''} ${item.restored ? styles.queueBubbleRestored : ''}`}
       key={item.id} title={item.text} aria-busy={item.status === 'dispatching'}>
+      {item.restored && (
+        <span
+          className={`${styles.queueBubbleRestoredChip} ${item.restoredUncertain ? styles.queueBubbleRestoredUncertain : ''}`}
+          title={t(item.restoredUncertain ? 'ui.chatInput.queueRestoredUncertain' : 'ui.chatInput.queueRestored')}
+        >{t(item.restoredUncertain ? 'ui.chatInput.queueRestoredUncertain' : 'ui.chatInput.queueRestored')}</span>
+      )}
       <span className={styles.queueBubbleText}>{item.text}</span>
       <button type="button" className={styles.queueBubbleRemove}
         aria-label={t('ui.chatInput.queueRemove')} title={t('ui.chatInput.queueRemove')}
@@ -3710,6 +3718,7 @@ class ChatView extends React.Component {
     if (!item || item.status === 'dispatching' || !this.props.sdkMode || this.props.isLocalLog || this.props.sessionUpperBoundTs != null) return;
     if (!sendTerminalSocketMessage(this._inputWs, { type: 'sdk-queue-send-now', id })) { message.error(t('ui.sendFailed')); return; }
     this._clearSdkErrors();
+    if (item.restored) return;
     const counts = captureOptimisticQueueTextCounts(this.props.mainAgentSessions || []);
     const optimistic = { id, text: item.text, ts: item.ts || Date.now(), sentAt: Date.now(),
       baselineTextCount: counts[item.text] || 0, epoch: this.state.sdkQueueEpoch, ...this._queueViewScope() };
@@ -4713,7 +4722,7 @@ class ChatView extends React.Component {
         sdkMode={this.props.sdkMode}
         sdkModel={this.props.sdkModel}
         sdkReasoningEffort={this.props.sdkReasoningEffort} sdkServiceTier={this.props.sdkServiceTier}
-        sdkBusy={this.props.isStreaming || this.state.sdkQueuedInputs.length > 0}
+        sdkBusy={this.props.isStreaming || this.state.sdkQueuedInputs.some(item => !item.restored || item.status === 'dispatching')}
         onOpenProxyModal={() => this.setState({ proxyModalVisible: true })}
       />
     ) : null;

@@ -6380,6 +6380,7 @@ async function setupTerminalWebSocket(httpServer) {
               if (typeof msg.text !== 'string' || !msg.text.trim()) throw new Error('SDK message text is required');
               await (_sdkSendUserMessage || sdkManager.sendUserMessage)(msg.text, anchor, {
                 requestId,
+                browserPrompt: msg.type === 'sdk-user-message',
                 onAccepted: result => {
                   if (requestId) safeSend({ type: 'sdk-message-accepted', requestId,
                     queued: result.queued, queueId: result.id || null,

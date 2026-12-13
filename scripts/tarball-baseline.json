@@ -506,6 +506,7 @@
   "lib/sdk-exec-runner.mjs",
   "lib/sdk-exec-transport.js",
   "lib/sdk-manager.js",
+  "lib/sdk-queue-store.js",
   "lib/sdk-model-catalog.js",
   "lib/sdk-plan-usage.js",
   "lib/sdk-resume-history.js",
