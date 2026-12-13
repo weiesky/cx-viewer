@@ -1,6 +1,26 @@
 // 客户端专用的i18n文件
 
 const i18nData = {
+  "ui.projectStats.cumulative": {
+    "zh": "历史累计",
+    "en": "All-time",
+    "zh-TW": "歷史累計",
+    "ko": "전체 누적",
+    "ja": "全期間累計",
+    "de": "Gesamtsumme",
+    "es": "Acumulado histórico",
+    "fr": "Cumul historique",
+    "it": "Totale storico",
+    "da": "Samlet historik",
+    "pl": "Cały okres",
+    "ru": "За всё время",
+    "ar": "الإجمالي التراكمي",
+    "no": "Samlet historikk",
+    "pt-BR": "Acumulado total",
+    "th": "สะสมทั้งหมด",
+    "tr": "Tüm zamanlar",
+    "uk": "За весь час"
+  },
   "ui.projectTabs.running": {
     "zh": "工作进行中", "en": "Working…", "zh-TW": "工作進行中",
     "ko": "작업 진행 중", "ja": "処理中", "de": "Arbeit läuft",
