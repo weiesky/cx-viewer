@@ -1039,8 +1039,8 @@ function createSdkSession(instanceKey, queueStore = null) {
       if (!compact) _startAgentLoop();
       for await (const event of streamed.events) {
         if (generation !== _sessionGeneration) break;
-        // App Server emits thread.started before turn/start has returned.
-        if (!(queuedItem?.persist || queuedItem?.restored) || event.type !== 'thread.started') {
+        // A thread ID or startup diagnostic does not confirm receipt of the prompt.
+        if (!(queuedItem?.persist || queuedItem?.restored) || event.type === 'turn.started') {
           _settleQueueDispatch(queuedItem, true);
         }
         _processEvent(event);
