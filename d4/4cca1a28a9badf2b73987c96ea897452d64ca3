@@ -1,0 +1,23 @@
+AGENTS.md
+  s_ce9e87f1df739f::t_952accd8295dbf 30
+cc-viewer-alignment/cc-viewer-alignment-commit-ledger.md
+  s_ce9e87f1df739f::t_6495ec910b219a 3-4
+cc-viewer-alignment/upstream-delta-plan-2026-12-13.md
+  s_ce9e87f1df739f::t_c24b4341d6aa9b 184-191
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d44cca1a28a9badf2b73987c96ea897452d64ca3",
+  "prompts": {},
+  "sessions": {
+    "s_ce9e87f1df739f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26bcf-a38e-7072-80a3-b85e54949344",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  }
+}
