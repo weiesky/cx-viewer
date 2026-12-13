@@ -68,6 +68,7 @@ apps/web/tests/agent-loop-model.test.js
   "trace_turns": {
     "t_1a8fbc53e41a80": 6,
     "t_382222c8d7e269": 6,
+    "t_56a06d372c4008": 6,
     "t_b2966cafa73f7b": 6,
     "t_f30a4903c0594c": 6
   }
