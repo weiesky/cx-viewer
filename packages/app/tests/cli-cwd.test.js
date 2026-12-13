@@ -68,3 +68,13 @@ test('--cwd rejects a link that resolves to the filesystem root', t => {
   assert.equal(result.status, 1, result.error?.message);
   assert.match(result.stderr, /filesystem root/);
 });
+
+
+test('run without a separator passes --cwd to the wrapped command', t => {
+  const { cwd, run } = fixture(t);
+  writeFileSync(join(cwd, 'child.cjs'), 'console.log(JSON.stringify(process.argv.slice(2)));');
+  const result = run('run', process.execPath, 'child.cjs', '--cwd', 'wrapped');
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout), ['--cwd', 'wrapped']);
+  assert.equal(existsSync(join(cwd, 'wrapped')), false);
+});

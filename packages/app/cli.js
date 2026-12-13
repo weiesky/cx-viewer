@@ -23,9 +23,10 @@ import {
   resolveJavascriptLauncher,
 } from './lib/logger-install.js';
 
-// A literal -- belongs to the wrapped tool or Codex prompt.
+// Only Viewer arguments precede the wrapped command or a literal --.
 const args = process.argv.slice(2);
-const separator = args.indexOf('--');
+const separator = args.findIndex((arg, index) => arg === '--'
+  || (arg === 'run' && (index === 0 || (index === 2 && args[0] === '--cwd'))));
 const cwdIndex = args.slice(0, separator === -1 ? args.length : separator).indexOf('--cwd');
 if (cwdIndex !== -1) {
   const value = args[cwdIndex + 1];
