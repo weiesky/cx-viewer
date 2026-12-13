@@ -9,7 +9,7 @@ import { createServer } from 'node:http';
 const isolatedConfig = await mkdtemp(join(tmpdir(), 'cxv-update-config-'));
 process.env.CODEX_HOME = isolatedConfig;
 after(() => rm(isolatedConfig, { recursive: true, force: true }));
-const { UpdateJob, buildNpmInstallCommand, downloadRelease, resolveNpmInstallRoot, verifyDigest, runInstallProcess, installStagedUpdate, UPDATE_STATE_FILE } = await import('../lib/update-job.js');
+const { UpdateJob, buildNpmInstallCommand, downloadRelease, resolveNpmInstallRoot, verifyDigest, runInstallProcess, installStagedUpdate, UPDATE_STATE_FILE, RESTART_READY_FILE } = await import('../lib/update-job.js');
 const { getCurrentVersion } = await import('../lib/updater.js');
 
 const VERSION = getCurrentVersion().split('.').map(Number).map((part, i) => i === 2 ? part + 1 : part).join('.');
@@ -133,6 +133,14 @@ describe('update-job release verification', () => {
 });
 
 describe('UpdateJob state machine', () => {
+  it('orders update snapshots even when several transitions share a millisecond', (t) => {
+    t.mock.method(Date, 'now', () => 1000);
+    const job = new UpdateJob({ disableRestore: true });
+    job.setState({ status: 'downloading' });
+    const early = job.getState();
+    job.setState({ status: 'error' });
+    assert.ok(job.getState().updatedAt > early.updatedAt);
+  });
   it('checks, reports byte progress and stages a verified download without mutating the live package', async (t) => {
     const content = Buffer.from('package');
     const root = await fakeRoot(t);
@@ -156,6 +164,26 @@ describe('UpdateJob state machine', () => {
     assert.equal(staged.version, VERSION);
     assert.equal(staged.root, await realpath(root));
     assert.equal(job.getState().version, VERSION);
+  });
+  it('requires explicit force around a running peer and keeps verifying the download', async (t) => {
+    const root = await fakeRoot(t);
+    const bytes = Buffer.from('verified package');
+    let probes = 0;
+    let downloads = 0;
+    const job = new UpdateJob({ disableRestore: true, resolveRootImpl: () => root,
+      hasOtherInstanceImpl: async () => { probes++; return true; },
+      fetchImpl: async () => { downloads++; return response(bytes); },
+    });
+    job.setState({ status: 'available', version: VERSION, release: release(bytes) });
+    assert.equal((await job.start({ force: 'true' })).errorCode, 'another_instance');
+    assert.equal(downloads, 0);
+    assert.equal((await job.start({ force: true })).status, 'restart_required');
+    assert.equal(job.getState().errorCode, null);
+    assert.equal(probes, 1);
+    assert.equal(downloads, 1);
+    const pending = JSON.parse(await readFile(UPDATE_STATE_FILE, 'utf8'));
+    assert.deepEqual(await readFile(pending.tarballPath), bytes);
+    t.after(() => Promise.all([rm(UPDATE_STATE_FILE, { force: true }), rm(pending.tarballPath, { force: true })]));
   });
   it('locks before asynchronous preparation and rejects duplicate starts', async (t) => {
     let resolveRoot;
@@ -249,9 +277,20 @@ describe('UpdateJob state machine', () => {
    t.after(() => { child.kill(); });
    await mkdir(dirname(UPDATE_STATE_FILE), { recursive: true });
    await writeFile(UPDATE_STATE_FILE, JSON.stringify({ version: VERSION, tarballPath: '/unused', root: '/unused', pid: child.pid }));
-   assert.equal(new UpdateJob().getState().errorCode, 'another_instance');
+   const root = await fakeRoot(t);
+   const job = new UpdateJob({ resolveRootImpl: () => root,
+     downloadImpl: async () => assert.fail('a staged update already has a live owner') });
+   assert.equal(job.getState().errorCode, 'update_owned');
+   job.setState({ status: 'available', version: VERSION, release: release(Buffer.from('package')) });
+   assert.equal((await job.start({ force: true })).errorCode, 'update_owned');
    assert.equal(JSON.parse(await readFile(UPDATE_STATE_FILE)).pid, child.pid);
-   await rm(UPDATE_STATE_FILE);
+
+   const formerOwner = 99999999;
+   await writeFile(UPDATE_STATE_FILE, JSON.stringify({ version: VERSION, tarballPath: '/unused', root, pid: formerOwner }));
+   await writeFile(RESTART_READY_FILE, JSON.stringify({ ownerPid: formerOwner, version: VERSION, pid: child.pid }));
+   t.after(() => Promise.all([rm(UPDATE_STATE_FILE, { force: true }), rm(RESTART_READY_FILE, { force: true })]));
+   assert.equal((await job.start({ force: true })).errorCode, 'update_owned');
+   assert.equal(JSON.parse(await readFile(UPDATE_STATE_FILE)).pid, formerOwner);
  });
  it('installs and verifies a synthetic package using real offline npm in an owned prefix', async (t) => {
    const { execFileSync } = await import('node:child_process');

@@ -24,6 +24,7 @@ import { apiUrl } from './utils/apiUrl';
 import UpdateModal from './components/update/UpdateModal';
 import RestartOverlay from './components/update/RestartOverlay';
 import { restartPollDecision } from './utils/updateProgress';
+import { sdkWorkspacePageUrl } from './utils/sdkWorkspaceNavigation';
 import { reportSwallowed } from './utils/errorReport';
 import { BLUR_MASK_STYLE } from './utils/modalMask';
 import { getLatestSessionByActivity } from './utils/sessionManager';
@@ -90,10 +91,12 @@ class App extends AppBase {
 
   _applyUpdateJob = (data) => {
     if (!data?.status) return;
-    if (data.updatedAt && this.state.updateJob?.updatedAt && data.updatedAt < this.state.updateJob.updatedAt) return;
-    const patch = { updateJob: data };
-    if (data.status === 'latest' || data.status === 'available') patch.updateInfo = data.status === 'latest' ? null : { type: 'major', version: data.version };
-    this.setState(patch);
+    this.setState(previous => {
+      if (data.updatedAt && previous.updateJob?.updatedAt && data.updatedAt < previous.updateJob.updatedAt) return null;
+      const patch = { updateJob: data };
+      if (data.status === 'latest' || data.status === 'available') patch.updateInfo = data.status === 'latest' ? null : { type: 'major', version: data.version };
+      return patch;
+    });
   };
 
   checkUpdate = async () => {
@@ -105,18 +108,33 @@ class App extends AppBase {
     } catch (err) { this.setState({ updateJob: { status: 'error', error: err.message } }); }
   };
 
-  startUpdate = async () => {
-    this.setState({ updateJob: { ...this.state.updateJob, status: this.state.updateJob.version ? 'downloading' : 'checking', error: null } });
+  startUpdate = async ({ force = false } = {}) => {
+    this.setState({ updateJob: { ...this.state.updateJob, status: this.state.updateJob.version ? 'downloading' : 'checking', error: null, errorCode: null } });
     try {
-      const res = await fetch(apiUrl('/api/update/start'), { method: 'POST' });
+      const res = await fetch(apiUrl('/api/update/start'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ force }),
+      });
       const data = await res.json();
       this._applyUpdateJob(res.ok ? data : { status: 'error', error: data.error || `HTTP ${res.status}`, errorCode: data.errorCode || data.code });
     } catch (err) { this.setState({ updateJob: { status: 'error', error: err.message } }); }
   };
 
   restartForUpdate = async () => {
+    const { updateProcessId, updateJob: { version: targetVersion } } = this.state;
+    const instance = new URLSearchParams(window.location.search).get('instance');
+    const readWorkspaces = async () => {
+      try {
+        const response = await fetch(apiUrl('/api/workspaces'), { cache: 'no-store', signal: AbortSignal.timeout(3000) });
+        const data = response.ok ? await response.json() : null;
+        return Array.isArray(data?.sessions) ? data.sessions : null;
+      } catch { return null; }
+    };
     this.setState({ restarting: true, restartError: null, restartOverlaySlow: false });
     try {
+      const cwd = instance ? (await readWorkspaces())?.find(session => session.instanceKey === instance)?.cwd : null;
+      if (this._unmounted) return;
       const res = await fetch(apiUrl('/api/update/restart'), { method: 'POST' });
       if (this._unmounted) return;
       if (!res.ok) {
@@ -134,8 +152,19 @@ class App extends AppBase {
         try {
           const info = await fetch(apiUrl('/api/version-info'), { cache: 'no-store', signal: AbortSignal.timeout(3000) }).then(r => r.ok ? r.json() : null);
           if (this._unmounted) return;
-          const decision = restartPollDecision({ info, previousProcessId: this.state.updateProcessId, targetVersion: this.state.updateJob.version });
-          if (decision === 'reload') { window.location.reload(); return; }
+          const decision = restartPollDecision({ info, previousProcessId: updateProcessId, targetVersion });
+          if (decision === 'reload') {
+            if (!instance) { window.location.reload(); return; }
+            const sessions = cwd ? await readWorkspaces() : [];
+            if (this._unmounted) return;
+            if (!sessions) continue; // The new server may be listening before its PTY registry starts.
+            const matches = sessions.filter(session => session.cwd === cwd);
+            const nextInstance = matches.length === 1 ? matches[0].instanceKey : null;
+            const target = sdkWorkspacePageUrl(window.location.href, nextInstance, { preserveLogfile: this._isLocalLog });
+            if (target !== window.location.href) window.history.replaceState(null, '', target);
+            window.location.reload();
+            return;
+          }
           if (decision === 'restored') {
             try {
               const stateRes = await fetch(apiUrl('/api/update/status'), { signal: AbortSignal.timeout(3000) });

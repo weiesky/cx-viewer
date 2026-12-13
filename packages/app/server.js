@@ -1976,7 +1976,8 @@ async function handleViewerRequest(req, res) {
   if (updateRoute) {
     await updateRoute.handler(req, res, parsedUrl, isTargetFileAdmin && originAllowed, {
       updateJob, restartProcess: version => _restartHandler(version),
-      canRestartProcess: typeof _restartHandler === 'function', isRuntimeStopping: _viewerStopping,
+      canRestartProcess: typeof _restartHandler === 'function', readBody: readStrictUtf8JsonBody,
+      get isRuntimeStopping() { return _viewerStopping; },
     });
     return;
   }
