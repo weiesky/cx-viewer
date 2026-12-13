@@ -235,6 +235,11 @@ export function createSdkAppServerTransport({ cwd, instanceKey, codexPath, codex
       if (typeof p.item?.id !== 'string' || typeof p.item.type !== 'string') throw new Error('Invalid App Server item');
       const raw = { ...run.items.get(p.item.id), ...p.item }; run.items.set(raw.id, raw);
       const item = normalizeAppServerItem(raw);
+      if (frame.method === 'item/started' && !run.itemStarts.has(raw.id)) run.itemStarts.set(raw.id, Date.now());
+      const startMs = run.itemStarts.get(raw.id);
+      if (item && frame.method === 'item/completed' && startMs != null) {
+        item.timeline = { startMs, endMs: Math.max(startMs, Date.now()) };
+      }
       if (item) push(run, { type: frame.method === 'item/completed' ? 'item.completed' : 'item.updated', item });
       if (frame.method === 'item/completed') {
         run.completed.add(raw.id);
@@ -454,7 +459,7 @@ export function createSdkAppServerTransport({ cwd, instanceKey, codexPath, codex
       try { signal?.throwIfAborted(); await initialize(threadId, signal); signal?.throwIfAborted(); }
       finally { starting = false; }
       const owned = client;
-      const run = { queue: [], bytes: 0, beforeStart: [], beforeBytes: 0, turnId: null, items: new Map(), completed: new Set(), signal, done: false,
+      const run = { queue: [], bytes: 0, beforeStart: [], beforeBytes: 0, turnId: null, items: new Map(), itemStarts: new Map(), completed: new Set(), signal, done: false,
         activitySeq: 0, started: false, idle: false, probeFailures: 0, compact, compacted: false };
       active = run;
       const interrupt = () => {
