@@ -1,0 +1,41 @@
+packages/app/server.js
+  s_ce9e87f1df739f::t_33e2ef48545f00 1092
+  s_ce9e87f1df739f::t_0b083a5caa2864 25,1078-1079,1083-1084,1091,1093,1106-1110,2510,3470-3476,3478-3559
+apps/web/src/AppBase.jsx
+  s_ce9e87f1df739f::t_5229ff908e0450 2606-2607,2611-2612,2638-2640,2666-2667,2673,2681,2685
+  s_ce9e87f1df739f::t_1e0c0ccd22e8db 2690
+apps/web/src/i18n.js
+  s_ce9e87f1df739f::t_5229ff908e0450 4-6
+packages/app/interceptor.js
+  s_ce9e87f1df739f::t_ddebed0c3a232a 25,179-180,608-609
+apps/web/src/components/settings/ProxyModal.jsx
+  s_ce9e87f1df739f::t_5229ff908e0450 66,110,123,127-136,140,168,181-185,189,192-195
+apps/web/src/utils/proxyProfileDisplay.js
+  s_ce9e87f1df739f::t_5229ff908e0450 32-33
+apps/web/src/components/settings/ProxyModal.module.css
+  s_ce9e87f1df739f::t_5229ff908e0450 96-104,109-127
+packages/app/lib/workspace-proxy.js
+  s_ce9e87f1df739f::t_ddebed0c3a232a 11,14,18,50-51,88-118
+packages/app/tests/workspace-proxy-api.test.js
+  s_ce9e87f1df739f::t_1e0c0ccd22e8db 23-53
+packages/app/lib/sdk-manager.js
+  s_ce9e87f1df739f::t_ddebed0c3a232a 21-22,222,244,337
+apps/web/tests/sdk-workspace-tabs.test.js
+  s_ce9e87f1df739f::t_1e0c0ccd22e8db 2916,2926,2928-2929
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c67facaf3181516898ce1aefe38859aad17365ef",
+  "prompts": {},
+  "sessions": {
+    "s_ce9e87f1df739f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26bcf-a38e-7072-80a3-b85e54949344",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  }
+}
