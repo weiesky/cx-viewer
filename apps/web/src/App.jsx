@@ -153,20 +153,18 @@ class App extends AppBase {
           const info = await fetch(apiUrl('/api/version-info'), { cache: 'no-store', signal: AbortSignal.timeout(3000) }).then(r => r.ok ? r.json() : null);
           if (this._unmounted) return;
           const decision = restartPollDecision({ info, previousProcessId: updateProcessId, targetVersion });
-          if (decision === 'reload' || (decision === 'restored' && instance && cwd)) {
+          if (decision === 'reload' || (decision === 'restored' && instance)) {
             if (!instance) { window.location.reload(); return; }
             const sessions = cwd ? await readWorkspaces() : [];
             if (this._unmounted) return;
             if (!sessions) continue;
             const matches = sessions.filter(session => session.cwd === cwd);
             const nextInstance = matches.length === 1 ? matches[0].instanceKey : null;
-            if (decision === 'reload' || nextInstance) {
-              const target = sdkWorkspacePageUrl(window.location.href, nextInstance, { preserveLogfile: this._isLocalLog });
-              if (decision === 'restored') window.history.replaceState({ cxvUpdateRestored: true }, '', target);
-              else if (target !== window.location.href) window.history.replaceState(null, '', target);
-              window.location.reload();
-              return;
-            }
+            const target = sdkWorkspacePageUrl(window.location.href, nextInstance, { preserveLogfile: this._isLocalLog });
+            if (decision === 'restored') window.history.replaceState({ cxvUpdateRestored: true }, '', target);
+            else if (target !== window.location.href) window.history.replaceState(null, '', target);
+            window.location.reload();
+            return;
           }
           if (decision === 'restored') {
             try {
@@ -211,7 +209,8 @@ class App extends AppBase {
       const historyState = { ...window.history.state };
       delete historyState.cxvUpdateRestored;
       window.history.replaceState(historyState, '');
-      void this.openUpdateModal().then(() => {
+      if (new URLSearchParams(window.location.search).get('workspaces') === '1') message.warning(t('ui.update.restartFailed'));
+      else void this.openUpdateModal().then(() => {
         if (!this._unmounted) this.setState({ restartError: t('ui.update.restartFailed') });
       });
     }
