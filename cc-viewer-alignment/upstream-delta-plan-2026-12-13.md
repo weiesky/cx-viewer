@@ -154,6 +154,8 @@
 
 真实子进程测试覆盖强制退出、未确认派发、同名目录、独立后台提示、显式发送与删除。隔离 Viewer 的 Chrome 桌面与手机视口验证两种恢复标签、无自动发送、同名隔离和队列操作。定向 56 项和全量 2,989 项通过，0 跳过，832 个预览包文件，633 个稳定包路径。[PR #28](https://github.com/weiesky/cx-viewer/pull/28) 五项 CI 通过，合并至 `0cb44ff`。[主线 CI](https://github.com/weiesky/cx-viewer/actions/runs/49061020689)
 
+另用正式打包命令和自有临时 npm prefix 验收 SDK 的真实更新交接。把 `1.2.2` 打包产物安装到临时 prefix，用同一产物打出仅修改版本字段的合成 `1.2.3` 包。按 [B12 隔离更新探针](./probes/b12-update-runtime.mjs) 的暂存布局放置包和完整性字段，通过正式 `/api/update/restart` 交给安装助手。受控 AppServer 使第一轮保持忙碌，浏览器协议收到第二条提示的入队确认后重启。已验证 npm 安装、替换进程 PID、恢复标记和显式发送一次。合成版本仅用于本地验收，原始日志及临时探针位于仓库外。普通 PTY 的包安装交接待验。
+
 ## 阶段 2 普通 PTY 队列重启恢复
 
 `3467a72` 的普通 PTY 子项 → `e5e12f2`。PTY 与 SDK 共用原子队列存储，按引擎和精确目录隔离。已恢复的提示在原生会话切换后仍可见，用户明确发送时绑定当前可用的终端。写入开始即记录可能已发送。更新重启交接保留队列，显式关闭工作区清理当前所有者。持久化沿用上游 50 条、每条 20,000 字符和 24 小时的限制，定时任务沿用独立派发。
@@ -169,3 +171,5 @@
 复核上游 `9be2579`、`c000823`、`52eb7a1` 与 `08874e8` 的压缩子项，继续沿用已选的 Codex 原生阈值和作用域。上游的归档图标已经同时用于聊天和终端设置入口。现有表单与配置优先级证据见[原生设置验收](./native-compaction-settings-2026-11-30.md)。本次验证原生阈值的实际触发，Claude 的自定义脚本、确认和倒计时、70% 提醒、900K 强制调度以及 Agent Loop 时间线各自记录。
 
 实际 Codex CLI 0.169.0 使用单独的 `CODEX_HOME`、回环 Responses 夹具，先报告 25,012 tokens。AppServer 和 exec 在 20,000 token 阈值下均请求一次压缩，后续原线程请求使用原生摘要。在 50,000 阈值下，两种传输均直接继续对话。AppServer 广播一条完成通知，exec 的 JSON 流只有线程、轮次和回复事件。本地总共 10 次模型请求。复现命令为 `node cc-viewer-alignment/probes/native-compact-execution.mjs --automatic /path/to/codex`。程序只把结果输出到标准输出。普通 PTY、用户活动实例和外部真实模型的阈值行为待验。
+
+[PR #30](https://github.com/weiesky/cx-viewer/pull/30) 五项 CI 通过，合并至 `e9522b3`。[主线 CI](https://github.com/weiesky/cx-viewer/actions/runs/49062130869)
