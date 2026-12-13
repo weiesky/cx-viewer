@@ -2913,7 +2913,7 @@ test('profile refreshes reject late reads, preserve explicit Default and send bo
   };
   const snapshot = revision => ({ profiles: [{ id: 'max', name: 'Default' }, { id: 'main', name: 'Matching', baseURL: 'https://fixture.invalid', activeModel: 'model' }],
     active: 'max', workspaceAssigned: true, defaultConfig: { origin: 'https://fixture.invalid', model: 'model' }, roles: { subagent: revision }, revision: 'catalog-' + revision,
-    workspaceRevision: 'workspace-' + revision, officialDefault: true, roleRouting: { supported: true } });
+    workspaceRevision: 'workspace-' + revision, sessionRevision: 'session-' + revision, officialDefault: true, roleRouting: { supported: true } });
   try {
     const first = app.refreshProxyProfiles({ autoMatch: true }), second = app.refreshProxyProfiles();
     pending[1](snapshot('new')); await second; pending[0](snapshot('old')); await first;
@@ -2923,7 +2923,10 @@ test('profile refreshes reject late reads, preserve explicit Default and send bo
     const late = app.refreshProxyProfiles();
     assert.equal(await app.handleProxyProfileChange({ active: 'max', profiles: app.state.proxyProfiles, roles: { subagent: 'follow' } }), true);
     assert.equal(posted[0].revision, 'catalog-explicit'); assert.equal(posted[0].workspaceRevision, 'workspace-explicit');
+    assert.equal(posted[0].sessionRevision, 'session-explicit');
     pending[3](snapshot('late')); await late; assert.equal(app.state.proxyWorkspaceRevision, 'workspace-saved'); assert.equal(app.state.proxyRoles.subagent, 'saved');
+    pending[4](snapshot('resolved')); await new Promise(resolve => setImmediate(resolve));
+    assert.equal(app.state.proxyRoles.subagent, 'resolved');
   } finally { globalThis.fetch = original; }
 });
 

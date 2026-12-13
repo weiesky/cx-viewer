@@ -8,13 +8,14 @@ import { projectArchiveDirectoryName } from './log-v2/identity.js';
 
 const ID = /^[A-Za-z0-9._-]{1,128}$/;
 const knownFiles = new Set();
+const sdkBindings = new Map();
 const revision = raw => raw === null ? '0' : createHash('sha256').update(raw).digest('hex');
 const invalid = () => Object.assign(new Error('Workspace proxy assignment is invalid or unsafe'), { status: 409 });
-function location(logDir, cwd, write = false) {
+function location(logDir, cwd, write = false, sessionPick = false) {
   let canonical = resolve(cwd);
   try { canonical = realpathSync(canonical); } catch {}
   const id = (write ? ensureProjectIdForCwd : resolveProjectIdForCwd)(logDir, canonical);
-  return join(logDir, projectArchiveDirectoryName(id), 'active-profile.json');
+  return join(logDir, projectArchiveDirectoryName(id), sessionPick ? 'session-pick.json' : 'active-profile.json');
 }
 function read(file) {
   let raw;
@@ -46,8 +47,8 @@ export function watchWorkspaceProxy(file, listener) {
 
 // The catalogue's own credential/CAS lock is always acquired before this lock.
 // A caller may keep it across catalogue persistence via commit(state).
-export function withWorkspaceProxyUpdate({ logDir, cwd, expectedRevision, activeId, roles, profiles }, commit) {
-  const file = location(logDir, cwd, true);
+export function withWorkspaceProxyUpdate({ logDir, cwd, expectedRevision, activeId, roles, profiles, sessionPick = false }, commit) {
+  const file = location(logDir, cwd, true, sessionPick);
   return withFileLockSync(`${file}.lock`, () => {
     const state = read(file);
     if (typeof expectedRevision !== 'string' || state.revision !== expectedRevision) {
@@ -83,4 +84,35 @@ export function resolveWorkspaceProxy(data, workspace, role, { officialDefault =
   if (!id || id === 'follow') return profile;
   if (id === 'max') return null;
   return data.profiles.find(p => p.id === id) || profile;
+}
+
+
+// Session picks seed a new SDK owner once. Workspace defaults and catalogue
+// reloads cannot change the selection of a running owner.
+export function seedSdkProxy(logDir, cwd, instanceKey) {
+  try {
+    const pick = read(location(logDir, cwd, false, true));
+    if (pick.revision !== '0') setSdkProxy(cwd, instanceKey, pick.activeId, pick.roles);
+  } catch (error) {
+    sdkBindings.set(instanceKey, { cwd, error });
+  }
+}
+
+export function getSdkProxy(cwd, instanceKey) {
+  const binding = sdkBindings.get(instanceKey);
+  if (binding?.cwd !== cwd) return null;
+  if (binding.error) throw binding.error;
+  return binding;
+}
+
+export function setSdkProxy(cwd, instanceKey, activeId, roles) {
+  const selection = { activeId, roles: { ...roles } };
+  sdkBindings.set(instanceKey, { cwd, ...selection, revision: revision(JSON.stringify(selection)) });
+}
+
+export function clearSdkProxy(instanceKey) { sdkBindings.delete(instanceKey); }
+
+export function persistSdkProxy({ logDir, cwd, activeId, roles, profiles }) {
+  const { revision: expectedRevision } = read(location(logDir, cwd, false, true));
+  return withWorkspaceProxyUpdate({ logDir, cwd, expectedRevision, activeId, roles, profiles, sessionPick: true });
 }

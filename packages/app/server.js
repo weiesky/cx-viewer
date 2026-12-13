@@ -22,7 +22,7 @@ import { execWithStdin } from './lib/exec-with-stdin.js';
 import { readPublicFileSync } from './lib/public-file-read.js';
 import { attachTerminalWsPing } from './lib/terminal-ws-ping.js';
 import { createProxyProfileCredentials, PROXY_CREDENTIAL_VERSION_FIELD, withProxyProfilesLock } from './lib/proxy-profile-credentials.js';
-import { readWorkspaceProxy, withWorkspaceProxyUpdate, workspaceProxyFile, watchWorkspaceProxy } from './lib/workspace-proxy.js';
+import { getSdkProxy, setSdkProxy, persistSdkProxy, readWorkspaceProxy, withWorkspaceProxyUpdate, workspaceProxyFile, watchWorkspaceProxy } from './lib/workspace-proxy.js';
 import { getWorkspaceProxyProfile } from './interceptor.js';
 import { readOriginalOpenAiBaseUrl } from './lib/codex-config.js';
 
@@ -1075,19 +1075,22 @@ const _workspaceProxyWatchers = new Map();
 function nativeRoleRouting(view) {
   const supported = view?.transport === 'appserver'
     || (view?.transport === 'pty' && ptyWorkspaces?.runtime(view.instanceKey)?.nativeProxyRoles === true);
-  return { supported, roles: ['subagent'], reason: supported ? null : 'native-thread-identity-unavailable' };
+  return { supported, roles: ['subagent'], reason: supported ? null : 'native-thread-identity-unavailable',
+    sessionScope: isSdkMode && !!view?.instanceKey };
 }
 function scopedProxyPayload(data, cwd, view) {
   const workspace = readWorkspaceProxy(LOG_DIR, cwd);
-  const active = workspace.activeId || data.active;
+  const binding = isSdkMode ? getSdkProxy(cwd, view?.instanceKey) : null;
+  const active = binding?.activeId || workspace.activeId || data.active;
   if (!data.profiles.some(p => p.id === active)) throw Object.assign(new Error('Assigned main proxy profile no longer exists'), { status: 409 });
   let officialDefault = true;
   try {
     const origin = new URL(process.env.CXV_ORIGINAL_BASE_URL || readOriginalOpenAiBaseUrl() || 'https://api.openai.com/v1').origin;
     officialDefault = origin === 'https://api.openai.com' || origin === 'https://chatgpt.com';
   } catch {}
-  return { ...data, active, roles: workspace.roles, workspaceRevision: workspace.revision,
-    workspaceAssigned: workspace.activeId !== undefined, officialDefault, roleRouting: nativeRoleRouting(view) };
+  return { ...data, active, roles: binding?.roles || workspace.roles, workspaceRevision: workspace.revision,
+    sessionRevision: binding?.revision || workspace.revision, workspaceAssigned: !!binding || workspace.activeId !== undefined,
+    officialDefault, roleRouting: nativeRoleRouting(view) };
 }
 function ensureWorkspaceProxyWatch(cwd) {
   const file = workspaceProxyFile(LOG_DIR, cwd);
@@ -1100,7 +1103,11 @@ function ensureWorkspaceProxyWatch(cwd) {
   const stop = watchWorkspaceProxy(file, () => {
     if (_stoppingPromise) return;
     if (isSdkMode) sendSdkEvent('proxy_profile', { cwd, profile: 'refresh' });
-    else sendEventToClients(ptyEventClients({ cwd }), 'proxy_profile', { profile: 'refresh' });
+    else if (ptyWorkspaces) {
+      for (const session of ptyWorkspaces.list()) {
+        if (session.cwd === cwd) sendEventToClients(ptyEventClients(session), 'proxy_profile', { profile: 'refresh' });
+      }
+    } else sendEventToClients(clients, 'proxy_profile', { profile: 'refresh' });
   });
   _workspaceProxyWatchers.set(cwd, { file, stop });
 }
@@ -2500,7 +2507,7 @@ async function handleViewerRequest(req, res) {
         return;
       }
       if (url === '/api/expert/model-prompts' && method === 'GET') {
-        const modelId = getWorkspaceProxyProfile(cwd)?.activeModel || _defaultConfig?.model || readCodexGlobalConfig().model || null;
+        const modelId = getWorkspaceProxyProfile(cwd, 'main', false, isSdkMode ? requestSdkView?.instanceKey : null)?.activeModel || _defaultConfig?.model || readCodexGlobalConfig().model || null;
         const selected = selectSystemPrompt({logDir:LOG_DIR,cwd,model:modelId});
         const matched = selected && selected.name !== 'DEFAULT' ? {name:selected.name,scope:selected.scope,mode:selected.mode} : null;
         sendJson(res, 200, {
@@ -2742,7 +2749,9 @@ async function handleViewerRequest(req, res) {
       const workspaces = getWorkspaces();
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ workspaces, workspaceMode: isWorkspaceMode && !_workspaceLaunched,
-        ...(ptyWorkspaces ? { ptyMode: true, sessions: ptyWorkspaces.list(),
+        ...(ptyWorkspaces ? { ptyMode: true, sessions: ptyWorkspaces.list().map(session => ({
+          ...session, busy: session.running && (session.busy || ptyLoopActive(session)),
+        })),
           currentInstanceKey: ptyWorkspaces.list().find(session => parsedUrl.searchParams.has('instance')
             ? session.instanceKey === parsedUrl.searchParams.get('instance') : session.active)?.instanceKey || null } : {}),
         ...(isSdkMode ? { sdkMode: true, sessions: sdkManager.listSdkSessions(),
@@ -3458,54 +3467,96 @@ async function handleViewerRequest(req, res) {
         const dir = dirname(PROFILE_PATH);
         if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
         _withProxyProfilesLock(() => {
-        // 如果 apiKey 是 mask 值（未修改），从磁盘读取原始值保留
-        const state = _readProxyProfileState();
-        const { raw: existingRaw, data: existing } = state;
-        const expectedRevision = incoming.revision;
-        const currentRevision = _proxyProfilesRevision(existingRaw);
-        if (typeof expectedRevision !== 'string' || expectedRevision !== currentRevision) {
-          sendJson(res, 409, { ok: false, error: 'Proxy profiles changed in another window or process', revision: currentRevision });
-          return;
-        }
-        const existingMap = new Map();
-        if (existing.profiles) existing.profiles.forEach(p => { if (p.apiKey) existingMap.set(p.id, p.apiKey); });
-        for (const p of incoming.profiles) {
-          if (p.apiKey && _isMasked(p.apiKey) && existingMap.has(p.id)) {
-            p.apiKey = existingMap.get(p.id);
+          const cwd = currentProjectDir(req);
+          const state = _readProxyProfileState();
+          const { raw: existingRaw, data: existing } = state;
+          const currentRevision = _proxyProfilesRevision(existingRaw);
+          if (incoming.revision !== currentRevision) {
+            sendJson(res, 409, { ok: false, error: 'Proxy profiles changed in another window or process', revision: currentRevision });
+            return;
           }
-        }
-        const modern = Object.hasOwn(incoming, 'workspaceRevision');
-        let roles = incoming.roles;
-        if (roles && typeof roles === 'object' && !Array.isArray(roles)) {
-          const stored = readWorkspaceProxy(LOG_DIR, currentProjectDir(req)).roles;
-          if (Object.entries(roles).every(([key, value]) => key === 'subagent' && value === stored.subagent)) roles = undefined;
-        }
-        if (roles !== undefined && (!modern || !nativeRoleRouting(requestSdkView).supported)) {
-          throw Object.assign(new Error('Native thread identity is required for role assignments'), { status: 409 });
-        }
-        const globalActive = incoming.profiles.some(p => p.id === existing.active) ? existing.active : 'max';
-        const validated = validateProxyProfilesDocument({ ...incoming, active: modern ? globalActive : incoming.active }, { migrateLegacy: false });
-        let backup = null;
-        if (state.document[PROXY_CREDENTIAL_VERSION_FIELD] === 1) {
-          try { backup = _proxyCredentials.readBackup().document; }
-          catch (error) { if (error.code !== 'ENOENT') throw error; }
-        }
-        let nextRaw = existingRaw;
-        const saveCatalogue = () => {
-        if (modern && JSON.stringify(validated) === JSON.stringify(existing) && !state.missing) return;
-        _proxyCredentials.save(validated, state.document, backup, stored => {
-          if (!state.missing) atomicWriteFile(`${PROFILE_PATH}.bak`, existingRaw, { mode: 0o600 });
-          nextRaw = `${JSON.stringify(stored, null, 2)}\n`;
-          atomicWriteFile(PROFILE_PATH, nextRaw, { mode: 0o600 });
-        });
-        };
-        if (modern) {
-          withWorkspaceProxyUpdate({ logDir: LOG_DIR, cwd: currentProjectDir(req), expectedRevision: incoming.workspaceRevision,
-            activeId: incoming.active, roles, profiles: validated.profiles }, saveCatalogue);
-          ensureWorkspaceProxyWatch(currentProjectDir(req));
-        } else saveCatalogue(); // Existing API clients retain the global fallback contract.
-        _loadProxyProfile();
-        sendJson(res, 200, { ok: true, ..._maskProfiles(scopedProxyPayload(validated, currentProjectDir(req), requestSdkView)), revision: _proxyProfilesRevision(nextRaw) });
+          const existingMap = new Map(existing.profiles.map(profile => [profile.id, profile.apiKey]));
+          for (const profile of incoming.profiles) {
+            if (_isMasked(profile.apiKey) && existingMap.get(profile.id)) profile.apiKey = existingMap.get(profile.id);
+          }
+          const sessionScope = incoming.scope === 'session';
+          const globalScope = incoming.scope === 'global';
+          if (incoming.scope !== undefined && !sessionScope && !globalScope) throw new TypeError('Invalid proxy scope');
+          const roleRouting = nativeRoleRouting(requestSdkView);
+          if (sessionScope && !roleRouting.sessionScope) {
+            throw Object.assign(new Error('A live SDK workspace is required for session proxy assignments'), { status: 409 });
+          }
+          const modern = Object.hasOwn(incoming, 'workspaceRevision');
+          const workspace = modern || sessionScope ? readWorkspaceProxy(LOG_DIR, cwd) : null;
+          const binding = sessionScope ? getSdkProxy(cwd, requestSdkView.instanceKey) : null;
+          if (sessionScope && incoming.sessionRevision !== (binding?.revision || workspace.revision)) {
+            throw Object.assign(new Error('Session proxy assignment changed in another window'), { status: 409 });
+          }
+          let roles = incoming.roles;
+          if (roles && typeof roles === 'object' && !Array.isArray(roles) && workspace) {
+            const stored = binding?.roles || workspace.roles;
+            if (Object.entries(roles).every(([key, value]) => key === 'subagent' && value === stored.subagent)) roles = undefined;
+          }
+          if (roles !== undefined && (globalScope || (!modern && !sessionScope) || !roleRouting.supported)) {
+            throw Object.assign(new Error('Native thread identity is required for role assignments'), { status: 409 });
+          }
+          const keepGlobal = !globalScope && (modern || sessionScope);
+          const globalActive = incoming.profiles.some(p => p.id === existing.active) ? existing.active : 'max';
+          const validated = validateProxyProfilesDocument({ ...incoming, active: keepGlobal ? globalActive : incoming.active }, { migrateLegacy: false });
+          let backup = null;
+          if (state.document[PROXY_CREDENTIAL_VERSION_FIELD] === 1) {
+            try { backup = _proxyCredentials.readBackup().document; }
+            catch (error) { if (error.code !== 'ENOENT') throw error; }
+          }
+          let nextRaw = existingRaw;
+          const saveCatalogue = () => {
+            if (modern && JSON.stringify(validated) === JSON.stringify(existing) && !state.missing) return;
+            _proxyCredentials.save(validated, state.document, backup, stored => {
+              if (!state.missing) atomicWriteFile(`${PROFILE_PATH}.bak`, existingRaw, { mode: 0o600 });
+              nextRaw = `${JSON.stringify(stored, null, 2)}\n`;
+              atomicWriteFile(PROFILE_PATH, nextRaw, { mode: 0o600 });
+            });
+          };
+          let persisted;
+          if (sessionScope) {
+            const activeId = incoming.active ?? binding?.activeId ?? workspace.activeId ?? existing.active;
+            const subagent = roles?.subagent ?? binding?.roles.subagent ?? workspace.roles.subagent;
+            const ids = new Set(validated.profiles.map(profile => profile.id));
+            if (!ids.has(activeId) || (roles !== undefined && (!roles || typeof roles !== 'object' || Array.isArray(roles)
+              || Object.keys(roles).some(key => key !== 'subagent') || (subagent !== 'follow' && !ids.has(subagent))))) {
+              throw new TypeError('Invalid session proxy assignment');
+            }
+            const nextRoles = { subagent: subagent === 'follow' || ids.has(subagent) ? subagent : 'follow' };
+            saveCatalogue();
+            setSdkProxy(cwd, requestSdkView.instanceKey, activeId, nextRoles);
+            persisted = false;
+            if (!process.env.CXV_IM_PLATFORM) {
+              try {
+                persistSdkProxy({ logDir: LOG_DIR, cwd, activeId, roles: nextRoles, profiles: validated.profiles });
+                persisted = true;
+              } catch (error) { reportSwallowed('proxy-profile.session-pick', error); }
+            }
+            sendSdkEvent('proxy_profile', { cwd, instanceKey: requestSdkView.instanceKey, profile: 'refresh' });
+          } else if (globalScope) {
+            const followGlobal = [];
+            if (isSdkMode && validated.active !== existing.active) {
+              for (const view of sdkManager.listSdkSessions()) {
+                try {
+                  const stored = readWorkspaceProxy(LOG_DIR, view.cwd);
+                  if (!getSdkProxy(view.cwd, view.instanceKey) && !stored.activeId) followGlobal.push({ ...view, roles: stored.roles });
+                } catch (error) { reportSwallowed('proxy-profile.global-owner', error); }
+              }
+            }
+            saveCatalogue();
+            for (const view of followGlobal) setSdkProxy(view.cwd, view.instanceKey, existing.active, view.roles);
+          } else if (modern) {
+            withWorkspaceProxyUpdate({ logDir: LOG_DIR, cwd, expectedRevision: incoming.workspaceRevision,
+              activeId: incoming.active, roles, profiles: validated.profiles }, saveCatalogue);
+            ensureWorkspaceProxyWatch(cwd);
+          } else saveCatalogue();
+          _loadProxyProfile();
+          sendJson(res, 200, { ok: true, ..._maskProfiles(scopedProxyPayload(validated, cwd, requestSdkView)),
+            revision: _proxyProfilesRevision(nextRaw), ...(sessionScope ? { persisted } : {}) });
         });
       } catch (error) {
         const invalid = error instanceof SyntaxError || error instanceof TypeError;
@@ -6407,6 +6458,28 @@ async function setupTerminalWebSocket(httpServer) {
               throw Object.assign(new Error('Invalid SDK message request id'), { code: 'SDK_INVALID_REQUEST_ID' });
             }
             requestId = msg.requestId;
+          }
+          if (msg.type === 'queue-edit') {
+            const validId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value);
+            if (!validId(msg.id) || !validId(msg.requestId)) return;
+            let ok = false;
+            try {
+              if (typeof msg.text === 'string' && typeof msg.previousText === 'string'
+                && consumeRate('inputBytes', Buffer.byteLength(msg.text), 2 * 1024 * 1024)) {
+                if (isSdkMode) {
+                  ok = sdkManager.editSdkQueuedMessage(msg.id, msg.text, msg.previousText, sdkActionAnchor(ws, msg));
+                } else {
+                  const owned = ws.cxvPtySession && ptyQueueFor(ws.cxvPtySession);
+                  if (owned && (msg.sessionId == null || msg.sessionId === owned.anchor.sessionId)) {
+                    ok = owned.queue.edit(msg.id, msg.text, msg.previousText, owned.anchor);
+                  }
+                }
+              }
+            } catch (error) { reportSwallowed('server.queue-edit', error); }
+            const scope = isSdkMode ? ws.cxvSdkSession : ws.cxvPtySession;
+            safeSend({ type: 'queue-edit-result', id: msg.id, requestId: msg.requestId, ok,
+              instanceKey: scope?.instanceKey });
+            return;
           }
           if (isSdkMode && (msg.type.startsWith('sdk-') || msg.type === 'perm-hook-answer' || msg.type === 'ask-auto-cancel')) {
             const anchor = sdkActionAnchor(ws, msg);

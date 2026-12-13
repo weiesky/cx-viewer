@@ -22,7 +22,7 @@ import { classifyProxyOperation, createDefaultProxyProfiles, isOAuthProxyRequest
 import { adaptChatCompletionsResponse, prepareChatCompletionsRequest } from './lib/codex-chat-adapter.js';
 import { PROFILE_PATH } from './lib/proxy-profile-path.js';
 import { createProxyProfileCredentials } from './lib/proxy-profile-credentials.js';
-import { readWorkspaceProxy, resolveWorkspaceProxy } from './lib/workspace-proxy.js';
+import { getSdkProxy, readWorkspaceProxy, resolveWorkspaceProxy } from './lib/workspace-proxy.js';
 
 
 
@@ -176,8 +176,8 @@ export function _stopProxyProfileWatchForTests() {
 
 export { _activeProfile, _defaultConfig, _loadProxyProfile, _proxyProfileLoadError, PROFILE_PATH };
 
-export function getWorkspaceProxyProfile(cwd, role = 'main', officialDefault = false) {
-  const workspace = readWorkspaceProxy(LOG_DIR, cwd);
+export function getWorkspaceProxyProfile(cwd, role = 'main', officialDefault = false, sdkInstanceKey = null) {
+  const workspace = getSdkProxy(cwd, sdkInstanceKey) || readWorkspaceProxy(LOG_DIR, cwd);
   if (workspace.revision === '0') return _activeProfile;
   if (_proxyProfileLoadError) throw new Error('Proxy catalogue is unreadable');
   return resolveWorkspaceProxy(_lastValidProxyProfiles, workspace, role, { officialDefault });
@@ -605,7 +605,8 @@ export function setupInterceptor() {
       try {
         const origin = new URL(typeof url === 'string' ? url : url.url || String(url)).origin;
         profileSnapshot = getWorkspaceProxyProfile(cwd, role,
-          origin === 'https://api.openai.com' || origin === 'https://chatgpt.com');
+          origin === 'https://api.openai.com' || origin === 'https://chatgpt.com',
+          owner?.sdkTransport === true ? owner.instanceKey : null);
       } catch {
         workspaceRouteBlocked = true;
         profileLoadErrorSnapshot = 'Workspace proxy assignment could not be loaded';

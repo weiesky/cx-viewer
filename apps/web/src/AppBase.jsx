@@ -1260,6 +1260,15 @@ class AppBase extends React.Component {
 
   loadAllHistory = () => this._loadV2History(true);
 
+  _cancelV2History() {
+    this._v2PageController?.abort();
+    this._v2PageController = null;
+    this._v2HistoryLoad = null;
+    this._v2PendingPage = null;
+    this._loadingMore = false;
+    if (!this._unmounted) this.setState({ loadingMore: false });
+  }
+
   async _loadV2History(all) {
     const archive = this._v2Archive;
     const epoch = this._v2Epoch;
@@ -1429,10 +1438,7 @@ class AppBase extends React.Component {
   async _initV2Snapshot() {
     const epoch = ++this._v2Epoch;
     this._v2SnapshotController?.abort();
-    this._v2PageController?.abort();
-    this._v2PageController = null;
-    this._loadingMore = false;
-    this._v2PendingPage = null;
+    this._cancelV2History();
     const controller = new AbortController();
     this._v2SnapshotController = controller;
     try {
@@ -1660,10 +1666,7 @@ class AppBase extends React.Component {
   _resetV2Communication() {
     this._v2Epoch++;
     this._v2SnapshotController?.abort();
-    this._v2PageController?.abort();
-    this._v2PageController = null;
-    this._loadingMore = false;
-    this._v2PendingPage = null;
+    this._cancelV2History();
     this._v2SnapshotController = null;
     this._teardownTransientLiveState();
     this._v2LiveSource?.close();
@@ -2070,10 +2073,7 @@ class AppBase extends React.Component {
     if (this._localLogES) { this._localLogES.close(); this._localLogES = null; }
     const epoch = ++this._v2Epoch;
     this._v2SnapshotController?.abort();
-    this._v2PageController?.abort();
-    this._v2PageController = null;
-    this._loadingMore = false;
-    this._v2PendingPage = null;
+    this._cancelV2History();
     const controller = new AbortController();
     this._v2SnapshotController = controller;
     this._abortColdIngest();
@@ -2603,13 +2603,13 @@ class AppBase extends React.Component {
   refreshProxyProfiles = ({ autoMatch = false } = {}) => {
     const generation = this._proxyProfileGeneration || 0;
     const sequence = this._proxyProfileReadSequence = (this._proxyProfileReadSequence || 0) + 1;
-    return fetch(apiUrl('/api/proxy-profiles'))
-      .then(res => res.json())
+    return fetch(apiUrl('/api/proxy-profiles'), { cache: 'no-store' })
+      .then(res => res.ok ? res.json() : null)
       .then(data => {
         if (this._unmounted || generation !== (this._proxyProfileGeneration || 0)
             || sequence !== this._proxyProfileReadSequence) return;
-        if (!data.profiles) return;
-        let activeId = data.active || 'max';
+        if (!data?.profiles) return;
+        const activeId = data.active || 'max';
         const dc = data.defaultConfig;
         // 如果当前是 Default 且启动配置匹配了某个 proxy profile（origin + apiKey + model），自动指定到那一项
         if (autoMatch && !data.loadError && activeId === 'max' && !data.workspaceAssigned && dc?.origin) {
@@ -2635,8 +2635,9 @@ class AppBase extends React.Component {
             return true;
           });
           if (match) {
-            activeId = match.id;
-            this.handleProxyProfileChange({ active: match.id, profiles: data.profiles, revision: data.revision, workspaceRevision: data.workspaceRevision });
+            void this.handleProxyProfileChange({ active: match.id, profiles: data.profiles, revision: data.revision,
+              workspaceRevision: data.workspaceRevision, sessionRevision: data.sessionRevision,
+              ...(data.roleRouting?.sessionScope ? { scope: 'session' } : {}) });
           }
         }
         this.setState({
@@ -2662,12 +2663,14 @@ class AppBase extends React.Component {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...data, version: 3, revision: data.revision || this.state.proxyProfilesRevision,
-          workspaceRevision: data.workspaceRevision ?? this.state.proxyWorkspaceRevision }),
+          workspaceRevision: data.workspaceRevision ?? this.state.proxyWorkspaceRevision,
+          sessionRevision: data.sessionRevision ?? this.state.proxySessionRevision }),
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok || result.ok !== true) {
         throw new Error(result.error || `HTTP ${response.status}`);
       }
+      if (this._unmounted) return false;
       this.setState({
         proxyProfiles: result.profiles || data.profiles,
         activeProxyId: result.active || data.active,
@@ -2675,15 +2678,16 @@ class AppBase extends React.Component {
         proxyProfilesLoadError: null,
         ...proxyAssignmentState(result),
       });
+      if (result.persisted === false) message.info(t('ui.proxy.sessionPickNotPersisted'));
       return true;
     } catch (error) {
-      await this.refreshProxyProfiles();
       reportSwallowed('proxy-profile.save', error);
-      message.error(t('ui.proxy.saveFailed', { error: error.message }));
+      if (!this._unmounted) message.error(t('ui.proxy.saveFailed', { error: error.message }));
       return false;
     } finally {
       this._proxyProfileGeneration = (this._proxyProfileGeneration || 0) + 1;
       this._proxyProfileSavePending = false;
+      if (!this._unmounted) void this.refreshProxyProfiles();
     }
   };
 

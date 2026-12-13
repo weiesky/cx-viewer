@@ -153,15 +153,16 @@ class App extends AppBase {
           const info = await fetch(apiUrl('/api/version-info'), { cache: 'no-store', signal: AbortSignal.timeout(3000) }).then(r => r.ok ? r.json() : null);
           if (this._unmounted) return;
           const decision = restartPollDecision({ info, previousProcessId: updateProcessId, targetVersion });
-          if (decision === 'reload') {
+          if (decision === 'reload' || (decision === 'restored' && instance)) {
             if (!instance) { window.location.reload(); return; }
             const sessions = cwd ? await readWorkspaces() : [];
             if (this._unmounted) return;
-            if (!sessions) continue; // The new server may be listening before its PTY registry starts.
+            if (!sessions) continue;
             const matches = sessions.filter(session => session.cwd === cwd);
             const nextInstance = matches.length === 1 ? matches[0].instanceKey : null;
             const target = sdkWorkspacePageUrl(window.location.href, nextInstance, { preserveLogfile: this._isLocalLog });
-            if (target !== window.location.href) window.history.replaceState(null, '', target);
+            if (decision === 'restored') window.history.replaceState({ cxvUpdateRestored: true }, '', target);
+            else if (target !== window.location.href) window.history.replaceState(null, '', target);
             window.location.reload();
             return;
           }
@@ -204,6 +205,15 @@ class App extends AppBase {
 
   componentDidMount() {
     super.componentDidMount();
+    if (window.history.state?.cxvUpdateRestored) {
+      const historyState = { ...window.history.state };
+      delete historyState.cxvUpdateRestored;
+      window.history.replaceState(historyState, '');
+      if (new URLSearchParams(window.location.search).get('workspaces') === '1') message.warning(t('ui.update.restartFailed'));
+      else void this.openUpdateModal().then(() => {
+        if (!this._unmounted) this.setState({ restartError: t('ui.update.restartFailed') });
+      });
+    }
     // Electron：模式切换只跟随右上角开关（device mode 状态），不随窗口宽度变化；挂载时按当前状态对齐。
     // 浏览器：窗口 < 600px 时弹框提示切换到侧边栏(pad)模式。
     const inElectronTab = typeof window !== 'undefined' && !!window.tabBridge;

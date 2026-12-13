@@ -2,7 +2,7 @@ import { getProxyChipView } from '../../utils/proxyProfileDisplay';
 import ChipIcon from '../common/ChipIcon';
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { Space, Tag, Button, Dropdown, Popover, Drawer, Switch, Radio, Spin, Input, Select, Segmented, Tooltip, message } from 'antd';
+import { Space, Tag, Button, Dropdown, Popover, Drawer, Modal, Switch, Radio, Spin, Input, Select, Segmented, Tooltip, message } from 'antd';
 import { DISPLAY_SCALE_PRESETS } from '../../utils/displayScaleHelper';
 import { hasNativeZoom, isMac } from '../../env';
 import { MessageOutlined, FileTextOutlined, CommentOutlined, DashboardOutlined, SettingOutlined, BarChartOutlined, CodeOutlined, CopyOutlined, ApiOutlined, SwapOutlined, QuestionCircleOutlined, PushpinOutlined, PushpinFilled } from '@ant-design/icons';
@@ -17,6 +17,7 @@ import { handleSkillToggle, handleSkillDelete } from '../../utils/skillModalCont
 import { PINNED_KEY, togglePinned, normalizePinnedKeys, resolvePinnedKeys } from '../../utils/pinnedMenu';
 import { classifyRequest } from "@cxv/core/requestType";
 import { resolveTeammateNames } from "@cxv/core/contentFilter";
+import { BLUR_MASK_STYLE } from '../../utils/modalMask';
 import { t, getLang, setLang, LANG_OPTIONS } from '../../i18n';
 import { apiUrl } from '../../utils/apiUrl';
 import * as SeqLoaders from '../../utils/seqResourceLoaders';
@@ -188,7 +189,6 @@ class AppHeader extends React.Component {
       ...(isLocalLog ? [] : [{ key: 'messaging', icon: <CommentOutlined aria-hidden="true" />, label: t('ui.messaging.menu'), onClick: () => this.setState({ messagingModalVisible: true, messagingInitialTool: null }) }]),
       { key: 'proxy-switch', icon: <SwapOutlined />, label: t('ui.proxySwitch'), onClick: () => this.setState({ proxyModalVisible: true }) },
       { key:'edit-system-prompt',icon:<ChipIcon />,label:t('ui.expert.systemText'),onClick:()=>this.setState({systemTextModalVisible:true}),dividerAfter:true },
-      { key: 'project-stats', icon: <BarChartOutlined />, label: t('ui.projectStats'), onClick: this.handleShowProjectStats },
       ...(viewMode === 'raw' ? [{ key: 'global-settings', icon: <SettingOutlined />, label: t('ui.globalSettings'), onClick: () => this.setState({ globalSettingsVisible: true }) }] : []),
       ...(viewMode === 'chat' ? [{ key: 'display-settings', icon: <SettingOutlined />, label: t('ui.settings'), onClick: () => this.setState({ settingsDrawerVisible: true }) }] : []),
     ];
@@ -861,7 +861,7 @@ class AppHeader extends React.Component {
       this._tokenStatsCache &&
       this._tokenStatsCacheReq === requests
     ) {
-      return this._tokenStatsCache;
+      return this._withTokenStatsFooter(this._tokenStatsCache, closeParent);
     }
     const byModel = computeTokenStats(requests);
     const models = Object.keys(byModel);
@@ -869,10 +869,8 @@ class AppHeader extends React.Component {
     const skillStats = computeSkillUsageStats(requests);
 
     if (models.length === 0 && toolStats.length === 0) {
-      return (
-        <div className={styles.tokenStatsEmpty}>
-          暂无 token 数据
-        </div>
+      return this._withTokenStatsFooter(
+        <div className={styles.tokenStatsEmpty}>{t('ui.projectStats.noData')}</div>, closeParent,
       );
     }
 
@@ -987,7 +985,24 @@ class AppHeader extends React.Component {
     );
     this._tokenStatsCache = result;
     this._tokenStatsCacheReq = requests;
-    return result;
+    return this._withTokenStatsFooter(result, closeParent);
+  }
+
+  _withTokenStatsFooter(columns, closeParent) {
+    return (
+      <>
+        {columns}
+        <div className={styles.tokenStatsFooter}>
+          <button
+            type="button"
+            className={styles.tokenStatsCumulative}
+            onClick={() => { closeParent?.(); this.openProjectStats(); }}
+          >
+            {t('ui.projectStats.cumulative')}
+          </button>
+        </div>
+      </>
+    );
   }
 
   renderAgentActivityStats() {
@@ -1072,7 +1087,7 @@ class AppHeader extends React.Component {
     );
   }
 
-  handleShowProjectStats = () => {
+  openProjectStats = () => {
     this.setState({ projectStatsVisible: true, projectStatsLoading: true });
     fetch(apiUrl('/api/project-stats'))
       .then(res => {
@@ -1178,40 +1193,42 @@ class AppHeader extends React.Component {
         {modelTokenEntries.length > 0 && (
           <div className={styles.projectStatsSection}>
             <div className={styles.projectStatsSectionTitle}>{t('ui.projectStats.modelUsage')}</div>
-            {modelTokenEntries.map(([model, data]) => {
-              return (
-                <div key={model} className={styles.projectStatsModelCard}>
-                  <div className={styles.projectStatsModelHeader}>
-                    <span className={styles.projectStatsModelName}>{model}</span>
-                    <span className={styles.projectStatsModelCount}>{data.count} reqs</span>
+            <div className={styles.projectStatsModelGrid}>
+              {modelTokenEntries.map(([model, data]) => {
+                return (
+                  <div key={model} className={styles.projectStatsModelCard}>
+                    <div className={styles.projectStatsModelHeader}>
+                      <span className={styles.projectStatsModelName}>{model}</span>
+                      <span className={styles.projectStatsModelCount}>{data.count} reqs</span>
+                    </div>
+                    <table className={sharedChrome.statsTable}>
+                      <tbody>
+                        <tr>
+                          <td className={sharedChrome.label}>{t('ui.stats.token')}</td>
+                          <td className={sharedChrome.th}>{t('ui.stats.input')}</td>
+                          <td className={sharedChrome.th}>{t('ui.stats.output')}</td>
+                        </tr>
+                        <tr className={sharedChrome.rowBorder}>
+                          <td className={sharedChrome.label}></td>
+                          <td className={sharedChrome.td}>{formatTokenCount(data.input)}</td>
+                          <td className={sharedChrome.td}>{formatTokenCount(data.output)}</td>
+                        </tr>
+                        <tr>
+                          <td className={sharedChrome.label}>{t('ui.stats.cache')}</td>
+                          <td className={sharedChrome.th}>{t('ui.stats.cacheRead')}</td>
+                          <td className={sharedChrome.th}>{t('ui.stats.cacheWrite')}</td>
+                        </tr>
+                        <tr className={sharedChrome.rowBorder}>
+                          <td className={sharedChrome.label}></td>
+                          <td className={sharedChrome.td}>{formatTokenCount(data.cacheRead)}</td>
+                          <td className={sharedChrome.td}>{formatTokenCount(data.cacheWrite)}</td>
+                        </tr>
+                      </tbody>
+                    </table>
                   </div>
-                  <table className={sharedChrome.statsTable}>
-                    <tbody>
-                      <tr>
-                        <td className={sharedChrome.label}>{t('ui.stats.token')}</td>
-                        <td className={sharedChrome.th}>{t('ui.stats.input')}</td>
-                        <td className={sharedChrome.th}>{t('ui.stats.output')}</td>
-                      </tr>
-                      <tr className={sharedChrome.rowBorder}>
-                        <td className={sharedChrome.label}></td>
-                        <td className={sharedChrome.td}>{formatTokenCount(data.input)}</td>
-                        <td className={sharedChrome.td}>{formatTokenCount(data.output)}</td>
-                      </tr>
-                      <tr>
-                        <td className={sharedChrome.label}>{t('ui.stats.cache')}</td>
-                        <td className={sharedChrome.th}>{t('ui.stats.cacheRead')}</td>
-                        <td className={sharedChrome.th}>{t('ui.stats.cacheWrite')}</td>
-                      </tr>
-                      <tr className={sharedChrome.rowBorder}>
-                        <td className={sharedChrome.label}></td>
-                        <td className={sharedChrome.td}>{formatTokenCount(data.cacheRead)}</td>
-                        <td className={sharedChrome.td}>{formatTokenCount(data.cacheWrite)}</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
         )}
       </div>
@@ -1907,16 +1924,27 @@ class AppHeader extends React.Component {
             placeholder="~/.codex/cx-viewer"
           />
         </Drawer>
-        <Drawer
+        <Modal
           title={<span><BarChartOutlined className={sharedChrome.titleIcon} />{t('ui.projectStats')}</span>}
-          placement="left"
-          rootClassName="cxvSideDrawer"
-          width={400}
           open={this.state.projectStatsVisible}
-          onClose={() => this.setState({ projectStatsVisible: false })}
+          onCancel={() => this.setState({ projectStatsVisible: false })}
+          footer={null}
+          zIndex={1100}
+          width="calc(100vw - 80px)"
+          centered
+          destroyOnHidden
+          maskClosable={false}
+          styles={{
+            header: { background: 'var(--bg-container)', borderBottom: '1px solid var(--border-primary)', padding: '12px 20px' },
+            body: { background: 'var(--bg-base)', height: 'calc(100vh - 160px)', overflow: 'hidden', padding: 0, display: 'flex', flexDirection: 'column' },
+            mask: BLUR_MASK_STYLE,
+            content: { background: 'var(--bg-container)', border: '1px solid var(--border-primary)', borderRadius: 8, padding: 0 },
+          }}
         >
-          {this.renderProjectStatsContent()}
-        </Drawer>
+          <div className={styles.projectStatsScroll}>
+            {this.renderProjectStatsContent()}
+          </div>
+        </Modal>
         {/* 插件 / 进程 / 代理三个 modal 已抽到独立组件，详见 PluginModal/ProcessModal/ProxyModal */}
         <PluginModal
           open={this.state.pluginModalVisible}

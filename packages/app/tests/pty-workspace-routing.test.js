@@ -208,6 +208,8 @@ test('loop events, debounce and terminal notifications do not cross native owner
     const dataB = { ...views[1], sessionId: 'same-session', turnId: 'same-turn', turnStartedAt: Date.now() };
     server.broadcastPtyAgentLoopStart(dataA); server.broadcastPtyAgentLoopEnd(dataA);
     server.broadcastPtyAgentLoopStart(dataB);
+    const busy = async () => (await json('/api/workspaces')).body.sessions.map(row => [row.instanceKey, row.busy]);
+    assert.deepEqual(await busy(), [[views[0].instanceKey, false], [views[1].instanceKey, true]]);
     server.broadcastWsMessage({ type: 'owner-message', ...views[0] });
     server.broadcastWsMessage({ type: 'invalid-owner', instanceKey: 'cxv-' + '0'.repeat(36) });
     await delay(200);
@@ -220,6 +222,7 @@ test('loop events, debounce and terminal notifications do not cross native owner
     assert.ok(!wa.frames.some(f => f.type === 'invalid-owner'));
     server.broadcastPtyAgentLoopEnd({ ...dataB, reason: 'interrupted' }); await delay(20);
     assert.match(b.text, /event: agent_loop_end/);
+    assert.deepEqual(await busy(), views.map(view => [view.instanceKey, false]));
   } finally { await Promise.all([a.close(), b.close()]); }
 });
 
@@ -306,10 +309,18 @@ test('ordinary busy queues replay per owner, park on Stop, wait for native appro
   assert.ok(!a.frames.some(f => f.type === 'queue-state' && f.items.some(item => item.text === 'queue-B')));
   assert.ok(!b.frames.some(f => f.type === 'queue-state' && f.items.some(item => item.text === 'queue-A')));
   const idB = b.frames.find(f => f.type === 'queue-message-accepted').id;
+  const edit = { type: 'queue-edit', id: idB, text: 'queue-B-edited', previousText: 'queue-B' };
+  a.send({ ...edit, requestId: 'foreign-edit' });
+  await wait(() => a.frames.some(f => f.type === 'queue-edit-result' && f.requestId === 'foreign-edit' && f.ok === false));
+  b.send({ ...edit, requestId: 'own-edit' });
+  await wait(() => b.frames.some(f => f.type === 'queue-edit-result' && f.requestId === 'own-edit' && f.ok === true));
+  assert.ok(b.frames.some(f => f.type === 'queue-state' && f.items.some(item => item.id === idB && item.text === 'queue-B-edited')));
+  assert.ok(!a.frames.some(f => f.type === 'queue-state' && f.items.some(item => item.id === idB)));
+
   b.send({ type: 'queue-suppress' }); native[1].active = false; server.broadcastPtyAgentLoopEnd(first[1]); await delay(220);
   assert.equal(procs[1].writes.length, baseline[1], 'Stop parks without clearing or auto-draining');
   b.send({ type: 'queue-send-now', id: idB }); await wait(() => procs[1].writes.length === baseline[1] + 2);
-  assert.deepEqual(procs[1].writes.slice(baseline[1]), ['\x1b[200~queue-B\x1b[201~', '\r']);
+  assert.deepEqual(procs[1].writes.slice(baseline[1]), ['\x1b[200~queue-B-edited\x1b[201~', '\r']);
   native[0].active = false; native[0].pendingRequests = 1; server.broadcastPtyAgentLoopEnd(first[0]); await delay(220);
   assert.equal(procs[0].writes.length, baseline[0], 'unclaimed native approval blocks injection');
   native[0].pendingRequests = 0; await wait(() => procs[0].writes.length === baseline[0] + 2);

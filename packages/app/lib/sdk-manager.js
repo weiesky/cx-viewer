@@ -18,6 +18,8 @@ import {
   sdkToolResultContent,
 } from './sdk-adapter.js';
 import { createProxy } from '../proxy.js';
+import { LOG_DIR } from '../findcx.js';
+import { seedSdkProxy, clearSdkProxy } from './workspace-proxy.js';
 import { readCodexGlobalConfig } from './codex-config.js';
 import { buildContextWindowEvent } from './context-watcher.js';
 import { parseCodexInvocation, stripResumeInvocation } from "@cxv/core/cli-args";
@@ -217,6 +219,7 @@ function registerSdkSession(cwd, projectName, options, parsed) {
     const instanceKey = `cxv-${createHash('sha256').update(key).digest('hex').slice(0, 32)}`;
     const store = options.queueLogDir ? createWorkspaceQueueStore(options.queueLogDir, key, 'sdk') : null;
     session = createSdkSession(instanceKey, store);
+    seedSdkProxy(LOG_DIR, key, instanceKey);
     sessions.set(key, session);
   }
   session.initSdkSession(key, projectName, options, parsed);
@@ -238,6 +241,7 @@ export function closeSdkSession(anchor) {
   const session = sessionForAnchor(anchor);
   session.stopSession();
   sessions.delete(session.cwd);
+  clearSdkProxy(session.instanceKey);
   if (activeKey === session.cwd) activeKey = sessions.keys().next().value || null;
   return { ok: true, ...sessionInfo(session), reattachedTo: sessions.get(activeKey)?.instanceKey || null };
 }
@@ -252,6 +256,10 @@ export function retryInterruptedTurn(turnId, anchor) {
 
 export function removeSdkQueuedMessage(id, anchor) {
   return sessionForAnchor(anchor)?.removeQueuedMessage(id);
+}
+
+export function editSdkQueuedMessage(id, text, previousText, anchor) {
+  return sessionForAnchor(anchor)?.editQueuedMessage(id, text, previousText) === true;
 }
 
 export async function sendSdkQueuedNow(id, anchor) {
@@ -326,6 +334,7 @@ export function stopSession({ preserveQueue = false } = {}) {
   sessions.clear();
   activeKey = null;
   const cleanup = previous.map(session => {
+    clearSdkProxy(session.instanceKey);
     try { return session.stopSession({ preserveQueue }); }
     catch (error) {
       console.warn('[SDK] Could not clear the queue during shutdown:', error.code || 'storage error');
@@ -882,6 +891,21 @@ function createSdkSession(instanceKey, queueStore = null) {
     return true;
   }
 
+  function editQueuedMessage(id, text, previousText) {
+    const item = findQueuedMessage(id);
+    const clean = typeof text === 'string' ? text.trim() : '';
+    if (!clean || clean.length > WORKSPACE_QUEUE_TEXT_LIMIT || item.text !== previousText) return false;
+    const replacement = { ...item, text: clean };
+    const messages = _messageQueue.map(candidate => candidate === item ? replacement : candidate);
+    const restored = _restoredQueue.map(candidate => candidate === item ? replacement : candidate);
+    if (item.persist || item.restored) _persistQueue({ messages, restored });
+    _messageQueue = messages;
+    _restoredQueue = restored;
+    _activityRevision++;
+    _broadcastQueueState();
+    return true;
+  }
+
   function sendQueuedNow(id) {
     const item = findQueuedMessage(id);
     if (_dispatchingQueueItem) {
@@ -1039,8 +1063,8 @@ function createSdkSession(instanceKey, queueStore = null) {
       if (!compact) _startAgentLoop();
       for await (const event of streamed.events) {
         if (generation !== _sessionGeneration) break;
-        // App Server emits thread.started before turn/start has returned.
-        if (!(queuedItem?.persist || queuedItem?.restored) || event.type !== 'thread.started') {
+        // A thread ID or startup diagnostic does not confirm receipt of the prompt.
+        if (!(queuedItem?.persist || queuedItem?.restored) || event.type === 'turn.started') {
           _settleQueueDispatch(queuedItem, true);
         }
         _processEvent(event);
@@ -1659,7 +1683,7 @@ function createSdkSession(instanceKey, queueStore = null) {
     resume,
     initSdkSession, sendUserMessage, retryInterruptedTurn, interruptTurn, resolveApproval, stopSession, listModels, setModel, getPlanUsage,
     getTurnResult: () => ({ completed: _finalEntryEmittedThisTurn && !_taskTurnFailed, failed: _taskTurnFailed }),
-    getSessionId, getInitialPrompt, getStreamingState, getStreamProgress, getQueueState, hasLiveQueue, getTaskState, removeQueuedMessage, sendQueuedNow, fetchMcpStatus, fetchSkills,
+    getSessionId, getInitialPrompt, getStreamingState, getStreamProgress, getQueueState, hasLiveQueue, getTaskState, removeQueuedMessage, editQueuedMessage, sendQueuedNow, fetchMcpStatus, fetchSkills,
   };
 }
 
