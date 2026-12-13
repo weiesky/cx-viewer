@@ -1,0 +1,44 @@
+packages/app/lib/update-routes.js
+  s_ce9e87f1df739f::t_fc3c98cc4213c9 33-42,47
+apps/web/src/components/update/UpdateModal.jsx
+  s_ce9e87f1df739f::t_fc3c98cc4213c9 34-36,49-57
+packages/app/server.js
+  s_ce9e87f1df739f::t_fc3c98cc4213c9 1979-1980
+apps/web/src/i18n.js
+  s_ce9e87f1df739f::t_55aed8a8f229ea 36-46
+.changeset/confirm-multi-instance-update.md
+  s_ce9e87f1df739f::t_55aed8a8f229ea 1-5
+packages/app/lib/update-job.js
+  s_ce9e87f1df739f::t_4f0ec5fd5b8932 24-32,200-202,204,236,243-246,248-249,251-278,280
+packages/app/lib/restart-helper.js
+  s_ce9e87f1df739f::t_4f0ec5fd5b8932 25
+apps/web/tests/update-modal.test.js
+  s_ce9e87f1df739f::t_55aed8a8f229ea 28
+apps/web/src/App.jsx
+  s_ce9e87f1df739f::t_fc3c98cc4213c9 108-109,111-115
+packages/app/tests/update-job.test.js
+  s_ce9e87f1df739f::t_21722a87ab6e24 12,160-179,272-277,279-285
+packages/app/tests/update-routes.test.js
+  s_ce9e87f1df739f::t_849de0d62a7e70 27,36,41-66
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "743852f03a63dcf817e3f591e83405d17889188a",
+  "prompts": {},
+  "sessions": {
+    "s_ce9e87f1df739f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26bcf-a38e-7072-80a3-b85e54949344",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_4f0ec5fd5b8932": 7,
+    "t_55aed8a8f229ea": 7,
+    "t_fc3c98cc4213c9": 7
+  }
+}
