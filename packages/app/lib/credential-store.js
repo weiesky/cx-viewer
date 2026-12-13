@@ -23,12 +23,14 @@ function identityKey(kind, ref) {
 }
 
 function privateStat(path, directory = false, allowRemoved = false) {
-  const stat = lstatSync(path, { throwIfNoEntry: false });
-  if (!stat) return null;
   // A coordination lock can vanish, or an immutable store snapshot can be
-  // replaced, during lstat. Recheck the current path strictly when allowed;
-  // key reads and write preflights still reject zero-link files.
-  if (allowRemoved && stat.nlink === 0) return privateStat(path, directory);
+  // replaced, during lstat. Each replacement can also disappear before the
+  // next check. Bound the retries and still validate the final live path.
+  let stat = lstatSync(path, { throwIfNoEntry: false });
+  for (let retry = 0; allowRemoved && stat?.nlink === 0 && retry < 8; retry++) {
+    stat = lstatSync(path, { throwIfNoEntry: false });
+  }
+  if (!stat) return null;
   if (stat.isSymbolicLink() || (directory ? !stat.isDirectory() : !stat.isFile() || stat.nlink !== 1)
       || (process.platform !== 'win32' && (stat.mode & 0o077) !== 0)) {
     throw new Error('Unsafe credential path or permissions');

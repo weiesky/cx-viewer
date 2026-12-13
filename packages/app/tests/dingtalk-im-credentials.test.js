@@ -118,10 +118,13 @@ test('an IM source commit failure preserves its active secret and cleans staged 
 
 test('two processes can change encrypted IM secrets without leaving multiple active versions', async () => {
   seed();
-  await Promise.all(['A', 'B'].map(prefix => run(process.execPath, ['--input-type=module', '-e', `
+  const writers = ['A', 'B'].map(prefix => run(process.execPath, ['--input-type=module', '-e', `
     const { saveDingTalkImConfig } = await import('./lib/dingtalk-im-config.js');
     for (let i = 0; i < 10; i++) saveDingTalkImConfig({ appSecret: '${prefix}' + i });
-  `], { env: process.env })));
+  `], { env: process.env }));
+  for (const writer of await Promise.allSettled(writers)) {
+    if (writer.status === 'rejected') throw writer.reason;
+  }
   assert.match(im.loadDingTalkImConfig().appSecret, /^[AB]9$/);
   assert.equal(Object.keys(JSON.parse(readFileSync(store.file, 'utf8')).creds).length, 1);
 });
