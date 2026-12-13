@@ -29,7 +29,7 @@ import { createSdkAppServerApprovals } from './sdk-appserver-approvals.js';
 import { createSdkAppServerAgents } from './sdk-appserver-agents.js';
 import { readSdkModelCatalog } from './sdk-model-catalog.js';
 import { readSdkPlanUsage } from './sdk-plan-usage.js';
-import { createSdkQueueStore, SDK_QUEUE_LIMIT, SDK_QUEUE_TEXT_LIMIT } from './sdk-queue-store.js';
+import { createWorkspaceQueueStore, WORKSPACE_QUEUE_LIMIT, WORKSPACE_QUEUE_TEXT_LIMIT } from './workspace-queue-store.js';
 
 let _Codex = null;
 let _sdkImportError = null;
@@ -210,7 +210,7 @@ function registerSdkSession(cwd, projectName, options, parsed) {
   }
   if (!session) {
     const instanceKey = `cxv-${createHash('sha256').update(key).digest('hex').slice(0, 32)}`;
-    const store = options.queueLogDir ? createSdkQueueStore(options.queueLogDir, key, instanceKey) : null;
+    const store = options.queueLogDir ? createWorkspaceQueueStore(options.queueLogDir, key, 'sdk') : null;
     session = createSdkSession(instanceKey, store);
     sessions.set(key, session);
   }
@@ -726,8 +726,8 @@ function createSdkSession(instanceKey, queueStore = null) {
     _activityRevision++;
 
     if (_queryBusy) {
-      if (_messageQueue.length + _restoredQueue.length + (_dispatchingQueueItem ? 1 : 0) >= SDK_QUEUE_LIMIT
-          || (queueStore && browserPrompt && String(text).length > SDK_QUEUE_TEXT_LIMIT)) {
+      if (_messageQueue.length + _restoredQueue.length + (_dispatchingQueueItem ? 1 : 0) >= WORKSPACE_QUEUE_LIMIT
+          || (queueStore && browserPrompt && String(text).length > WORKSPACE_QUEUE_TEXT_LIMIT)) {
         throw Object.assign(new Error('SDK message queue is full'), { code: 'SDK_QUEUE_FULL', status: 429 });
       }
       const item = { id: randomUUID(), text: String(text), ts: Date.now() };

@@ -49,6 +49,7 @@ function registerUpdateRestart(serverMod) {
     const { launchRestart } = await import('./lib/restart.js');
     await launchRestart({ ...cxvLaunch, version, accessToken: serverMod.getAccessToken() });
     viewerRestartReady = true;
+    serverMod.markPtyQueueRestart();
     // Reuse the native deadline and full PTY/SDK/plugin cleanup only after readiness.
     setTimeout(() => process.kill(process.pid, 'SIGTERM'), 100).unref();
   });
@@ -582,6 +583,7 @@ async function runCliMode(extraCodexArgs = [], cwd, launchInvocation = parseCode
     const { startPtyWorkspaceRuntime } = await import('./lib/pty-workspace-runtime.js');
     const { ensureProjectIdForCwd } = await import('./lib/log-v2/project-id.js');
     serverMod.configurePtyWorkspaces({
+      queueLogDir: LOG_DIR,
       boot: { cwd: workingDir, pty: ptyModule, runtime: {
         nativeProxyRoles: !!bridge,
         getContext: nativeModule.getAppServerRuntimeContext,
