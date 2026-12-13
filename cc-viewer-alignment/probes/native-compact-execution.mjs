@@ -5,13 +5,14 @@ import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { homedir, tmpdir } from 'node:os';
-const codexPath = process.argv[2] || '/Users/sky/.npm-global/bin/codex';
+const automatic = process.argv.includes('--automatic');
+const codexPath = process.argv.slice(2).find(arg => arg !== '--automatic') || '/Users/sky/.npm-global/bin/codex';
 const cache = join(process.env.CODEX_HOME || join(homedir(), '.codex'), 'models_cache.json');
 const root = mkdtempSync(join(tmpdir(), 'cxv-sdk-compact-native-'));
 mkdirSync(join(root, 'codex'));
 if (existsSync(cache)) copyFileSync(cache, join(root, 'codex/models_cache.json'));
 for (const key of Object.keys(process.env)) if (/^(CXV_|CODEX_|OTEL_)/.test(key)) delete process.env[key];
-Object.assign(process.env, { HOME: root, CODEX_HOME: join(root, 'codex'), CXV_LOG_DIR: join(root, 'logs'),
+Object.assign(process.env, { CODEX_HOME: join(root, 'codex'), CXV_LOG_DIR: join(root, 'logs'),
   CXV_PROXY_PROFILE_PATH: join(root, 'profiles.json'), CXV_TEST: '1', OPENAI_API_KEY: 'fixture-only',
   HTTP_PROXY: 'http://127.0.0.1:9', HTTPS_PROXY: 'http://127.0.0.1:9', ALL_PROXY: 'http://127.0.0.1:9', NO_PROXY: 'localhost,127.0.0.1' });
 delete process.env.OPENAI_BASE_URL;
@@ -20,7 +21,7 @@ const { decodeProxyJsonBody } = await import('../../packages/app/lib/proxy-profi
 const sdk = await import('../../packages/app/lib/sdk-manager.js');
 const { createCodexAppServerClient } = await import('../../packages/app/lib/codex-appserver-client.js');
 const requests = [];
-let holdNext = false, holdStarted;
+let holdNext = false, holdStarted, scenarioStart = 0;
 const server = createServer(async (req, res) => {
  try {
   const chunks = []; for await (const c of req) chunks.push(c);
@@ -29,7 +30,9 @@ const server = createServer(async (req, res) => {
   const context = prepareChatCompletionsRequest('http://fixture.invalid/v1/responses', { method: 'POST',
     headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: body.model, stream: true, input: 'fixture' }) },
   { id: 'fixture', name: 'fixture', baseURL: 'http://fixture.invalid', apiKey: 'fixture', activeModel: body.model, wireApi: 'chat-completions' }).context;
+  const promptTokens = requests.length === scenarioStart + 1 ? 25000 : 1000;
   const source = 'data: ' + JSON.stringify({ id: 'fast-fixture', model: body.model,
+    ...(automatic ? { usage: { prompt_tokens: promptTokens, completion_tokens: 12, total_tokens: promptTokens + 12 } } : {}),
     choices: [{ index: 0, delta: { content: 'LOCAL COMPACTION SUMMARY ' + requests.length }, finish_reason: 'stop' }] }) + '\n\ndata: [DONE]\n\n';
   const adapted = await adaptChatCompletionsResponse(new Response(source, { headers: { 'content-type': 'text/event-stream' } }), context);
   res.writeHead(200, { 'content-type': 'text/event-stream' }); for await (const c of adapted.body) res.write(c); res.end();
@@ -43,28 +46,51 @@ const args = ['--model', 'gpt-6.1-sol', '--sandbox', 'read-only', '--skip-git-re
   '-c', 'model_providers.fixture.request_max_retries=0', '-c', 'model_providers.fixture.stream_max_retries=0',
   '-c', 'features.shell_tool=false', '-c', 'features.unified_exec=false', '-c', 'features.multi_agent=false', '-c', 'web_search="disabled"'];
 const results = [];
+const transports = ['appserver', 'exec'];
+const scenarios = transports.flatMap(transport => (automatic ? [20000, 50000] : [50000])
+  .map(tokenLimit => ({ transport, tokenLimit })));
 try {
- for (const transport of ['appserver', 'exec']) {
-  const cwd = join(root, transport); mkdirSync(cwd); const entries = [], frames = [];
+ for (const { transport, tokenLimit } of scenarios) {
+  scenarioStart = requests.length;
+  const cwd = join(root, transport + '-' + tokenLimit); mkdirSync(cwd); const entries = [], frames = [];
+  const threshold = ['-c', 'model_auto_compact_token_limit=' + tokenLimit, '-c', 'model_auto_compact_token_limit_scope="total"'];
   const view = sdk.initSdkSession(cwd, transport, { codexPath, transport,
-    codexArgs: [...args, '-c', 'model_auto_compact_token_limit=50000', '-c', 'model_auto_compact_token_limit_scope="total"'],
+    codexArgs: [...args, ...threshold],
     onEntry: e => entries.push(e), broadcastWs: f => frames.push(f) });
   try {
    const controlArgs = args.flatMap((value, index) => value === '-c' ? ['-c', args[index + 1]] : []);
    const control = createCodexAppServerClient({ codexPath, cwd,
-     args: [...controlArgs, '-c', 'model_auto_compact_token_limit=50000', '-c', 'model_auto_compact_token_limit_scope="total"'] });
+     args: [...controlArgs, ...threshold] });
    let nativeConfig;
    try {
      await control.request('initialize', { clientInfo: { name: 'cxv_compact_validation', version: '1.0.0' }, capabilities: { experimentalApi: true } });
      control.notify('initialized'); nativeConfig = (await control.request('config/read', { cwd, includeLayers: false })).config;
-     assert.equal(nativeConfig.model_auto_compact_token_limit, 50000);
+     assert.equal(nativeConfig.model_auto_compact_token_limit, tokenLimit);
      assert.equal(nativeConfig.model_auto_compact_token_limit_scope, 'total');
    } finally { await control.stop(); }
    let count = requests.length;
    await sdk.sendUserMessage('Remember compact fixture marker ALPHA-42 for the next question.', view);
-   assert.equal(requests.length, count + 1);
    assert.equal(entries.at(-1).response.status, 200, JSON.stringify(entries.at(-1).response));
    const thread = sdk.getSessionId(view); assert.ok(thread);
+   if (automatic) {
+     // Both scenarios report the same initial usage. Only the lower threshold
+     // should add a native compaction request before the second reply.
+     const expectCompaction = 25012 >= tokenLimit;
+     await sdk.sendUserMessage('What was the fixture marker?', view);
+     assert.equal(sdk.getSessionId(view), thread);
+     assert.equal(entries.at(-1).response.status, 200);
+     const notice = frames.filter(f => f.type === 'sdk-compact');
+     assert.ok(notice.every(frame => frame.sessionId === thread));
+     assert.equal(requests.length - count, expectCompaction ? 3 : 2);
+     if (transport === 'appserver') assert.equal(notice.length, expectCompaction ? 1 : 0);
+     const finalInputHasSummary = expectCompaction
+       && JSON.stringify(requests.at(-1)).includes('LOCAL COMPACTION SUMMARY ' + (count + 2));
+     assert.equal(finalInputHasSummary, expectCompaction);
+     results.push({ transport, tokenLimit, requests: requests.length - count, noticeCount: notice.length,
+       sameThread: true, finalInputHasSummary });
+     continue;
+   }
+   assert.equal(requests.length, count + 1);
    count = requests.length;
    await sdk.sendUserMessage('/compact', view);
    assert.equal(sdk.getSessionId(view), thread);
@@ -105,5 +131,5 @@ try {
 }
 const result = { root, version: execFileSync(codexPath, ['--version'], { encoding: 'utf8' }).trim(),
   actualNativeCodex: true, externalModel: false, copiedAuth: false, globalConfigChanged: false, results };
-writeFileSync(new URL('../native-compact-execution-2026-11-30.json', import.meta.url), JSON.stringify(result, null, 2) + '\n');
+if (!automatic) writeFileSync(new URL('../native-compact-execution-2026-11-30.json', import.meta.url), JSON.stringify(result, null, 2) + '\n');
 console.log(JSON.stringify(result));

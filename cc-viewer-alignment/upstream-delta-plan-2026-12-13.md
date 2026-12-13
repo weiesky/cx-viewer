@@ -160,4 +160,12 @@
 
 隔离 Viewer 附接真实 PTY 和受控 AppServer 协议，重启交接先退出原生终端，再由新进程恢复。同名目录保持隔离，桌面和手机视口显示恢复标签。删除提示后保持无终端输入，显式发送只写入一次所选提示的 bracketed paste。定向 53 项回归覆盖两种存储的进程崩溃交接、写入不确定状态、会话切换和后台任务排除。生产构建、2,993 项全量测试、550 个边界文件、608 个发布源码文件、832 个预览包文件及 633 个稳定路径通过，0 跳过。
 
+[PR #29](https://github.com/weiesky/cx-viewer/pull/29) 五项 CI 通过，合并至 `1aa32c9`。[主线 CI](https://github.com/weiesky/cx-viewer/actions/runs/49061589147)
+
 真实安装更新、活动实例、实体手机与 Electron GUI 待验。仍需实现 Agent Loop 时间线、未载入的 V2 历史及尚无原生线程 ID 的临时链接。
+
+## 阶段 2 原生自动压缩阈值复核
+
+复核上游 `9be2579`、`c000823`、`52eb7a1` 与 `08874e8` 的压缩子项，继续沿用已选的 Codex 原生阈值和作用域。上游的归档图标已经同时用于聊天和终端设置入口。现有表单与配置优先级证据见[原生设置验收](./native-compaction-settings-2026-11-30.md)。本次验证原生阈值的实际触发，Claude 的自定义脚本、确认和倒计时、70% 提醒、900K 强制调度以及 Agent Loop 时间线各自记录。
+
+实际 Codex CLI 0.169.0 使用单独的 `CODEX_HOME`、回环 Responses 夹具，先报告 25,012 tokens。AppServer 和 exec 在 20,000 token 阈值下均请求一次压缩，后续原线程请求使用原生摘要。在 50,000 阈值下，两种传输均直接继续对话。AppServer 广播一条完成通知，exec 的 JSON 流只有线程、轮次和回复事件。本地总共 10 次模型请求。复现命令为 `node cc-viewer-alignment/probes/native-compact-execution.mjs --automatic /path/to/codex`。程序只把结果输出到标准输出。普通 PTY、用户活动实例和外部真实模型的阈值行为待验。
