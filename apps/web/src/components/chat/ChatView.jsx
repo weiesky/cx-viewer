@@ -4655,7 +4655,7 @@ class ChatView extends React.Component {
               {this.props.getTokenStatsContent?.(this._closeTokenStatsPopover)}
             </div>
           )}
-          trigger="hover"
+          trigger={['hover', 'focus']}
           open={this.state.tokenStatsPopoverOpen}
           onOpenChange={(o) => this.setState({ tokenStatsPopoverOpen: o })}
           placement="right"
