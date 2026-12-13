@@ -27,6 +27,7 @@ import {
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
 let activeShutdownCleanup = async () => {};
 let shutdownStarted = false;
+let viewerRestartReady = false;
 registerSignalShutdown(async (context) => {
   shutdownStarted = true;
   await activeShutdownCleanup(context);
@@ -47,6 +48,7 @@ function registerUpdateRestart(serverMod) {
   serverMod.setRestartHandler(async version => {
     const { launchRestart } = await import('./lib/restart.js');
     await launchRestart({ ...cxvLaunch, version, accessToken: serverMod.getAccessToken() });
+    viewerRestartReady = true;
     // Reuse the native deadline and full PTY/SDK/plugin cleanup only after readiness.
     setTimeout(() => process.kill(process.pid, 'SIGTERM'), 100).unref();
   });
@@ -722,7 +724,7 @@ async function runSdkMode(extraCodexArgs = [], cwd, transport = 'exec') {
   let serverMod = null;
   let sdkSessionStarted = false;
   setActiveShutdownCleanup(async ({ deadlineAt } = {}) => {
-    if (sdkSessionStarted) sdkManager.stopSession();
+    if (sdkSessionStarted) sdkManager.stopSession({ preserveQueue: viewerRestartReady });
     if (serverMod) await serverMod.stopViewer({ deadlineAt });
   });
 
@@ -763,6 +765,7 @@ async function runSdkMode(extraCodexArgs = [], cwd, transport = 'exec') {
 
   const sdkLaunchConfig = {
     transport,
+    queueLogDir: LOG_DIR,
     onEntry: (entry) => serverMod.pushSdkEntry(entry),
     onStreamingStatus: (data) => serverMod.setSdkStreamingState(data),
     onContextUsage: (data) => serverMod.setSdkContextUsage(data),

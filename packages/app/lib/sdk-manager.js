@@ -29,6 +29,7 @@ import { createSdkAppServerApprovals } from './sdk-appserver-approvals.js';
 import { createSdkAppServerAgents } from './sdk-appserver-agents.js';
 import { readSdkModelCatalog } from './sdk-model-catalog.js';
 import { readSdkPlanUsage } from './sdk-plan-usage.js';
+import { createSdkQueueStore, SDK_QUEUE_LIMIT, SDK_QUEUE_TEXT_LIMIT } from './sdk-queue-store.js';
 
 let _Codex = null;
 let _sdkImportError = null;
@@ -204,12 +205,13 @@ function registerSdkSession(cwd, projectName, options, parsed) {
   const key = resolve(cwd, parsed.threadOptions.workingDirectory || '.');
   let session = sessions.get(key);
   if (session && session.transportKind !== transport
-      && (session.getStreamingState().active || session.getQueueState().items.length)) {
+      && (session.getStreamingState().active || session.hasLiveQueue())) {
     throw Object.assign(new Error('Cannot change the transport of a busy workspace'), { code: 'SDK_TRANSPORT_BUSY', status: 409 });
   }
   if (!session) {
     const instanceKey = `cxv-${createHash('sha256').update(key).digest('hex').slice(0, 32)}`;
-    session = createSdkSession(instanceKey);
+    const store = options.queueLogDir ? createSdkQueueStore(options.queueLogDir, key, instanceKey) : null;
+    session = createSdkSession(instanceKey, store);
     sessions.set(key, session);
   }
   session.initSdkSession(key, projectName, options, parsed);
@@ -229,9 +231,9 @@ export function closeSdkSession(anchor) {
   // whichever workspace another browser most recently selected.
   if (anchor == null) return { ok: false, reason: 'not-found' };
   const session = sessionForAnchor(anchor);
+  session.stopSession();
   sessions.delete(session.cwd);
   if (activeKey === session.cwd) activeKey = sessions.keys().next().value || null;
-  session.stopSession();
   return { ok: true, ...sessionInfo(session), reattachedTo: sessions.get(activeKey)?.instanceKey || null };
 }
 
@@ -296,7 +298,7 @@ export function getInitialPrompt(anchor) {
 export async function resumeSdkSession(anchor, loadHistory) {
   const session = sessionForAnchor(anchor);
   if (!session) throw Object.assign(new Error('SDK workspace is not available'), { code: 'SDK_SESSION_NOT_FOUND', status: 404 });
-  if (session.getStreamingState().active || session.getQueueState().items.length) {
+  if (session.getStreamingState().active || session.hasLiveQueue()) {
     throw Object.assign(new Error('SDK workspace is busy'), { code: 'SDK_SESSION_BUSY', status: 409 });
   }
   const revision = session.revision;
@@ -314,11 +316,17 @@ export async function stopEphemeralSessions() {
   await Promise.allSettled(records.map(record => record.done));
 }
 
-export function stopSession() {
+export function stopSession({ preserveQueue = false } = {}) {
   const previous = [...sessions.values()];
   sessions.clear();
   activeKey = null;
-  const cleanup = previous.map(session => session.stopSession());
+  const cleanup = previous.map(session => {
+    try { return session.stopSession({ preserveQueue }); }
+    catch (error) {
+      console.warn('[SDK] Could not clear the queue during shutdown:', error.code || 'storage error');
+      return session.stopSession({ preserveQueue: true });
+    }
+  });
   for (const record of ephemeralSessions) { record.abort(); cleanup.push(record.done); }
   return Promise.allSettled(cleanup);
 }
@@ -390,7 +398,7 @@ export async function spawnEphemeralSession(prompt, { cwd, project, instanceKey:
   }
 }
 
-function createSdkSession(instanceKey) {
+function createSdkSession(instanceKey, queueStore = null) {
   let _transport = null;
   let _transportKind = 'exec';
   let _nativeApprovals = null;
@@ -414,6 +422,8 @@ function createSdkSession(instanceKey) {
   let _sessionGeneration = 0;
   let _activityRevision = 0;
   let _messageQueue = [];
+  let _restoredQueue = [];
+  let _queueHydrated = false;
   let _dispatchingQueueItem = null;
   let _dispatchingStarting = false;
   let _suppressDrain = false;
@@ -604,6 +614,7 @@ function createSdkSession(instanceKey) {
     codexArgs = [],
     transport = 'exec',
   } = {}, parsed = parseSdkCodexArgs(codexArgs, {}, transport)) {
+    if (hasLiveQueue()) _persistQueue({ messages: [], dispatch: null });
     _sdkProxy.stop();
     _sdkProxy = createProxy();
     _sdkProxyPort = null;
@@ -648,6 +659,7 @@ function createSdkSession(instanceKey) {
       || null;
     _reasoningEffort = _threadOptions.modelReasoningEffort || _codexOptions.config?.model_reasoning_effort || null;
     _sessionId = parsed.resumeThreadId || null;
+    _recoverQueue();
 
     // 启动本地代理以拦截 SDK 模式下的真实 API 调用
     if (_sdkProxyPort === null && !_sdkProxyPromise) {
@@ -697,7 +709,7 @@ function createSdkSession(instanceKey) {
     }
   }
 
-  async function sendUserMessage(text, { onAccepted, requestId } = {}) {
+  async function sendUserMessage(text, { onAccepted, requestId, browserPrompt = false } = {}) {
     if (!_Codex) throw new Error(`Codex SDK not available${_sdkImportError ? `: ${_sdkImportError.message}` : ''}`);
     if (!text || !String(text).trim()) return;
     if (/^\s*\/compact(?:\s|$)/.test(String(text))) {
@@ -714,11 +726,16 @@ function createSdkSession(instanceKey) {
     _activityRevision++;
 
     if (_queryBusy) {
-      if (_messageQueue.length + (_dispatchingQueueItem ? 1 : 0) >= 50) {
+      if (_messageQueue.length + _restoredQueue.length + (_dispatchingQueueItem ? 1 : 0) >= SDK_QUEUE_LIMIT
+          || (queueStore && browserPrompt && String(text).length > SDK_QUEUE_TEXT_LIMIT)) {
         throw Object.assign(new Error('SDK message queue is full'), { code: 'SDK_QUEUE_FULL', status: 429 });
       }
       const item = { id: randomUUID(), text: String(text), ts: Date.now() };
       if (requestId) item.requestId = requestId;
+      if (queueStore && browserPrompt) {
+        item.persist = true;
+        _persistQueue({ messages: [..._messageQueue, item] });
+      }
       _messageQueue.push(item);
       _suppressDrain = false;
       onAccepted?.({ queued: true, id: item.id });
@@ -773,45 +790,100 @@ function createSdkSession(instanceKey) {
     }
   }
 
+  function hasLiveQueue() {
+    return _messageQueue.length > 0 || !!_dispatchingQueueItem;
+  }
+
+  function _recoverQueue() {
+    if (!queueStore || _queueHydrated) return;
+    try {
+      _restoredQueue = queueStore.recover();
+      _queueHydrated = true;
+    } catch (error) {
+      console.warn('[SDK] Could not recover the queued prompts:', error.code || 'storage error');
+    }
+  }
+
+  function _persistQueue({
+    messages = _messageQueue, restored = _restoredQueue,
+    dispatch = _dispatchingQueueItem, writing = _dispatchingStarting,
+  } = {}) {
+    if (!queueStore) return;
+    try {
+      queueStore.save([...restored, ...messages.filter(item => item.persist)],
+        dispatch?.persist || dispatch?.restored ? dispatch : null, writing);
+    } catch (cause) {
+      throw Object.assign(new Error('Could not save the SDK queue', { cause }), { code: 'SDK_QUEUE_STORAGE', status: 503 });
+    }
+  }
+
+  function _settleQueueDispatch(item, accepted) {
+    if (!item || _dispatchingQueueItem !== item) return;
+    _dispatchingQueueItem = null;
+    _dispatchingStarting = false;
+    if (item.persist || item.restored) {
+      // Without a native acceptance event, a submitted prompt might already
+      // have reached Codex. Park it instead of retrying it in the live FIFO.
+      if (!accepted) _restoredQueue.push({ ...item, restored: true, restoredUncertain: true });
+      try { _persistQueue(); }
+      catch (error) { console.warn('[SDK] Could not settle the persisted queue:', error.code); }
+    }
+    _broadcastQueueState();
+  }
+
+  function wireQueueItem({ persist, ...item }, status) {
+    return { ...item, status };
+  }
+
   function getQueueState() {
     return {
       type: 'queue-state', cwd: _cwd, instanceKey, sessionId: _sessionId, paused: _suppressDrain,
       ...(_compacting ? { operation: 'compact' } : {}),
       epoch: _queueEpoch, activeInput: _activeInput ? { ..._activeInput } : null,
       items: [
-        ...(_dispatchingQueueItem ? [{ ..._dispatchingQueueItem, status: 'dispatching' }] : []),
-        ..._messageQueue.map(item => ({ ...item, status: 'queued' })),
+        ...(_dispatchingQueueItem ? [wireQueueItem(_dispatchingQueueItem, 'dispatching')] : []),
+        ..._messageQueue.map(item => wireQueueItem(item, 'queued')),
+        ..._restoredQueue.map(item => wireQueueItem(item, 'queued')),
       ],
     };
   }
 
-  function queuedMessageIndex(id) {
+  function findQueuedMessage(id) {
     if (typeof id !== 'string' || !id || id.length > 128) {
       throw Object.assign(new Error('Invalid queued message id'), { code: 'SDK_QUEUE_INVALID_ID', status: 400 });
     }
     if (_dispatchingQueueItem?.id === id) {
       throw Object.assign(new Error('Message is already dispatching'), { code: 'SDK_QUEUE_DISPATCHING', status: 409 });
     }
-    const index = _messageQueue.findIndex(item => item.id === id);
-    if (index < 0) throw Object.assign(new Error('Queued message was not found'), { code: 'SDK_QUEUE_NOT_FOUND', status: 404 });
-    return index;
+    const item = _messageQueue.find(item => item.id === id) || _restoredQueue.find(item => item.id === id);
+    if (!item) throw Object.assign(new Error('Queued message was not found'), { code: 'SDK_QUEUE_NOT_FOUND', status: 404 });
+    return item;
+  }
+
+  function takeQueuedMessage(item, dispatch) {
+    const messages = _messageQueue.filter(candidate => candidate !== item);
+    const restored = _restoredQueue.filter(candidate => candidate !== item);
+    if (item.persist || item.restored) _persistQueue({
+      messages, restored, dispatch, writing: dispatch === _dispatchingQueueItem && _dispatchingStarting,
+    });
+    _messageQueue = messages;
+    _restoredQueue = restored;
+    _activityRevision++;
   }
 
   function removeQueuedMessage(id) {
-    const index = queuedMessageIndex(id);
-    _messageQueue.splice(index, 1);
-    _activityRevision++;
+    takeQueuedMessage(findQueuedMessage(id), _dispatchingQueueItem);
     _broadcastQueueState();
     return true;
   }
 
   function sendQueuedNow(id) {
-    const index = queuedMessageIndex(id);
+    const item = findQueuedMessage(id);
     if (_dispatchingQueueItem) {
       throw Object.assign(new Error('Another queued message is dispatching'), { code: 'SDK_QUEUE_DISPATCHING', status: 409 });
     }
-    _activityRevision++;
-    [_dispatchingQueueItem] = _messageQueue.splice(index, 1);
+    takeQueuedMessage(item, item);
+    _dispatchingQueueItem = item;
     _dispatchingStarting = false;
     _suppressDrain = false;
     _broadcastQueueState();
@@ -850,7 +922,21 @@ function createSdkSession(instanceKey) {
   }
 
   async function _executeTurn(text, generation, queuedItem = null, requestId = null, retryOf = null, compact = false) {
-    if (queuedItem) _dispatchingStarting = true;
+    if (queuedItem) {
+      try {
+        if (queuedItem.persist || queuedItem.restored) _persistQueue({ writing: true });
+      } catch (error) {
+        _dispatchingQueueItem = null;
+        if (queuedItem.restored) _restoredQueue.unshift(queuedItem);
+        else _messageQueue.unshift(queuedItem);
+        _suppressDrain = true;
+        _broadcastQueueState();
+        try { _broadcastWs?.({ type: 'sdk-error', message: error.message, code: error.code, cwd: _cwd, instanceKey }); }
+        catch (broadcastError) { console.warn('[SDK] Queue error broadcast failed:', broadcastError.message); }
+        return;
+      }
+      _dispatchingStarting = true;
+    }
     _resetTurnState();
     _lastFailedTurn = null;
     _compacting = compact;
@@ -948,10 +1034,9 @@ function createSdkSession(instanceKey) {
       if (!compact) _startAgentLoop();
       for await (const event of streamed.events) {
         if (generation !== _sessionGeneration) break;
-        if (queuedItem && _dispatchingQueueItem === queuedItem) {
-          _dispatchingQueueItem = null;
-          _dispatchingStarting = false;
-          _broadcastQueueState();
+        // App Server emits thread.started before turn/start has returned.
+        if (!(queuedItem?.persist || queuedItem?.restored) || event.type !== 'thread.started') {
+          _settleQueueDispatch(queuedItem, true);
         }
         _processEvent(event);
       }
@@ -976,11 +1061,7 @@ function createSdkSession(instanceKey) {
     } finally {
       if (generation === _sessionGeneration) {
         _finishAgentLoop(controller.signal.aborted ? 'interrupted' : endReason);
-        if (queuedItem && _dispatchingQueueItem === queuedItem) {
-          _dispatchingQueueItem = null;
-          _dispatchingStarting = false;
-          _broadcastQueueState();
-        }
+        _settleQueueDispatch(queuedItem, false);
         _flushStreamProgress();
         _clearStreamThrottle();
         if ((_retryOf || _nativeRetrySeen) && controller.signal.aborted) _broadcastRetryState('rejected', { reason: 'interrupted' });
@@ -1406,7 +1487,8 @@ function createSdkSession(instanceKey) {
       _dispatchingQueueItem = null;
       _dispatchingStarting = false;
     } else if (_dispatchingQueueItem && !_dispatchingStarting) {
-      _messageQueue.unshift(_dispatchingQueueItem);
+      if (_dispatchingQueueItem.restored) _restoredQueue.unshift(_dispatchingQueueItem);
+      else _messageQueue.unshift(_dispatchingQueueItem);
       _dispatchingQueueItem = null;
     }
     _broadcastQueueState();
@@ -1459,7 +1541,9 @@ function createSdkSession(instanceKey) {
     return false;
   }
 
-  function stopSession() {
+  function stopSession({ preserveQueue = false } = {}) {
+    if (!preserveQueue) _persistQueue({ messages: [], restored: [], dispatch: null });
+    _restoredQueue = [];
     interruptTurn({ discardQueue: true });
     _sdkProxy.stop();
     _sdkProxyPromise = null;
@@ -1568,7 +1652,7 @@ function createSdkSession(instanceKey) {
     resume,
     initSdkSession, sendUserMessage, retryInterruptedTurn, interruptTurn, resolveApproval, stopSession, listModels, setModel, getPlanUsage,
     getTurnResult: () => ({ completed: _finalEntryEmittedThisTurn && !_taskTurnFailed, failed: _taskTurnFailed }),
-    getSessionId, getInitialPrompt, getStreamingState, getStreamProgress, getQueueState, getTaskState, removeQueuedMessage, sendQueuedNow, fetchMcpStatus, fetchSkills,
+    getSessionId, getInitialPrompt, getStreamingState, getStreamProgress, getQueueState, hasLiveQueue, getTaskState, removeQueuedMessage, sendQueuedNow, fetchMcpStatus, fetchSkills,
   };
 }
 
