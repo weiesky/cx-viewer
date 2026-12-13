@@ -154,7 +154,7 @@
 
 真实子进程测试覆盖强制退出、未确认派发、同名目录、独立后台提示、显式发送与删除。隔离 Viewer 的 Chrome 桌面与手机视口验证两种恢复标签、无自动发送、同名隔离和队列操作。定向 56 项和全量 2,989 项通过，0 跳过，832 个预览包文件，633 个稳定包路径。[PR #28](https://github.com/weiesky/cx-viewer/pull/28) 五项 CI 通过，合并至 `0cb44ff`。[主线 CI](https://github.com/weiesky/cx-viewer/actions/runs/49061020689)
 
-另用正式打包命令和自有临时 npm prefix 验收 SDK 的真实更新交接。把 `1.2.2` 打包产物安装到临时 prefix，用同一产物打出仅修改版本字段的合成 `1.2.3` 包。按 [B12 隔离更新探针](./probes/b12-update-runtime.mjs) 的暂存布局放置包和完整性字段，通过正式 `/api/update/restart` 交给安装助手。受控 AppServer 使第一轮保持忙碌，浏览器协议收到第二条提示的入队确认后重启。已验证 npm 安装、替换进程 PID、恢复标记和显式发送一次。合成版本仅用于本地验收，原始日志及临时探针位于仓库外。普通 PTY 的包安装交接待验。
+另用正式打包命令和自有临时 npm prefix 验收 SDK 的真实更新交接。把 `1.2.2` 打包产物安装到临时 prefix，用同一产物打出仅修改版本字段的合成 `1.2.3` 包。按 [B12 隔离更新探针](./probes/b12-update-runtime.mjs) 的暂存布局放置包和完整性字段，通过正式 `/api/update/restart` 交给安装助手。受控 AppServer 使第一轮保持忙碌，浏览器协议收到第二条提示的入队确认后重启。已验证 npm 安装、替换进程 PID、恢复标记和显式发送一次。合成版本仅用于本地验收，原始日志及临时探针位于仓库外。普通 PTY 的包安装交接见下一节。
 
 ## 阶段 2 普通 PTY 队列重启恢复
 
@@ -164,15 +164,17 @@
 
 [PR #29](https://github.com/weiesky/cx-viewer/pull/29) 五项 CI 通过，合并至 `1aa32c9`。[主线 CI](https://github.com/weiesky/cx-viewer/actions/runs/49061589147)
 
-真实安装更新、活动实例、实体手机与 Electron GUI 待验。仍需实现 Agent Loop 时间线、未载入的 V2 历史及尚无原生线程 ID 的临时链接。
+在自有临时 npm prefix 安装本地 `1.2.2` 包，用相同内容生成测试版 `1.2.3` 包。正式更新接口验证真实 npm 安装、旧 Viewer 退出以及替换进程加载恢复队列。普通 PTY 首轮由受控 AppServer 保持忙碌，已确认入队的提示重启后没有自动发送，用户明确发送时只向新终端写入一次。活动实例、实体手机与 Electron GUI 待验。
 
 ## 阶段 2 原生自动压缩阈值复核
 
 复核上游 `9be2579`、`c000823`、`52eb7a1` 与 `08874e8` 的压缩子项，继续沿用已选的 Codex 原生阈值和作用域。上游的归档图标已经同时用于聊天和终端设置入口。现有表单与配置优先级证据见[原生设置验收](./native-compaction-settings-2026-11-30.md)。本次验证原生阈值的实际触发，Claude 的自定义脚本、确认和倒计时、70% 提醒、900K 强制调度以及 Agent Loop 时间线各自记录。
 
-实际 Codex CLI 0.169.0 使用单独的 `CODEX_HOME`、回环 Responses 夹具，先报告 25,012 tokens。AppServer 和 exec 在 20,000 token 阈值下均请求一次压缩，后续原线程请求使用原生摘要。在 50,000 阈值下，两种传输均直接继续对话。AppServer 广播一条完成通知，exec 的 JSON 流只有线程、轮次和回复事件。本地总共 10 次模型请求。复现命令为 `node cc-viewer-alignment/probes/native-compact-execution.mjs --automatic /path/to/codex`。程序只把结果输出到标准输出。普通 PTY、用户活动实例和外部真实模型的阈值行为待验。
+实际 Codex CLI 0.169.0 使用单独的 `CODEX_HOME`、回环 Responses 夹具，先报告 25,012 tokens。AppServer 和 exec 在 20,000 token 阈值下均请求一次压缩，后续原线程请求使用原生摘要。在 50,000 阈值下，两种传输均直接继续对话。AppServer 广播一条完成通知，exec 的 JSON 流只有线程、轮次和回复事件。本地总共 10 次模型请求。复现命令为 `node cc-viewer-alignment/probes/native-compact-execution.mjs --automatic /path/to/codex`。程序只把结果输出到标准输出。普通 PTY 随后通过本节补验。用户活动实例与外部真实模型的阈值行为待验。
 
 [PR #30](https://github.com/weiesky/cx-viewer/pull/30) 五项 CI 通过，合并至 `e9522b3`。[主线 CI](https://github.com/weiesky/cx-viewer/actions/runs/49062130869)
+
+普通 PTY 补验使用实际 node-pty、Codex 0.169.0 TUI 和其远程 AppServer，将两条提示通过终端粘贴提交。独立 `CODEX_HOME` 下配置 `scope=total`，回环模型首轮报告 25,012 tokens。20,000 阈值有三条对话请求，其中一条为压缩，后续原线程收到原生摘要。50,000 阈值只有两条对话请求。另行生成的标题不计为对话请求。验收核对原生线程、终端完成标记和模型请求内容。
 
 合并后的 Node 22 首轮在既有凭据并发写入测试中遇到连续两次锁释放。第二次零链接数的文件状态被误判为不安全路径，另一子进程还在退出时触发了下一个测试的清理错误。`8a0630f` 在可替换的路径上做有上限的重查，并让测试在清理前等待两个写入者都退出。新增复现覆盖两次连续释放和密钥消失仍拒绝读取。复现先失败后通过，凭据与队列定向 35 项通过。此维护修复独立于上游阶段 2 的提交核销。
 
@@ -180,7 +182,7 @@
 
 `3b86c01` 临时地址子项 → `4064963`。沿用 `#/tmp-<rand>` 和浏览器本地映射。活跃页的历史条目记住别名与会话所有者。SDK 使用本次会话初始化的标识，普通 PTY 使用已经获得的原生会话 ID。V2 快照在同一工作区且读取到精确会话时才确认绑定。刷新保留活跃页，浏览器内复制已绑定的临时地址按 UUID 只读打开。映射上限 50 条，7 天过期。普通 PTY 尚未取得原生 ID 时等待当前会话身份。
 
-隔离 Chrome 的桌面和手机视口验收两个同名 SDK 工作区，覆盖待绑定刷新、首轮 UUID、同浏览器复制打开、独立浏览器无映射以及无活跃操作请求。26 项定向测试另覆盖所有者替换、过期、快照匹配与只读快照。普通 PTY 的临时链接交互仍待端到端验收。
+隔离 Chrome 的桌面和手机视口验收两个同名 SDK 工作区，覆盖待绑定刷新、首轮 UUID、同浏览器复制打开、独立浏览器无映射以及无活跃操作请求。26 项定向测试另覆盖所有者替换、过期、快照匹配与只读快照。普通 PTY 的临时链接随后在 Agent Loop 联合验收中补验。
 
 [PR #32](https://github.com/weiesky/cx-viewer/pull/32) 五项 CI 通过，合并至 `5708c48`。本地 2,994 项测试、生产构建和 npm 包校验通过。[主线 CI](https://github.com/weiesky/cx-viewer/actions/runs/49084087849)
 
@@ -196,4 +198,10 @@
 
 `08874e8` 的时间线子项 → `c73dc59`。采用上游请求列表标题与只读归档侧栏入口，保留缩略图、时间轴、轮次导航、压缩空闲间隔和详情布局。打开后读取当前归档的早期页面。用 Codex 原生线程 ID 区分同名子代理，按原生工具 ID 关联工具结果。AppServer 已记录的开始与完成通知写进现有 V2 投影，缺少完整事件的历史记录继续显示估算值。Claude 压缩水位子项沿用现有原生复核记录。
 
-定向验收覆盖 3 项时间线模型与 73 项 AppServer 测试。真实 Chrome 验证隔离 SDK AppServer 的工具计时可在只读归档中查看，键盘可选中详情、点击轮次可缩放、Escape 可关闭。普通 PTY 使用实际 node-pty 与受控 AppServer，复验临时地址刷新及绑定、复制后只读、时间线工具计时。原始验收产物在仓库外。现有全局安装、活动实例、Electron GUI、真机及普通 PTY 的真实 npm 更新交接待验。
+定向验收覆盖 3 项时间线模型与 73 项 AppServer 测试。隔离 Chrome 验证 SDK AppServer 的工具计时可从网络请求列表和只读归档打开。键盘可选中详情，点击轮次可缩放，Escape 可关闭。短事件在同一轨道的总览中可能重叠，可通过键盘选择。普通 PTY 使用实际 node-pty 与受控 AppServer，复验临时地址刷新及绑定、复制后只读、时间线工具计时。原始验收产物在仓库外。活动实例、Electron GUI 和真机待验。普通 PTY 的真实 npm 更新交接见队列恢复一节。
+
+[PR #34](https://github.com/weiesky/cx-viewer/pull/34) 五项 CI 通过，合并至 `0e9d721`。本地 `release:check` 共 2,998 项通过、0 跳过，生产构建及 633 个稳定包路径校验通过。[主线 CI](https://github.com/weiesky/cx-viewer/actions/runs/49085861116)
+
+## 阶段 2 工作区启动隔离复核
+
+`62b8d5e` 的工作区刷新隔离已有本地实现。注册 SDK 和普通 PTY 在启动响应中返回精确实例，各实例分别加载自己的 V2 历史。旧式未注册入口保留跟随唯一绑定工作区的控制流。隔离 Chrome 启动同名的另一目录，观察到绑定页仅接收 `workspace_started`，无历史广播。已打开的只读归档保持原提示内容，无控制或实时订阅。沿用本地 UUID、归档目录及显示时间戳边界，未移植 Claude 内部命名重构。现有 SDK 定向用例覆盖工作区 HTTP、SSE、WebSocket 与 V2 订阅存续。
