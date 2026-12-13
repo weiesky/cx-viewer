@@ -29,5 +29,6 @@ export function proxyAssignmentState(data) {
   return { proxyRoles: data.roles || { subagent: 'follow' },
     proxyOfficialDefault: data.officialDefault !== false,
     proxyRoleRouting: data.roleRouting || { supported: false },
-    proxyWorkspaceRevision: typeof data.workspaceRevision === 'string' ? data.workspaceRevision : null };
+    proxyWorkspaceRevision: typeof data.workspaceRevision === 'string' ? data.workspaceRevision : null,
+    proxySessionRevision: typeof data.sessionRevision === 'string' ? data.sessionRevision : null };
 }

@@ -63,6 +63,7 @@ export default function ProxyModal({
   const roles = proxyRoles || { subagent: 'follow' };
   const hideRoles = activeId === 'max' && proxyOfficialDefault !== false;
   const canAssign = proxyRoleRouting?.supported === true;
+  const sessionScope = proxyRoleRouting?.sessionScope ? { scope: 'session' } : {};
   const mainProfile = profiles.find(p => p.id === activeId);
   const followLabel = t('ui.proxy.followMainResolved', { name: mainProfile?.name || 'Default' });
   const subagentValue = roles.subagent === 'max' || profiles.some(p => p.id === roles.subagent)
@@ -106,7 +107,7 @@ export default function ProxyModal({
     const newActive = activeId === deleteConfirmTarget.id ? 'max' : activeId;
     setPending(true);
     try {
-      if (await onProxyProfileChange({ active: newActive, profiles: newProfiles,
+      if (await onProxyProfileChange({ ...sessionScope, active: newActive, profiles: newProfiles,
         ...(canAssign && roles.subagent === deleteConfirmTarget.id ? { roles: { subagent: 'follow' } } : {}) })) setDeleteConfirmTarget(null);
     } finally { setPending(false); }
   };
@@ -119,14 +120,24 @@ export default function ProxyModal({
   const handleActivate = async (p) => {
     if ((p.id === activeId && !proxyProfilesLoadError) || pending) return;
     setPending(true);
-    try { await onProxyProfileChange({ active: p.id, profiles }); }
+    try { await onProxyProfileChange({ ...sessionScope, active: p.id, profiles }); }
     finally { setPending(false); }
+  };
+
+  const handleSetGlobalDefault = async () => {
+    if (pending) return;
+    setPending(true);
+    try {
+      if (await onProxyProfileChange({ scope: 'global', active: activeId, profiles })) {
+        message.success(t('ui.proxy.globalDefaultSet'));
+      }
+    } finally { setPending(false); }
   };
 
   const handleRoleChange = async (role, value) => {
     if (pending || !canAssign) return;
     setPending(true);
-    try { await onProxyProfileChange({ active: activeId, profiles, roles: { [role]: value } }); }
+    try { await onProxyProfileChange({ ...sessionScope, active: activeId, profiles, roles: { [role]: value } }); }
     finally { setPending(false); }
   };
 
@@ -154,7 +165,7 @@ export default function ProxyModal({
     }
     setPending(true);
     try {
-      if (await onProxyProfileChange({ active: activeId, profiles: newProfiles })) setEditingProxy(null);
+      if (await onProxyProfileChange({ ...sessionScope, active: activeId, profiles: newProfiles })) setEditingProxy(null);
     } finally { setPending(false); }
   };
 
@@ -167,12 +178,21 @@ export default function ProxyModal({
 
   const showThirdPartyWarning = activeId !== 'max';
 
+  const globalDefault = sessionScope.scope && (
+    <Button size="small" className={styles.globalDefaultBtn} onClick={handleSetGlobalDefault}
+      disabled={pending || !!proxyProfilesLoadError}>{t('ui.proxy.setGlobalDefault')}</Button>
+  );
+
   const bodyNode = (
     <div>
       {showThirdPartyWarning && <div className={styles.proxyWarning}>⚠️ {t('ui.proxy.thirdPartyWarning')}</div>}
+      {hideRoles && globalDefault && <div className={styles.globalDefaultRow}>{globalDefault}</div>}
       {!hideRoles && (
         <div className={styles.roleAssignSection}>
-          <div className={styles.roleAssignTitle}>{t('ui.proxy.assignmentTitle')}</div>
+          <div className={styles.roleAssignTitleRow}>
+            <div className={styles.roleAssignTitle}>{t('ui.proxy.assignmentTitle')}</div>
+            {globalDefault}
+          </div>
           {!canAssign && <div className={styles.proxyEditHint} role="status">{t('ui.proxy.roleUnavailable')}</div>}
           <div className={styles.roleAssignRow}>
             <label htmlFor={`${roleId}-main`}>{t('ui.proxy.roleMain')}</label>

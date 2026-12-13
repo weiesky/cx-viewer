@@ -20,5 +20,36 @@ test('scoped proxy API preserves catalogue credentials, rejects stale scope and 
   const moduleUrl=new URL('../lib/workspace-proxy.js',import.meta.url).href;const args={logDir:process.env.CXV_LOG_DIR,cwd:a,expectedRevision:result.body.workspaceRevision,profiles,roles:{subagent:'max'}};execFileSync(process.execPath,['--input-type=module','-e','import{withWorkspaceProxyUpdate}from '+JSON.stringify(moduleUrl)+';withWorkspaceProxyUpdate(JSON.parse(process.argv[1]));',JSON.stringify(args)],{env:process.env});
   const timeout=setTimeout(()=>controller.abort(),6000);try{await reading;assert.match(received,/event: proxy_profile/);}finally{clearTimeout(timeout);controller.abort();}
   assert.equal((await get(first.instanceKey)).roles.subagent,'max');assert.equal((await get(second.instanceKey)).active,'main-b');assert.equal(existsSync(join(root,'unexpected-spawn')),false);
+
+  const workspace = await import('../lib/workspace-proxy.js');
+  const legacyA = workspace.readWorkspaceProxy(process.env.CXV_LOG_DIR, a);
+  const beforePick = await get(first.instanceKey);
+  const pick = await post(first.instanceKey, { ...beforePick, scope: 'session', active: 'main-b', roles: { subagent: 'child' } });
+  assert.equal(pick.status, 200, JSON.stringify(pick.body));
+  assert.equal(pick.body.persisted, true);
+  assert.equal(pick.body.active, 'main-b');
+  assert.equal(pick.body.roles.subagent, 'child');
+  assert.deepEqual(workspace.readWorkspaceProxy(process.env.CXV_LOG_DIR, a), legacyA);
+  assert.equal(interceptor.getWorkspaceProxyProfile(a, 'main', false, first.instanceKey)?.id, 'main-b');
+  assert.equal(interceptor.getWorkspaceProxyProfile(a, 'subagent', false, first.instanceKey)?.id, 'child');
+  assert.equal((await post(first.instanceKey, { ...beforePick, scope: 'session', active: 'max' })).status, 409);
+  assert.equal((await get(second.instanceKey)).active, 'main-b');
+  assert.equal((await get(second.instanceKey)).roles.subagent, 'follow');
+
+  const c = join(root, 'stock'); mkdirSync(c);
+  const stock = sdk.initSdkSession(c, 'stock', { transport: 'exec', codexPath: script });
+  assert.equal((await get(stock.instanceKey)).active, 'max');
+  assert.equal((await post(first.instanceKey, { ...pick.body, scope: 'global', active: 'main-a', roles: undefined })).status, 200);
+  assert.equal((await get(stock.instanceKey)).active, 'max', 'changing the global default leaves a live owner alone');
+  assert.equal((await get(first.instanceKey)).active, 'main-b', 'catalogue reload cannot revert the pinned pick');
+  sdk.closeSdkSession({ instanceKey: stock.instanceKey });
+  const newStock = sdk.initSdkSession(c, 'stock', { transport: 'exec', codexPath: script });
+  assert.equal((await get(newStock.instanceKey)).active, 'main-a');
+  sdk.closeSdkSession({ instanceKey: first.instanceKey });
+  const restarted = sdk.initSdkSession(a, 'same', { transport: 'appserver', codexPath: script });
+  assert.equal((await get(restarted.instanceKey)).active, 'main-b');
+  assert.equal((await get(restarted.instanceKey)).roles.subagent, 'child');
+  assert.deepEqual(workspace.readWorkspaceProxy(process.env.CXV_LOG_DIR, a), legacyA);
+  assert.equal(existsSync(join(root,'unexpected-spawn')),false);
  }finally{stopStream?.();sdk.stopSession();await server.stopViewer();interceptor._stopProxyProfileWatchForTests();rmSync(root,{recursive:true,force:true});}
 });

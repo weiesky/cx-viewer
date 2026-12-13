@@ -18,6 +18,8 @@ import {
   sdkToolResultContent,
 } from './sdk-adapter.js';
 import { createProxy } from '../proxy.js';
+import { LOG_DIR } from '../findcx.js';
+import { seedSdkProxy, clearSdkProxy } from './workspace-proxy.js';
 import { readCodexGlobalConfig } from './codex-config.js';
 import { buildContextWindowEvent } from './context-watcher.js';
 import { parseCodexInvocation, stripResumeInvocation } from "@cxv/core/cli-args";
@@ -217,6 +219,7 @@ function registerSdkSession(cwd, projectName, options, parsed) {
     const instanceKey = `cxv-${createHash('sha256').update(key).digest('hex').slice(0, 32)}`;
     const store = options.queueLogDir ? createWorkspaceQueueStore(options.queueLogDir, key, 'sdk') : null;
     session = createSdkSession(instanceKey, store);
+    seedSdkProxy(LOG_DIR, key, instanceKey);
     sessions.set(key, session);
   }
   session.initSdkSession(key, projectName, options, parsed);
@@ -238,6 +241,7 @@ export function closeSdkSession(anchor) {
   const session = sessionForAnchor(anchor);
   session.stopSession();
   sessions.delete(session.cwd);
+  clearSdkProxy(session.instanceKey);
   if (activeKey === session.cwd) activeKey = sessions.keys().next().value || null;
   return { ok: true, ...sessionInfo(session), reattachedTo: sessions.get(activeKey)?.instanceKey || null };
 }
@@ -330,6 +334,7 @@ export function stopSession({ preserveQueue = false } = {}) {
   sessions.clear();
   activeKey = null;
   const cleanup = previous.map(session => {
+    clearSdkProxy(session.instanceKey);
     try { return session.stopSession({ preserveQueue }); }
     catch (error) {
       console.warn('[SDK] Could not clear the queue during shutdown:', error.code || 'storage error');
