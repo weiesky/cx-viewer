@@ -1,0 +1,47 @@
+packages/app/lib/sdk-queue-store.js
+  s_ce9e87f1df739f::t_7e83d1bc177aea 1-37,39-107
+  s_ce9e87f1df739f::t_3976eb8c31c1a4 38
+apps/web/tests/terminal-ws-liveness.test.js
+  s_ce9e87f1df739f::t_3fd07d5a8ddcab 292
+  s_ce9e87f1df739f::t_30e2448f57296f 249,253,262-264,274,280,284-291,293-299
+packages/app/server.js
+  s_ce9e87f1df739f::t_7620ac2218875c 6383
+packages/app/cli.js
+  s_ce9e87f1df739f::t_7620ac2218875c 768
+scripts/tarball-baseline.json
+  s_ce9e87f1df739f::t_7620ac2218875c 509
+apps/web/src/i18n.js
+  s_ce9e87f1df739f::t_95788d1b54cb2d 3916-3955
+apps/web/src/components/chat/ChatView.module.css
+  s_ce9e87f1df739f::t_95788d1b54cb2d 552-583
+apps/web/src/components/chat/ChatView.jsx
+  s_ce9e87f1df739f::t_95788d1b54cb2d 903-905,3573,3575-3580,3721,4725
+packages/app/lib/sdk-manager.js
+  s_ce9e87f1df739f::t_7620ac2218875c 32,208,213-214,234,301,319,323-329,401,425-426,617,662,712,729-730,735-738,793-837,844-846,851,858-860,863-870,872-875,881,885-886,925-939,1037-1039,1064,1490-1491,1544-1546,1655
+.changeset/recover-sdk-busy-queue.md
+  s_ce9e87f1df739f::t_95788d1b54cb2d 1-5
+packages/app/tests/sdk-queue-recovery.test.js
+  s_ce9e87f1df739f::t_efa3b1e53ac5b8 1-151
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "09f43effbbe2378c49eb65813e8a678e7f52fd92",
+  "prompts": {},
+  "sessions": {
+    "s_ce9e87f1df739f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26bcf-a38e-7072-80a3-b85e54949344",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_3fd07d5a8ddcab": 5,
+    "t_7620ac2218875c": 5,
+    "t_7e83d1bc177aea": 5,
+    "t_95788d1b54cb2d": 5
+  }
+}
