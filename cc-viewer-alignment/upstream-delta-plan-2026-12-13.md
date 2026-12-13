@@ -154,7 +154,7 @@
 
 真实子进程测试覆盖强制退出、未确认派发、同名目录、独立后台提示、显式发送与删除。隔离 Viewer 的 Chrome 桌面与手机视口验证两种恢复标签、无自动发送、同名隔离和队列操作。定向 56 项和全量 2,989 项通过，0 跳过，832 个预览包文件，633 个稳定包路径。[PR #28](https://github.com/weiesky/cx-viewer/pull/28) 五项 CI 通过，合并至 `0cb44ff`。[主线 CI](https://github.com/weiesky/cx-viewer/actions/runs/49061020689)
 
-另用正式打包命令和自有临时 npm prefix 验收 SDK 的真实更新交接。把 `1.2.2` 打包产物安装到临时 prefix，用同一产物打出仅修改版本字段的合成 `1.2.3` 包。按 [B12 隔离更新探针](./probes/b12-update-runtime.mjs) 的暂存布局放置包和完整性字段，通过正式 `/api/update/restart` 交给安装助手。受控 AppServer 使第一轮保持忙碌，浏览器协议收到第二条提示的入队确认后重启。已验证 npm 安装、替换进程 PID、恢复标记和显式发送一次。合成版本仅用于本地验收，原始日志及临时探针位于仓库外。普通 PTY 的包安装交接待验。
+另用正式打包命令和自有临时 npm prefix 验收 SDK 的真实更新交接。把 `1.2.2` 打包产物安装到临时 prefix，用同一产物打出仅修改版本字段的合成 `1.2.3` 包。按 [B12 隔离更新探针](./probes/b12-update-runtime.mjs) 的暂存布局放置包和完整性字段，通过正式 `/api/update/restart` 交给安装助手。受控 AppServer 使第一轮保持忙碌，浏览器协议收到第二条提示的入队确认后重启。已验证 npm 安装、替换进程 PID、恢复标记和显式发送一次。合成版本仅用于本地验收，原始日志及临时探针位于仓库外。普通 PTY 的包安装交接见下一节。
 
 ## 阶段 2 普通 PTY 队列重启恢复
 
@@ -164,7 +164,7 @@
 
 [PR #29](https://github.com/weiesky/cx-viewer/pull/29) 五项 CI 通过，合并至 `1aa32c9`。[主线 CI](https://github.com/weiesky/cx-viewer/actions/runs/49061589147)
 
-真实安装更新、活动实例、实体手机与 Electron GUI 待验。仍需实现 Agent Loop 时间线、未载入的 V2 历史及尚无原生线程 ID 的临时链接。
+在自有临时 npm prefix 安装本地 `1.2.2` 包，用相同内容生成测试版 `1.2.3` 包。正式更新接口验证真实 npm 安装、旧 Viewer 退出以及替换进程加载恢复队列。普通 PTY 首轮由受控 AppServer 保持忙碌，已确认入队的提示重启后没有自动发送，用户明确发送时只向新终端写入一次。活动实例、实体手机与 Electron GUI 待验。
 
 ## 阶段 2 原生自动压缩阈值复核
 
@@ -198,7 +198,7 @@
 
 `08874e8` 的时间线子项 → `c73dc59`。采用上游请求列表标题与只读归档侧栏入口，保留缩略图、时间轴、轮次导航、压缩空闲间隔和详情布局。打开后读取当前归档的早期页面。用 Codex 原生线程 ID 区分同名子代理，按原生工具 ID 关联工具结果。AppServer 已记录的开始与完成通知写进现有 V2 投影，缺少完整事件的历史记录继续显示估算值。Claude 压缩水位子项沿用现有原生复核记录。
 
-定向验收覆盖 3 项时间线模型与 73 项 AppServer 测试。隔离 Chrome 验证 SDK AppServer 的工具计时可从网络请求列表和只读归档打开。键盘可选中详情，点击轮次可缩放，Escape 可关闭。短事件在同一轨道的总览中可能重叠，可通过键盘选择。普通 PTY 使用实际 node-pty 与受控 AppServer，复验临时地址刷新及绑定、复制后只读、时间线工具计时。原始验收产物在仓库外。现有全局安装、活动实例、Electron GUI、真机及普通 PTY 的真实 npm 更新交接待验。
+定向验收覆盖 3 项时间线模型与 73 项 AppServer 测试。隔离 Chrome 验证 SDK AppServer 的工具计时可从网络请求列表和只读归档打开。键盘可选中详情，点击轮次可缩放，Escape 可关闭。短事件在同一轨道的总览中可能重叠，可通过键盘选择。普通 PTY 使用实际 node-pty 与受控 AppServer，复验临时地址刷新及绑定、复制后只读、时间线工具计时。原始验收产物在仓库外。活动实例、Electron GUI 和真机待验。普通 PTY 的真实 npm 更新交接见队列恢复一节。
 
 [PR #34](https://github.com/weiesky/cx-viewer/pull/34) 五项 CI 通过，合并至 `0e9d721`。本地 `release:check` 共 2,998 项通过、0 跳过，生产构建及 633 个稳定包路径校验通过。[主线 CI](https://github.com/weiesky/cx-viewer/actions/runs/49085861116)
 
