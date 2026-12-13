@@ -29,7 +29,7 @@ import { getDefaultBindingsForLocale as vpDefaultBindingsForLocale } from "@cxv/
 import { mergeVoicePackInto } from "@cxv/core/approval-modal-prefs";
 import { saveEntries, loadEntries, clearEntries, getCacheMeta, saveSessionEntries, loadSessionEntries } from './utils/entryCache';
 import SdkWorkspaceTabs from './components/dashboard/SdkWorkspaceTabs';
-import { sdkWorkspacePageUrl, sdkWorkspaceScope, viewerSessionLink, replaceLiveSessionLink, navigateSdkWorkspace } from './utils/sdkWorkspaceNavigation';
+import { sdkWorkspacePageUrl, sdkWorkspaceScope, viewerSessionLink, replaceLiveSessionLink, resolveViewerSessionToken, navigateSdkWorkspace } from './utils/sdkWorkspaceNavigation';
 import { buildSessionIndex, splitHotCold, mergeSessionIndices, HOT_SESSION_COUNT, assignMessageTimestamps, applyInPlaceLastMsgReplace, getSessionStableId, resolveDisplaySessions, getLatestSessionByActivity, applyBatchEntryTimestamps } from './utils/sessionManager';
 import { mergeMainAgentSessions as _mergeMainAgentSessions, isColdIngestMergeBlockedEntry, isMergeBlockedEntry } from './utils/sessionMerge';
 import { createConversationEntryNormalizer, shouldExcludeFromConversation, stampConversationMessageCount } from './utils/conversationEntryNormalize';
@@ -972,12 +972,14 @@ class AppBase extends React.Component {
     const scope = sdkWorkspaceScope(source.href, window.history.state);
     const controller = new AbortController();
     this._sessionLinkController = controller;
-    let resolved;
+    let resolved, linkedToken, fromAlias;
     try {
       const token = decodeURIComponent(source.hash.slice(2)).trim();
-      if (token && !/^tmp-[0-9a-f]{8,}$/i.test(token)) {
-        const key = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(token) ? 'sid' : 'project';
-        const response = await fetch(apiUrl(`/api/resolve-session?${new URLSearchParams({ [key]: token })}`), {
+      linkedToken = resolveViewerSessionToken(token, window);
+      fromAlias = linkedToken !== token;
+      if (linkedToken) {
+        const key = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(linkedToken) ? 'sid' : 'project';
+        const response = await fetch(apiUrl(`/api/resolve-session?${new URLSearchParams({ [key]: linkedToken })}`), {
           signal: controller.signal,
         });
         if (response.ok) resolved = await response.json();
@@ -992,7 +994,8 @@ class AppBase extends React.Component {
       const target = new URL(window.location.href);
       // Retire live routing before any archive reads. Keep a shareable hash-only
       // route so later history navigation can resolve a different archive.
-      if (target.searchParams.has('instance') || target.searchParams.has('workspaces') || target.searchParams.has('resume')) {
+      if (fromAlias || target.searchParams.has('instance') || target.searchParams.has('workspaces') || target.searchParams.has('resume')) {
+        if (fromAlias) target.hash = '#/' + linkedToken;
         target.searchParams.delete('instance');
         target.searchParams.delete('workspaces');
         target.searchParams.delete('resume');
@@ -1392,12 +1395,12 @@ class AppBase extends React.Component {
     return entries;
   }
 
-  _syncLiveSessionLink({ empty = false } = {}) {
+  _syncLiveSessionLink({ empty = false, owner = this._v2SessionLinkOwner } = {}) {
     if (!this._liveLinkScope || this._isLocalLog || this._unmounted
         || this._liveLinkScope !== sdkWorkspaceScope(window.location.href, window.history.state)) return;
     const sessionId = this._v2Archive?.start?.archive?.sessionId;
     if (!empty && (!sessionId || !this.state.mainAgentSessions.length)) return;
-    try { replaceLiveSessionLink(window, empty ? null : sessionId); }
+    try { replaceLiveSessionLink(window, empty ? null : sessionId, owner); }
     catch (error) { reportSwallowed('log-v2.live-session-link', error); }
   }
 
@@ -1441,6 +1444,7 @@ class AppBase extends React.Component {
       }
       if (!response.start.notModified) saveV2CachedSnapshot(cacheScope, snapshot);
       this._v2Archive = archive;
+      this._v2SessionLinkOwner = response.sessionLinkOwner;
       this._v2BootstrapReady = false;
       this._v2LiveNeedsReset = false;
       this._v2AppliedSeq = snapshot.end.cursor.throughSeq;
@@ -1476,7 +1480,7 @@ class AppBase extends React.Component {
         this._v2LiveNeedsReset = false;
         this._v2AppliedSeq = 0;
         this._v2Unavailable = error?.status === 404;
-        if (this._v2Unavailable) this._syncLiveSessionLink({ empty: true });
+        if (this._v2Unavailable) this._syncLiveSessionLink({ empty: true, owner: error.sessionLinkOwner || null });
       }
       if (error?.code && error.code !== 'CXV_LOG_V2_SNAPSHOT_FAILED') {
         reportSwallowed('log-v2.snapshot', error);

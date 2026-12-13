@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sdkWorkspaceAfterClose, sdkWorkspacePageUrl, sdkWorkspaceScope, viewerSessionLink, replaceLiveSessionLink } from '../src/utils/sdkWorkspaceNavigation.js';
+import { sdkWorkspaceAfterClose, sdkWorkspacePageUrl, sdkWorkspaceScope, viewerSessionLink, replaceLiveSessionLink, resolveViewerSessionToken } from '../src/utils/sdkWorkspaceNavigation.js';
 
 test('workspace navigation preserves login/base path but leaves old history and selector mode', () => {
   const page = new URL(sdkWorkspacePageUrl('https://viewer.example/base/?token=secret&instance=a&workspaces=1&logfile=old&resume=1', 'b'));
@@ -76,4 +76,43 @@ test('a published live hash retains its resident view only within the originatin
   replaceLiveSessionLink(win, null);
   assert.equal(new URL(location.href).hash, '');
   assert.deepEqual(history.state, { existing: true });
+});
+
+test('temporary links survive live reload and only bind to the confirmed conversation owner', () => {
+  const owner = 'aaaaaaaa-1111-4111-8111-111111111111';
+  const replacement = 'bbbbbbbb-1111-4111-8111-111111111111';
+  const first = '11111111-1111-4111-8111-111111111111';
+  const second = '22222222-1111-4111-8111-111111111111';
+  const storage = new Map();
+  const location = { href: 'https://viewer.example/base/?instance=exact&token=login' };
+  const history = {
+    state: null,
+    replaceState(state, _, url) { this.state = state; location.href = url.href; },
+  };
+  let next = 0;
+  const win = { location, history, crypto: { getRandomValues: bytes => bytes.fill(++next) },
+    localStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) } };
+  replaceLiveSessionLink(win, null, owner);
+  const pendingUrl = location.href;
+  const pending = new URL(pendingUrl).hash.slice(2);
+  const pendingState = history.state;
+  assert.match(pending, /^tmp-[a-f\d]{16}$/);
+  assert.equal(viewerSessionLink(pendingUrl, pendingState), null);
+  assert.equal(viewerSessionLink(pendingUrl), '#/' + pending);
+  replaceLiveSessionLink(win, null, owner);
+  assert.equal(location.href, pendingUrl);
+  assert.equal(resolveViewerSessionToken(pending, win, 1), null);
+
+  replaceLiveSessionLink(win, second, replacement, 1);
+  assert.equal(resolveViewerSessionToken(pending, win, 2), null);
+  location.href = pendingUrl;
+  history.state = pendingState;
+  replaceLiveSessionLink(win, first, owner, 2);
+  assert.equal(resolveViewerSessionToken(pending, win, 3), first);
+  assert.equal(new URL(location.href).hash, '#/' + first);
+  location.href = pendingUrl;
+  history.state = pendingState;
+  replaceLiveSessionLink(win, second, owner, 3);
+  assert.equal(resolveViewerSessionToken(pending, win, 4), first);
+  assert.equal(resolveViewerSessionToken(pending, win, 7 * 24 * 60 * 60 * 1000 + 2), null);
 });

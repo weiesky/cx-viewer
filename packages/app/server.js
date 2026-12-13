@@ -3140,6 +3140,20 @@ async function handleViewerRequest(req, res) {
     const requestedFile = parsedUrl.searchParams.get('file');
     const file = requestedFile || await activeV2SessionFileAsync(requestSdkView);
     const readOnly = !!requestedFile || parsedUrl.searchParams.get('mode') === 'readonly';
+    const instance = parsedUrl.searchParams.get('instance');
+    const sessionLinkIdentity = () => {
+      if (readOnly || !instance) return null;
+      try {
+        if (req.cxvSdkSession?.instanceKey === instance) {
+          return sdkManager.getSdkSessionLinkIdentity({ instanceKey: instance });
+        }
+        if (req.cxvPtySession?.instanceKey === instance) {
+          const current = ptyWorkspaces.info(instance);
+          if (current.running && current.sessionId) return { owner: current.sessionId, sessionId: current.sessionId };
+        }
+      } catch { /* The workspace closed while the snapshot was being read. */ }
+      return null;
+    };
     const knownThroughSeq = Number(parsedUrl.searchParams.get('knownThroughSeq'));
     const knownTimelineBytes = Number(parsedUrl.searchParams.get('knownTimelineBytes'));
     const knownGeneration = parsedUrl.searchParams.get('knownGeneration');
@@ -3165,6 +3179,7 @@ async function handleViewerRequest(req, res) {
       readSnapshot: readV2WireSnapshotAsync,
       readOnly,
       knownCursor,
+      sessionLinkIdentity,
       recoverActiveFile: readOnly ? null : (file, error) => recoverActiveV2SessionFile(file, error, requestSdkView),
     });
     return;
