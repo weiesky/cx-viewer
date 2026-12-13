@@ -1,0 +1,31 @@
+packages/app/tests/credential-store.test.js
+  s_ce9e87f1df739f::t_7faa78e5567ac2 4,233
+  s_ce9e87f1df739f::t_a8a38c3e0a03dc 224,228-229,232,234-235,240,247
+packages/app/lib/credential-store.js
+  s_ce9e87f1df739f::t_df0ee4d1492cb3 27-33
+packages/app/tests/dingtalk-im-credentials.test.js
+  s_ce9e87f1df739f::t_df0ee4d1492cb3 121,124-127
+.changeset/retry-released-credential-locks.md
+  s_ce9e87f1df739f::t_df0ee4d1492cb3 1-5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8a0630fdf1c318463ac8f48afa1b2526c1e93ad5",
+  "prompts": {},
+  "sessions": {
+    "s_ce9e87f1df739f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26bcf-a38e-7072-80a3-b85e54949344",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_7faa78e5567ac2": 5,
+    "t_a8a38c3e0a03dc": 5,
+    "t_df0ee4d1492cb3": 5
+  }
+}
