@@ -16,6 +16,7 @@ export default function ConfirmRemoveButton({
   children,
   onPopupOpenChange,
   disabled = false,
+  zIndex,
 }) {
   const Tag = tag;
   const role = tag === 'button' ? undefined : 'button';
@@ -41,7 +42,7 @@ export default function ConfirmRemoveButton({
         cancelText: t('ui.common.confirmCancel'),
         okButtonProps: { danger: true },
         centered: true,
-        zIndex: 1200,
+        zIndex: zIndex ?? 1200,
         onOk: () => { onConfirm(); onPopupOpenChange?.(false); },
         onCancel: () => onPopupOpenChange?.(false),
       });
@@ -63,6 +64,7 @@ export default function ConfirmRemoveButton({
 
   return (
     <Popconfirm
+      zIndex={zIndex}
       title={title}
       okText={t('ui.common.confirmYes')}
       cancelText={t('ui.common.confirmCancel')}

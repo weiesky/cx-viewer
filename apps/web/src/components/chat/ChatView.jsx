@@ -4,6 +4,8 @@ import { htmlToMarkdown } from '../../utils/markdownCopy';
 import { selectionInSingleAssistantQuoteRegion, selectionInSingleAssistantMarkdown, selectionPopupPosition, buildQuotePrefix, isSlashCommandText, truncateQuote } from './selectionQuote';
 import { Empty, Typography, Divider, Spin, Popover, Modal, Button, message } from 'antd';
 import ChatMessage from './ChatMessage';
+import QueueEditModal from './QueueEditModal';
+import { parseQueuedPromptForEdit, buildEditedQueueText, QUEUE_EDIT_MAX_LEN, summarizeQueuedPromptForDisplay } from '../../utils/queueEditDraft';
 import ActiveAgentsBar from './ActiveAgentsBar';
 import TerminalPanel, { uploadFileAndGetPath } from '../terminal/TerminalPanel';
 import FileExplorer from '../files/FileExplorer';
@@ -202,6 +204,56 @@ function _writeUltraplanModalSize(size) {
 }
 
 const OPTIMISTIC_QUEUE_ACK_TIMEOUT_MS = 30 * 1000;
+
+// Hover-popover chrome for queue-bubble image previews (same palette as the other
+// floating popovers in this file; the module CSS owns the preview sizing).
+const QUEUE_THUMB_POPOVER_INNER = {
+  background: 'var(--bg-elevated)',
+  border: '1px solid var(--border-hover)',
+  borderRadius: 8,
+  padding: 4,
+};
+
+// Queue-bubble image attachment: small thumbnail; hovering (click on touch) shows the
+// original in a floating popover (not a click-lightbox). A load error (e.g. the /tmp
+// upload copy is gone after a restart) swaps to the shared placeholder glyph and drops
+// the popover. No title on the <img> — a native tooltip would race the hover popover.
+// Lazy/async attrs mirror ChatImage; memoized so streaming re-renders skip it.
+const QueueBubbleThumb = React.memo(function QueueBubbleThumb({ src, name, path }) {
+  const [failed, setFailed] = React.useState(false);
+  // An in-place queue edit can swap the image under the same React key — retry it.
+  React.useEffect(() => { setFailed(false); }, [src]);
+  if (failed) {
+    return (
+      <span className={styles.queueBubbleThumbFallback} title={path}>
+        <ImagePlaceholderIcon className={styles.queueBubbleThumbFallbackIcon} />
+      </span>
+    );
+  }
+  return (
+    <Popover
+      trigger={isMobile && !isPad ? 'click' : ['hover', 'focus']}
+      placement="top"
+      overlayInnerStyle={QUEUE_THUMB_POPOVER_INNER}
+      content={() => (
+        <img
+          className={styles.queueBubbleThumbPreview}
+          src={src}
+          alt={name}
+          onError={() => setFailed(true)}
+        />
+      )}
+    >
+      <img className={styles.queueBubbleThumb} src={src} alt={name} tabIndex={0} loading="lazy" decoding="async" onMouseDown={(e) => e.preventDefault()} onError={() => setFailed(true)} />
+    </Popover>
+  );
+});
+
+// Attachment strip render cap: enqueue allows up to 20 images per message, so a
+// pathological queue item would otherwise mount (and fetch) every thumbnail even
+// though the strip clips after a few visible ones.
+const QUEUE_BUBBLE_MAX_VISIBLE_ATTACHMENTS = 6;
+
 
 class ChatView extends React.Component {
   // 通过 Context 共享 App 层的单条 /ws/terminal,this.context = { send, isOpen, addMessageHandler, addStateListener }
@@ -1379,6 +1431,7 @@ class ChatView extends React.Component {
   }
 
   componentWillUnmount() {
+    clearTimeout(this._queueEditTimer);
     this._unbindSelectionQuoteListeners();
     this._clearOptimisticQueueSweepTimer();
     this._clearSlowUpstreamToast();
@@ -3028,6 +3081,14 @@ class ChatView extends React.Component {
         this.setState({ sdkTaskSnapshot: { sessionId: msg.sessionId || null, tasks } });
         return;
       }
+      if (msg.type === 'queue-edit-result') {
+        const instance = new URLSearchParams(window.location.search).get('instance');
+        if (this._unmounted || (instance !== null && msg.instanceKey !== instance)
+          || !this._queueEditRequest || msg.requestId !== this._queueEditRequest || msg.id !== this.state.queueEdit?.id) return;
+        if (msg.ok) this._closeQueueEdit();
+        else this._rejectQueueEdit();
+        return;
+      }
       if ((msg.type === 'queue-state' && msg.transport === 'pty')
         || ['queue-message-accepted', 'queue-rejected'].includes(msg.type)) {
         const instance = new URLSearchParams(window.location.search).get('instance');
@@ -3572,39 +3633,122 @@ class ChatView extends React.Component {
     if (action) this._lastPtyQueueAction = null;
   };
 
-  _renderQueueBubbles = () => this._queueInputs().map(item => (
-    <div className={`${styles.queueBubble} ${item.status === 'dispatching' ? styles.queueBubbleDispatching : ''} ${item.restored ? styles.queueBubbleRestored : ''}`}
-      key={item.id} title={item.text} aria-busy={item.status === 'dispatching'}>
-      {item.restored && (
-        <span
-          className={`${styles.queueBubbleRestoredChip} ${item.restoredUncertain ? styles.queueBubbleRestoredUncertain : ''}`}
-          title={t(item.restoredUncertain ? 'ui.chatInput.queueRestoredUncertain' : 'ui.chatInput.queueRestored')}
-        >{t(item.restoredUncertain ? 'ui.chatInput.queueRestoredUncertain' : 'ui.chatInput.queueRestored')}</span>
-      )}
-      <span className={styles.queueBubbleText}>{item.text}</span>
-      <button type="button" className={styles.queueBubbleRemove}
-        aria-label={t('ui.chatInput.queueRemove')} title={t('ui.chatInput.queueRemove')}
-        disabled={item.status === 'dispatching'} onMouseDown={event => event.preventDefault()}
-        onClick={() => {
-          if (item.status === 'dispatching') return;
-          if (this.props.sdkMode) this._removeSdkQueuedInput(item.id);
-          else if (!sendTerminalSocketMessage(this._inputWs, { type: 'queue-remove', id: item.id })) message.error(t('ui.sendFailed'));
-        }}>&times;</button>
-      <button type="button" className={styles.queueBubbleSendNow}
-        title={this.props.sdkMode ? t('ui.sdkQueue.sendNowHint') : t('ui.chatInput.queueSendNow')}
-        disabled={this.props.sdkMode ? this.state.sdkQueuedInputs.some(row => row.status === 'dispatching') : item.status === 'dispatching'}
-        onMouseDown={event => event.preventDefault()} onClick={() => {
-          if (this.props.sdkMode ? this.state.sdkQueuedInputs.some(row => row.status === 'dispatching') : item.status === 'dispatching') return;
-          if (this.props.sdkMode) this._sendSdkQueuedNow(item.id);
-          else {
-            this._lastPtyQueueAction = { id: item.id, text: item.text };
-            if (!sendTerminalSocketMessage(this._inputWs, { type: 'queue-send-now', id: item.id })) message.error(t('ui.sendFailed'));
-          }
-        }}>
-        {t(item.status === 'dispatching' ? 'ui.chatInput.queueDispatching' : 'ui.chatInput.queueSendNow')}
-      </button>
-    </div>
-  ));
+  _openQueueEdit = item => {
+    if (item.status === 'dispatching' || this._queueEditRequest) return;
+    const parsed = parseQueuedPromptForEdit(item.text, { customExperts: this.state.customUltraplanExperts });
+    this.setState({ queueEdit: { id: item.id, previousText: item.text, parsed }, queueEditSaving: false });
+  };
+
+  _closeQueueEdit = () => {
+    clearTimeout(this._queueEditTimer);
+    this._queueEditRequest = null;
+    this.setState({ queueEdit: null, queueEditSaving: false });
+  };
+
+  _rejectQueueEdit = () => {
+    clearTimeout(this._queueEditTimer);
+    this._queueEditRequest = null;
+    this.setState({ queueEditSaving: false });
+    message.warning(t('ui.chatInput.queueEditFailed'));
+  };
+
+  _saveQueueEdit = draft => {
+    const edit = this.state.queueEdit;
+    if (!edit || this._queueEditRequest) return;
+    const text = buildEditedQueueText(draft);
+    if (!text) { message.warning(t('ui.chatInput.queueEditEmpty')); return; }
+    if (text.length > QUEUE_EDIT_MAX_LEN) {
+      message.warning(t('ui.chatInput.queueEditTooLong', { max: QUEUE_EDIT_MAX_LEN }));
+      return;
+    }
+    const requestId = this._nextSequentialInputSeq();
+    if (!sendTerminalSocketMessage(this._inputWs, { type: 'queue-edit', id: edit.id, text,
+      previousText: edit.previousText, requestId })) {
+      this._rejectQueueEdit();
+      return;
+    }
+    this._queueEditRequest = requestId;
+    this._queueEditTimer = setTimeout(this._rejectQueueEdit, 5000);
+    this.setState({ queueEditSaving: true });
+  };
+
+  _renderQueueBubbles = () => this._queueInputs().map(item => {
+    const summary = summarizeQueuedPromptForDisplay(item.text, { customExperts: this.state.customUltraplanExperts });
+    const fileSrc = path => apiUrl(`/api/file-raw?path=${encodeURIComponent(path)}`);
+    return (
+      <div className={`${styles.queueBubble} ${item.status === 'dispatching' ? styles.queueBubbleDispatching : ''} ${item.restored ? styles.queueBubbleRestored : ''}`}
+        key={item.id} aria-busy={item.status === 'dispatching'}>
+        {item.restored && (
+          <span
+            className={`${styles.queueBubbleRestoredChip} ${item.restoredUncertain ? styles.queueBubbleRestoredUncertain : ''}`}
+            title={t(item.restoredUncertain ? 'ui.chatInput.queueRestoredUncertain' : 'ui.chatInput.queueRestored')}
+          >{t(item.restoredUncertain ? 'ui.chatInput.queueRestoredUncertain' : 'ui.chatInput.queueRestored')}</span>
+        )}
+        {summary.isUltraplan && (
+          <span className={styles.queueBubbleTypeTagUltraplan}>[{t('ui.ultraplan')}]</span>
+        )}
+        {summary.attachments.length > 0 && (
+          <>
+            <span className={styles.queueBubbleAttachments}>
+              {summary.attachments.slice(0, QUEUE_BUBBLE_MAX_VISIBLE_ATTACHMENTS).map((att, idx) => att.isImage ? (
+                <QueueBubbleThumb key={`${item.id}-att-${idx}`} src={fileSrc(att.path)} name={att.name} path={att.path} />
+              ) : (
+                <span key={`${item.id}-att-${idx}`} className={styles.queueBubbleFileChip} title={att.path}>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+                  </svg>
+                  <span className={styles.queueBubbleFileName}>{att.name}</span>
+                </span>
+              ))}
+            </span>
+            {/* The +k chip is a row-level sibling (not inside the clipped strip),
+                so it stays visible exactly when the strip overflows. */}
+            {summary.attachments.length > QUEUE_BUBBLE_MAX_VISIBLE_ATTACHMENTS && (
+              <span
+                className={styles.queueBubbleMoreChip}
+                title={summary.attachments.slice(QUEUE_BUBBLE_MAX_VISIBLE_ATTACHMENTS).map((a) => a.name).join('\n')}
+              >+{summary.attachments.length - QUEUE_BUBBLE_MAX_VISIBLE_ATTACHMENTS}</span>
+            )}
+          </>
+        )}
+        <span className={styles.queueBubbleText} title={summary.body || undefined}>{summary.body}</span>
+        <button
+          type="button"
+          className={styles.queueBubbleEdit}
+          aria-label={t('ui.chatInput.queueEdit')}
+          title={t('ui.chatInput.queueEdit')}
+          disabled={item.status === 'dispatching'}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => this._openQueueEdit(item)}
+        >
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M12 20h9" /><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z" />
+          </svg>
+        </button>
+        <button type="button" className={styles.queueBubbleRemove}
+          aria-label={t('ui.chatInput.queueRemove')} title={t('ui.chatInput.queueRemove')}
+          disabled={item.status === 'dispatching'} onMouseDown={event => event.preventDefault()}
+          onClick={() => {
+            if (item.status === 'dispatching') return;
+            if (this.props.sdkMode) this._removeSdkQueuedInput(item.id);
+            else if (!sendTerminalSocketMessage(this._inputWs, { type: 'queue-remove', id: item.id })) message.error(t('ui.sendFailed'));
+          }}>&times;</button>
+        <button type="button" className={styles.queueBubbleSendNow}
+          title={this.props.sdkMode ? t('ui.sdkQueue.sendNowHint') : t('ui.chatInput.queueSendNow')}
+          disabled={this.props.sdkMode ? this.state.sdkQueuedInputs.some(row => row.status === 'dispatching') : item.status === 'dispatching'}
+          onMouseDown={event => event.preventDefault()} onClick={() => {
+            if (this.props.sdkMode ? this.state.sdkQueuedInputs.some(row => row.status === 'dispatching') : item.status === 'dispatching') return;
+            if (this.props.sdkMode) this._sendSdkQueuedNow(item.id);
+            else {
+              this._lastPtyQueueAction = { id: item.id, text: item.text };
+              if (!sendTerminalSocketMessage(this._inputWs, { type: 'queue-send-now', id: item.id })) message.error(t('ui.sendFailed'));
+            }
+          }}>
+          {t(item.status === 'dispatching' ? 'ui.chatInput.queueDispatching' : 'ui.chatInput.queueSendNow')}
+        </button>
+      </div>
+    );
+  });
 
   // An explicit user send starts a fresh turn: drop the pinned error rows (a retry's
   // own failure re-posts a row). Cleared here — NOT on sdk-session-state 'running' —
@@ -5575,6 +5719,22 @@ class ChatView extends React.Component {
               modalSize={this.state.ultraplanModalSize}
               onModalSizeChange={this._handleUltraplanModalSizeChange}
             />
+            {this.state.queueEdit && <QueueEditModal
+              key={this.state.queueEdit.id}
+              open
+              parsed={this.state.queueEdit.parsed}
+              saving={this.state.queueEditSaving}
+              customExperts={this.state.customUltraplanExperts}
+              expertOrder={this.state.ultraplanExpertOrder}
+              expertHidden={this.state.ultraplanExpertHidden}
+              uploadFile={uploadFileAndGetPath}
+              onSave={this._saveQueueEdit}
+              onClose={this._closeQueueEdit}
+              onUpdatePreferences={patch => {
+                this.setState(patch);
+                this.props.onUpdatePreferences?.(patch);
+              }}
+            />}
             <CustomUltraplanEditModal
               open={this.state.customUltraplanEditOpen}
               initial={this.state.customUltraplanEditing}
