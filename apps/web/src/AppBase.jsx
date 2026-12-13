@@ -1256,26 +1256,52 @@ class AppBase extends React.Component {
     this._loadingCountTimer = requestAnimationFrame(step);
   }
 
-  async loadMoreHistory() {
-    if (this.state.hasMoreHistory && this._v2Archive && !this._loadingMore) {
-      await this._loadMoreV2History();
-    }
-  }
+  loadMoreHistory = () => this._loadV2History(false);
 
-  async _loadMoreV2History() {
-    if ((!this._v2Archive?.hasMore && !this._v2PendingPage) || this._loadingMore) return;
+  loadAllHistory = () => this._loadV2History(true);
+
+  async _loadV2History(all) {
     const archive = this._v2Archive;
     const epoch = this._v2Epoch;
+    const isCurrent = () => !this._unmounted && archive === this._v2Archive && epoch === this._v2Epoch;
+    if (!archive || (!archive.hasMore && !this._v2PendingPage)) return;
+    const existing = this._v2HistoryLoad;
+    if (existing?.archive === archive) {
+      if (await existing.promise && all && !existing.all && isCurrent()) await this._loadV2History(true);
+      return;
+    }
     const controller = new AbortController();
     this._v2PageController = controller;
     this._loadingMore = true;
     this.setState({ loadingMore: true });
+    const batch = { archive, all, promise: null };
+    batch.promise = (async () => {
+      do {
+        const committed = await this._loadV2HistoryPage(archive, epoch, controller, all ? 500 : 100);
+        if (!committed || !isCurrent()) return false;
+      } while (all && archive.hasMore);
+      return true;
+    })();
+    this._v2HistoryLoad = batch;
+    try {
+      await batch.promise;
+    } finally {
+      if (this._v2HistoryLoad === batch) this._v2HistoryLoad = null;
+      if (this._v2PageController === controller) {
+        this._v2PageController = null;
+        this._loadingMore = false;
+        if (!this._unmounted) this.setState({ loadingMore: false });
+      }
+    }
+  }
+
+  async _loadV2HistoryPage(archive, epoch, controller, limit) {
     let ingestToken = null, baseline = null;
     try {
       let pending = this._v2PendingPage;
       if (!pending || pending.archive !== archive || pending.epoch !== epoch) {
         const page = await fetchLogV2Page({
-          handle: archive.objectStore.handle, archive: archive.start.archive, limit: 100,
+          handle: archive.objectStore.handle, archive: archive.start.archive, limit,
           ackPageToken: archive.pageAckToken, signal: controller.signal,
         });
         if (epoch !== this._v2Epoch || archive !== this._v2Archive) return;
@@ -1307,7 +1333,7 @@ class AppBase extends React.Component {
       const { entries, mainAgentSessions } = core;
       this._hasMoreHistory = archive.hasMore;
       const newState = {
-        requests: entries, mainAgentSessions, hasMoreHistory: archive.hasMore, loadingMore: false,
+        requests: entries, mainAgentSessions, hasMoreHistory: archive.hasMore,
         shards: archive.start.shard ? { hasMore: archive.hasMore } : null,
         shardPrependCount: (this.state.shardPrependCount || 0) + stillCurrent.length,
         selectedIndex: selectedHandle ? visibleRequests(entries, this.state.showAll).findIndex(row => row._v2RowHandle === selectedHandle) : null,
@@ -1331,6 +1357,7 @@ class AppBase extends React.Component {
       if (!committed || epoch !== this._v2Epoch || archive !== this._v2Archive) return;
       archive.pageAckToken = page?.start?.pageToken || archive.pageAckToken;
       this._v2PendingPage = null;
+      return true;
     } catch (error) {
       if (epoch !== this._v2Epoch || archive !== this._v2Archive || controller.signal.aborted || this._unmounted) return;
       if (ingestToken !== null) this._failColdIngest(ingestToken, baseline);
@@ -1344,11 +1371,6 @@ class AppBase extends React.Component {
     } finally {
       if (ingestToken !== null && this._ingestToken === ingestToken && this._ingestRunning
           && (epoch !== this._v2Epoch || controller.signal.aborted)) this._abortColdIngest();
-      if (this._v2PageController === controller) {
-        this._v2PageController = null;
-        this._loadingMore = false;
-        if (!this._unmounted) this.setState({ loadingMore: false });
-      }
     }
   }
 

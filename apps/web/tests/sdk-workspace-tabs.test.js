@@ -1318,7 +1318,7 @@ test('older shard projection uses the cold gate and replays live rows only after
   let release;
   const projection = new Promise(resolve => { release = resolve; });
   app._projectV2Rows = async rows => { await projection; return rows; };
-  const work = app._loadMoreV2History();
+  const work = app.loadMoreHistory();
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(app._ingestRunning, true);
   const live = row('live'); live._v2Descriptor = { entryKey: 'live', seq: 3 };
@@ -1340,7 +1340,7 @@ test('late shard failure cannot reset a new archive or clear its loading flag', 
   const { app } = historyFixture(t);
   let reject;
   app._projectV2Rows = () => new Promise((_resolve, fail) => { reject = fail; });
-  const work = app._loadMoreV2History();
+  const work = app.loadMoreHistory();
   await new Promise(resolve => setImmediate(resolve));
   const nextArchive = { name: 'next' }, nextController = new AbortController();
   app._v2Epoch++; app._ingestToken++;
@@ -1353,6 +1353,29 @@ test('late shard failure cannot reset a new archive or clear its loading flag', 
   assert.equal(app._v2PageController, nextController);
   assert.equal(app._loadingMore, true);
   assert.equal(app.state.loadingMore, true);
+});
+
+test('opening full history continues after an in-progress page and stops when the archive changes', async t => {
+  const { app, archive } = historyFixture(t);
+  const limits = [];
+  let release;
+  const firstPage = new Promise(resolve => { release = resolve; });
+  app._loadV2HistoryPage = async (current, epoch, controller, limit) => {
+    assert.equal(current, archive);
+    assert.equal(epoch, 1);
+    assert.equal(controller.signal.aborted, false);
+    assert.equal(app.state.loadingMore, true);
+    limits.push(limit);
+    if (limits.length === 1) await firstPage;
+    if (limits.length === 3) app._v2Archive = { hasMore: true };
+    return true;
+  };
+  const ordinary = app.loadMoreHistory();
+  const full = app.loadAllHistory();
+  release();
+  await Promise.all([ordinary, full]);
+  assert.deepEqual(limits, [100, 500, 500]);
+  assert.equal(app.state.loadingMore, false);
 });
 
 test('an empty published shard still exposes older history after a cut-time crash', async t => {

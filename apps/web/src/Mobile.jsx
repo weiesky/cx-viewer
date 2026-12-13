@@ -805,7 +805,8 @@ class Mobile extends AppBase {
                     isStreaming={this.state.isStreaming}
                     shards={this.state.shards} shardPrependCount={this.state.shardPrependCount} hasMoreHistory={this.state.hasMoreHistory}
                     loadingMore={this.state.loadingMore}
-                    onLoadMoreHistory={() => this.loadMoreHistory()}
+                    onLoadMoreHistory={this.loadMoreHistory}
+                    onLoadAllHistory={this.loadAllHistory}
                     loadingSessionId={this.state.loadingSessionId}
                     onLoadSession={(sid) => this.loadSession(sid)}
                     onPendingPermission={this.handlePendingPermission}
