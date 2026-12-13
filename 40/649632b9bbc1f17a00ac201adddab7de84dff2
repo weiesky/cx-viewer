@@ -1,0 +1,47 @@
+apps/web/src/AppBase.jsx
+  s_ce9e87f1df739f::t_8de769205cc8a7 32,980-982,997-998,1398,1403,1447,1483
+  s_ce9e87f1df739f::t_4ab6603ea25507 975,978-979
+packages/app/lib/sdk-manager.js
+  s_ce9e87f1df739f::t_181763624f571b 148-152,1648
+apps/web/src/utils/logV2Transport.js
+  s_ce9e87f1df739f::t_4ab6603ea25507 115
+  s_ce9e87f1df739f::t_181763624f571b 114,116-121
+apps/web/src/utils/sdkWorkspaceNavigation.js
+  s_ce9e87f1df739f::t_8de769205cc8a7 23-30,32-49,70,75-88,93-94
+  s_ce9e87f1df739f::t_4ab6603ea25507 31
+packages/app/server/lib/log-v2-routes.js
+  s_ce9e87f1df739f::t_4ab6603ea25507 387-388,390-392,395,440
+  s_ce9e87f1df739f::t_181763624f571b 385,389,393
+apps/web/tests/sdk-workspace-navigation.test.js
+  s_ce9e87f1df739f::t_284d64106d5704 3,80-117
+  s_ce9e87f1df739f::t_fb42ee1cba020f 118
+packages/app/tests/log-v2-object-api.test.js
+  s_ce9e87f1df739f::t_d41ee0faa320c1 129-146
+packages/app/server.js
+  s_ce9e87f1df739f::t_181763624f571b 3143-3156,3182
+.changeset/temporary-session-addresses.md
+  s_ce9e87f1df739f::t_bcefb7a591ea9b 1-5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "40649632b9bbc1f17a00ac201adddab7de84dff2",
+  "prompts": {},
+  "sessions": {
+    "s_ce9e87f1df739f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26bcf-a38e-7072-80a3-b85e54949344",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_181763624f571b": 6,
+    "t_284d64106d5704": 6,
+    "t_4ab6603ea25507": 6,
+    "t_8de769205cc8a7": 6,
+    "t_d41ee0faa320c1": 6
+  }
+}
