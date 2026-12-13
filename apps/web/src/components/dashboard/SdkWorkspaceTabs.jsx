@@ -169,8 +169,12 @@ export default function SdkWorkspaceTabs({ onResumed, onNewProject, onResumeSess
                     reorder(key, ordered[index + (event.key === 'ArrowLeft' ? -1 : 1)]?.instanceKey, true);
                   } else if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); navigate(key); }
                 }}>
-                {switching === key ? <span aria-hidden="true" className={`${styles.projectTabRingSpin} ${active ? styles.projectTabRingActive : styles.projectTabRing}`} />
-                  : <span className={styles.projectTabDot} aria-hidden="true" />}
+                {switching === key || session.busy ? (
+                  <span className={`${styles.projectTabRingSpin} ${active ? styles.projectTabRingActive : styles.projectTabRing}`}
+                    role={switching === key ? undefined : 'img'} aria-hidden={switching === key || undefined}
+                    title={switching === key ? undefined : t('ui.projectTabs.running')}
+                    aria-label={switching === key ? undefined : t('ui.projectTabs.running')} />
+                ) : <span className={`${styles.projectTabDot}${active ? '' : ` ${styles.projectTabDotIdle}`}`} aria-hidden="true" />}
                 <span className={styles.projectTabName} title={session.cwd}><ProjectName session={session} /></span>
                 {suffix && <span className={styles.projectTabIdx}>{suffix}</span>}
                 <Popconfirm title={t('ui.projectTabs.closeConfirm', { project: label })}

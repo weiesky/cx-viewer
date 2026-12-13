@@ -91,6 +91,9 @@
 /* 切换中旋转圆环（替换状态点，见 AppHeader isSwitching）：空心环 + 缺口旋转，
    与任务列表 HUD 的状态 dot 同一尺寸量级与配色语义（激活=主色、未激活=灰）。
    恒 8px 占位，与 projectTabDot 一致，切换前后 tab 名不抖动。 */
+.projectTabDotIdle {
+  background: var(--text-muted);
+}
 .projectTabRing,
 .projectTabRingActive {
   width: 8px;
@@ -107,6 +110,11 @@
 }
 .projectTabRingSpin {
   animation: ccvProjectTabRingSpin 0.7s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .projectTabRingSpin {
+    animation: none;
+  }
 }
 /* Header 级切换指示：tab 条左缘的总圆环，与 tab 内圆环同款，垂直居中且不被压缩。 */
 .projectTabsStripSpinner {

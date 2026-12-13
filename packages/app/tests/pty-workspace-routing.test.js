@@ -208,6 +208,8 @@ test('loop events, debounce and terminal notifications do not cross native owner
     const dataB = { ...views[1], sessionId: 'same-session', turnId: 'same-turn', turnStartedAt: Date.now() };
     server.broadcastPtyAgentLoopStart(dataA); server.broadcastPtyAgentLoopEnd(dataA);
     server.broadcastPtyAgentLoopStart(dataB);
+    const busy = async () => (await json('/api/workspaces')).body.sessions.map(row => [row.instanceKey, row.busy]);
+    assert.deepEqual(await busy(), [[views[0].instanceKey, false], [views[1].instanceKey, true]]);
     server.broadcastWsMessage({ type: 'owner-message', ...views[0] });
     server.broadcastWsMessage({ type: 'invalid-owner', instanceKey: 'cxv-' + '0'.repeat(36) });
     await delay(200);
@@ -220,6 +222,7 @@ test('loop events, debounce and terminal notifications do not cross native owner
     assert.ok(!wa.frames.some(f => f.type === 'invalid-owner'));
     server.broadcastPtyAgentLoopEnd({ ...dataB, reason: 'interrupted' }); await delay(20);
     assert.match(b.text, /event: agent_loop_end/);
+    assert.deepEqual(await busy(), views.map(view => [view.instanceKey, false]));
   } finally { await Promise.all([a.close(), b.close()]); }
 });
 

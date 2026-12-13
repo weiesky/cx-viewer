@@ -22,6 +22,7 @@ export function createPtyWorkspaceRegistry({ launch = null, createSession = crea
     instanceKey: record.instanceKey, cwd: record.cwd, projectName: basename(record.cwd),
     sessionId: record.runtime?.getContext?.().sessionId || null,
     running: record.pty.getPtyState().running, active: record.instanceKey === bootKey,
+    busy: record.runtime?.getInputState?.()?.active === true,
     transport: 'pty',
   });
   function find(key = bootKey, allowClosed = false) {

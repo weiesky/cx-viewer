@@ -1,6 +1,14 @@
 // 客户端专用的i18n文件
 
 const i18nData = {
+  "ui.projectTabs.running": {
+    "zh": "工作进行中", "en": "Working…", "zh-TW": "工作進行中",
+    "ko": "작업 진행 중", "ja": "処理中", "de": "Arbeit läuft",
+    "es": "Trabajando…", "fr": "Travail en cours", "it": "Lavoro in corso",
+    "da": "Arbejder…", "pl": "Praca w toku", "ru": "Выполняется работа",
+    "ar": "العمل جارٍ", "no": "Arbeider…", "pt-BR": "Trabalhando…",
+    "th": "กำลังทำงาน", "tr": "Çalışıyor", "uk": "Робота триває"
+  },
   "ui.chatInput.queueEdit": {
     "zh": "编辑排队消息",
     "en": "Edit queued message",

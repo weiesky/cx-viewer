@@ -2742,7 +2742,9 @@ async function handleViewerRequest(req, res) {
       const workspaces = getWorkspaces();
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ workspaces, workspaceMode: isWorkspaceMode && !_workspaceLaunched,
-        ...(ptyWorkspaces ? { ptyMode: true, sessions: ptyWorkspaces.list(),
+        ...(ptyWorkspaces ? { ptyMode: true, sessions: ptyWorkspaces.list().map(session => ({
+          ...session, busy: session.running && (session.busy || ptyLoopActive(session)),
+        })),
           currentInstanceKey: ptyWorkspaces.list().find(session => parsedUrl.searchParams.has('instance')
             ? session.instanceKey === parsedUrl.searchParams.get('instance') : session.active)?.instanceKey || null } : {}),
         ...(isSdkMode ? { sdkMode: true, sessions: sdkManager.listSdkSessions(),
