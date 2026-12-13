@@ -254,6 +254,10 @@ export function removeSdkQueuedMessage(id, anchor) {
   return sessionForAnchor(anchor)?.removeQueuedMessage(id);
 }
 
+export function editSdkQueuedMessage(id, text, previousText, anchor) {
+  return sessionForAnchor(anchor)?.editQueuedMessage(id, text, previousText) === true;
+}
+
 export async function sendSdkQueuedNow(id, anchor) {
   return sessionForAnchor(anchor)?.sendQueuedNow(id);
 }
@@ -878,6 +882,21 @@ function createSdkSession(instanceKey, queueStore = null) {
 
   function removeQueuedMessage(id) {
     takeQueuedMessage(findQueuedMessage(id), _dispatchingQueueItem);
+    _broadcastQueueState();
+    return true;
+  }
+
+  function editQueuedMessage(id, text, previousText) {
+    const item = findQueuedMessage(id);
+    const clean = typeof text === 'string' ? text.trim() : '';
+    if (!clean || clean.length > WORKSPACE_QUEUE_TEXT_LIMIT || item.text !== previousText) return false;
+    const replacement = { ...item, text: clean };
+    const messages = _messageQueue.map(candidate => candidate === item ? replacement : candidate);
+    const restored = _restoredQueue.map(candidate => candidate === item ? replacement : candidate);
+    if (item.persist || item.restored) _persistQueue({ messages, restored });
+    _messageQueue = messages;
+    _restoredQueue = restored;
+    _activityRevision++;
     _broadcastQueueState();
     return true;
   }
@@ -1659,7 +1678,7 @@ function createSdkSession(instanceKey, queueStore = null) {
     resume,
     initSdkSession, sendUserMessage, retryInterruptedTurn, interruptTurn, resolveApproval, stopSession, listModels, setModel, getPlanUsage,
     getTurnResult: () => ({ completed: _finalEntryEmittedThisTurn && !_taskTurnFailed, failed: _taskTurnFailed }),
-    getSessionId, getInitialPrompt, getStreamingState, getStreamProgress, getQueueState, hasLiveQueue, getTaskState, removeQueuedMessage, sendQueuedNow, fetchMcpStatus, fetchSkills,
+    getSessionId, getInitialPrompt, getStreamingState, getStreamProgress, getQueueState, hasLiveQueue, getTaskState, removeQueuedMessage, editQueuedMessage, sendQueuedNow, fetchMcpStatus, fetchSkills,
   };
 }
 

@@ -6408,6 +6408,28 @@ async function setupTerminalWebSocket(httpServer) {
             }
             requestId = msg.requestId;
           }
+          if (msg.type === 'queue-edit') {
+            const validId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value);
+            if (!validId(msg.id) || !validId(msg.requestId)) return;
+            let ok = false;
+            try {
+              if (typeof msg.text === 'string' && typeof msg.previousText === 'string'
+                && consumeRate('inputBytes', Buffer.byteLength(msg.text), 2 * 1024 * 1024)) {
+                if (isSdkMode) {
+                  ok = sdkManager.editSdkQueuedMessage(msg.id, msg.text, msg.previousText, sdkActionAnchor(ws, msg));
+                } else {
+                  const owned = ws.cxvPtySession && ptyQueueFor(ws.cxvPtySession);
+                  if (owned && (msg.sessionId == null || msg.sessionId === owned.anchor.sessionId)) {
+                    ok = owned.queue.edit(msg.id, msg.text, msg.previousText, owned.anchor);
+                  }
+                }
+              }
+            } catch (error) { reportSwallowed('server.queue-edit', error); }
+            const scope = isSdkMode ? ws.cxvSdkSession : ws.cxvPtySession;
+            safeSend({ type: 'queue-edit-result', id: msg.id, requestId: msg.requestId, ok,
+              instanceKey: scope?.instanceKey });
+            return;
+          }
           if (isSdkMode && (msg.type.startsWith('sdk-') || msg.type === 'perm-hook-answer' || msg.type === 'ask-auto-cancel')) {
             const anchor = sdkActionAnchor(ws, msg);
             if (msg.type === 'ask-auto-cancel') {

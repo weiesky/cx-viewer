@@ -471,6 +471,24 @@ export function createPtyChatQueue(initialDeps = null) {
     return true;
   }
 
+  function edit(id, text, previousText, anchor) {
+    const clean = typeof text === 'string' ? sanitizeInbound(text).trim() : '';
+    if (!_deps || !clean || clean.length > WORKSPACE_QUEUE_TEXT_LIMIT) return false;
+    const restoredItem = _restored.find(item => item.id === id);
+    const item = restoredItem || _items.find(item => item.id === id);
+    if (!item || item.text !== previousText || item.anchor?.strictAnchor) return false;
+    const scoped = restoredItem ? _restoredForView(item) : item;
+    if (!_matchesScope(scoped.anchor, _normalizeScope(anchor))) return false;
+    const replacement = { ...item, text: clean };
+    const items = _items.map(candidate => candidate === item ? replacement : candidate);
+    const restored = _restored.map(candidate => candidate === item ? replacement : candidate);
+    if (item.persist || restoredItem) _saveQueue({ items, restored });
+    _items = items;
+    _restored = restored;
+    _broadcast(restoredItem ? _restoredForView(replacement) : replacement, 'queued');
+    return true;
+  }
+
   /**
    * Drop queued items (session/workspace switch). With no anchor this keeps the historical
    * full-clear behavior; with an anchor only items whose sanitized scope matches every supplied
@@ -655,6 +673,6 @@ export function createPtyChatQueue(initialDeps = null) {
   function __resetForTests() { stop(); _deps = null; }
   if (initialDeps) initChatQueue(initialDeps);
   return { isDispatching: () => _injecting || !!_dispatch,
-    initChatQueue, getSnapshot, enqueue, remove, clear, sendNow, onTurnEnd,
+    initChatQueue, getSnapshot, enqueue, remove, edit, clear, sendNow, onTurnEnd,
     suppressNextDrain, onStreamingActivated, stop, __resetForTests };
 }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { closeSdkSession, getSdkQueueState, initSdkSession, interruptTurn, removeSdkQueuedMessage, resumeSdkSession, sendSdkQueuedNow, sendUserMessage, stopSession } from '../lib/sdk-manager.js';
+import { closeSdkSession, editSdkQueuedMessage, getSdkQueueState, initSdkSession, interruptTurn, removeSdkQueuedMessage, resumeSdkSession, sendSdkQueuedNow, sendUserMessage, stopSession } from '../lib/sdk-manager.js';
 
 async function fixture(run) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'cxv-sdk-queue-')));
@@ -236,4 +236,17 @@ test('throwing loop callbacks cannot strand a turn or prevent later accepted tur
     onAgentLoopEnd() { ends++; throw new Error('fixture end'); } });
   await f.start('first', f.infoA); await f.start('second', f.infoA);
   assert.equal(starts, 2); assert.equal(ends, 2); assert.equal(queue(f.infoA).activeInput, null);
+}));
+
+
+test('editing a queued prompt preserves position and rejects stale or sibling edits', async () => fixture(async f => {
+  const running = f.start('hold A', f.infoA); await ready(f.a);
+  const first = await f.start('original', f.infoA);
+  const second = await f.start('next', f.infoA);
+  assert.throws(() => editSdkQueuedMessage(first.id, 'foreign', 'original', f.infoB), { code: 'SDK_QUEUE_NOT_FOUND' });
+  assert.equal(editSdkQueuedMessage(first.id, 'edited', 'original', f.infoA), true);
+  assert.equal(editSdkQueuedMessage(first.id, 'stale', 'original', f.infoA), false);
+  assert.deepEqual(queue(f.infoA).items.map(item => item.id), [first.id, second.id]);
+  writeFileSync(join(f.a, 'release'), 'go'); await running;
+  assert.deepEqual(calls(f.a), ['hold A', 'edited', 'next']);
 }));

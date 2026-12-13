@@ -954,3 +954,27 @@ describe('ordinary PTY queue recovery', () => {
     assert.deepEqual(calls.seq, []);
   });
 });
+
+
+it('edits only the current owner and persists before changing queue text', () => {
+  const { deps, state } = makeDeps();
+  state.streaming = true;
+  let fail = false, saved;
+  deps.queueStore = { recover: () => [], save: items => {
+    if (fail) throw new Error('disk unavailable');
+    saved = items;
+  } };
+  cq.initChatQueue(deps);
+  const original = cq.enqueue('original', A, 'request');
+  const next = cq.enqueue('next', A, 'next-request');
+  assert.equal(cq.edit(original.id, 'foreign', 'original', B), false);
+  fail = true;
+  assert.throws(() => cq.edit(original.id, 'edited', 'original', A), { code: 'PTY_QUEUE_STORAGE' });
+  assert.equal(cq.getSnapshot()[0].text, 'original');
+  fail = false;
+  assert.equal(cq.edit(original.id, 'edited\x1b[201~', 'original', A), true);
+  assert.equal(cq.edit(original.id, 'stale', 'original', A), false);
+  assert.deepEqual(ids(cq.getSnapshot()), [original.id, next.id]);
+  assert.equal(saved[0].text, 'edited');
+  assert.equal(cq.getSnapshot()[0].ts, original.ts);
+});
