@@ -43,6 +43,7 @@ npm install -g cx-viewer --registry=https://registry.npmjs.org
 
 `cxv` launches the Web Viewer and then forwards the real Codex CLI surface through unchanged. CXV only adds a few wrapper features of its own:
 
+- `cxv --cwd my-project` starts in `my-project` and creates missing directories. It works with both PTY and SDK launches.
 - `cxv continue` is a convenience alias for `codex resume --last`
 - `cxv -d` / `cxv --d` are convenience aliases for `codex --dangerously-bypass-approvals-and-sandbox`
 - `cxv --ad` is a legacy compatibility flag kept only for CXV-side bypass toggles

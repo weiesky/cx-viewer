@@ -3,14 +3,13 @@
 // 阻止 server.js 自动启动（必须在任何导入之前设置）
 process.env.CXV_WORKSPACE_MODE = '1';
 
-import { readFileSync, writeFileSync, existsSync, unlinkSync } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
+import { readFileSync, writeFileSync, existsSync, unlinkSync, mkdirSync, statSync } from 'node:fs';
+import { basename, join, parse, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { homedir } from 'node:os';
 import { spawn } from 'node:child_process';
 import { t } from './i18n.js';
 import { resolveBaseConfig, externalUrlFromConfig } from './lib/base-url.js';
-import { INJECT_IMPORT, LOG_DIR, resolveCliPath, resolveNativePath, resolveNpmCodexPath } from './findcx.js';
 import { appendCxvFinalConfigArgs, buildPtyWorkspaceLaunchArgs, getDefaultModeRequestUserInputConfigArgs, normalizeCodexArgs, hasBypassPermissions, getReasoningSummaryConfigArgs, parseCodexInvocation, extractSdkTransportOptions, insertBeforeDashDash } from "@cxv/core/cli-args";
 import { ensureHooks } from './lib/ensure-hooks.js';
 import { APPROVALS_REVIEWER_DEFAULT } from "@cxv/core/approval-reviewer";
@@ -23,6 +22,47 @@ import {
   removeLoggerBootstrapAt,
   resolveJavascriptLauncher,
 } from './lib/logger-install.js';
+
+// A literal -- belongs to the wrapped tool or Codex prompt.
+const args = process.argv.slice(2);
+const separator = args.indexOf('--');
+const cwdIndex = args.slice(0, separator === -1 ? args.length : separator).indexOf('--cwd');
+if (cwdIndex !== -1) {
+  const value = args[cwdIndex + 1];
+  if (!value || value.startsWith('-')) {
+    console.error(t('cli.cwdRequiresDir'));
+    process.exit(1);
+  }
+  const target = resolve(value === '~' ? homedir()
+    : value.startsWith('~/') || value.startsWith('~\\') ? join(homedir(), value.slice(2)) : value);
+  try {
+    if (parse(target).root === target) {
+      console.error(t('cli.cwdRootRejected', { path: target }));
+      process.exit(1);
+    }
+    if (existsSync(target) && !statSync(target).isDirectory()) {
+      console.error(t('cli.cwdNotDirectory', { path: target }));
+      process.exit(1);
+    }
+    mkdirSync(target, { recursive: true });
+    process.chdir(target);
+    const canonical = process.cwd();
+    // A symlink or junction must not make the filesystem root a workspace.
+    if (parse(canonical).root === canonical) {
+      console.error(t('cli.cwdRootRejected', { path: target }));
+      process.exit(1);
+    }
+    if (process.platform !== 'win32') process.env.PWD = target;
+    args.splice(cwdIndex, 2);
+  } catch (error) {
+    console.error(t('cli.cwdFailed', { path: target, error: error.message }));
+    process.exit(1);
+  }
+}
+
+// findcx resolves relative log paths at import time.
+const findcx = await import('./findcx.js');
+const { INJECT_IMPORT, resolveCliPath, resolveNativePath, resolveNpmCodexPath } = findcx;
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
 let activeShutdownCleanup = async () => {};
@@ -294,7 +334,7 @@ async function runProxyCommand(args) {
         const interceptor = await import('./interceptor.js');
         if (prepareAbort.signal.aborted) return;
         preparing = prepareHeadlessSystemPrompt({ codexPath: cmd, args: cmdArgs, signal: prepareAbort.signal,
-          cwd: process.cwd(), logDir: LOG_DIR, resolveModel: cwd => interceptor.getWorkspaceProxyProfile(cwd)?.activeModel || null });
+          cwd: process.cwd(), logDir: findcx.LOG_DIR, resolveModel: cwd => interceptor.getWorkspaceProxyProfile(cwd)?.activeModel || null });
         managedPrompt = await preparing;
         cmdArgs = insertBeforeDashDash(cmdArgs, managedPrompt.args);
         process.once('exit', closeManagedPrompt);
@@ -492,7 +532,7 @@ async function runCliMode(extraCodexArgs = [], cwd, launchInvocation = parseCode
 
   // 启动 App-Server Bridge（WebSocket 中间代理，获取完整执行日志）
   const interceptorMod = await import('./interceptor.js');
-  const { LOG_DIR } = await import('./findcx.js');
+  const { LOG_DIR } = findcx;
   const { rawProjectDirectoryToken } = await import('./lib/log-v2/project-id.js');
   // Proxy redirect args exist only after successful startup. App-server gets
   // the native ask override last; the TUI receives the same final overrides below.
@@ -720,8 +760,8 @@ async function runSdkMode(extraCodexArgs = [], cwd, transport = 'exec') {
   const workingDir = sdkManager.getSdkWorkingDirectory(sdkCwd, extraCodexArgs, transport);
   const { resolveSdkCliResume } = await import('./lib/sdk-resume-history.js');
   const { resolveProjectIdForCwd } = await import('./lib/log-v2/project-id.js');
-  const resume = await resolveSdkCliResume(LOG_DIR, extraCodexArgs, {
-    cwd: workingDir, projectId: resolveProjectIdForCwd(LOG_DIR, workingDir),
+  const resume = await resolveSdkCliResume(findcx.LOG_DIR, extraCodexArgs, {
+    cwd: workingDir, projectId: resolveProjectIdForCwd(findcx.LOG_DIR, workingDir),
   });
   let serverMod = null;
   let sdkSessionStarted = false;
@@ -767,7 +807,7 @@ async function runSdkMode(extraCodexArgs = [], cwd, transport = 'exec') {
 
   const sdkLaunchConfig = {
     transport,
-    queueLogDir: LOG_DIR,
+    queueLogDir: findcx.LOG_DIR,
     onEntry: (entry) => serverMod.pushSdkEntry(entry),
     onStreamingStatus: (data) => serverMod.setSdkStreamingState(data),
     onContextUsage: (data) => serverMod.setSdkContextUsage(data),
@@ -883,7 +923,6 @@ async function runCliModeWorkspaceSelector(extraCodexArgs = []) {
 
 // === 主逻辑 ===
 
-const args = process.argv.slice(2);
 const cxvLaunch = { args: [...args], cwd: process.cwd(), cliPath: fileURLToPath(import.meta.url) };
 let sdkTransportOptions;
 try { sdkTransportOptions = extractSdkTransportOptions(args); }
