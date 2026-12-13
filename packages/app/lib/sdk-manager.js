@@ -145,6 +145,11 @@ export function getSdkSessionInfo(anchor) {
   return session ? sessionInfo(session) : null;
 }
 
+export function getSdkSessionLinkIdentity(anchor) {
+  const session = sessionForAnchor(anchor);
+  return session ? { owner: session.conversationEpoch, sessionId: session.getSessionId() } : null;
+}
+
 export function getSdkStreamingState(anchor) {
   return sessionForAnchor(anchor)?.getStreamingState() || null;
 }
@@ -1640,6 +1645,7 @@ function createSdkSession(instanceKey, queueStore = null) {
     get cwd() { return _cwd; },
     get projectName() { return _projectName; },
     get transportKind() { return _transportKind; },
+    get conversationEpoch() { return _queueEpoch; },
     getSlowUpstreams: () => [..._slowUpstreams.values()].map(frame => ({ ...frame,
       waitingMs: Math.max(0, Date.now() - frame.startedAt), ts: Date.now() })),
     getPendingApprovals: () => _nativeApprovals?.replay() || [],

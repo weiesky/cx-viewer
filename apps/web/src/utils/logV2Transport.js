@@ -111,7 +111,14 @@ export async function fetchLogV2Snapshot({
     if (knownCursor.fileId) query.set('knownFileId', knownCursor.fileId);
     if (knownCursor.tailHash) query.set('knownTailHash', knownCursor.tailHash);
   }
-  return parseWireWindow(await fetchImpl(apiUrl(`/api/log-v2/snapshot?${query}`), { signal }));
+  const response = await fetchImpl(apiUrl(`/api/log-v2/snapshot?${query}`), { signal });
+  const sessionLinkOwner = response.headers?.get?.('X-CX-Session-Link-Owner') || null;
+  try {
+    return { ...await parseWireWindow(response), sessionLinkOwner };
+  } catch (error) {
+    if (response.status === 404) error.sessionLinkOwner = sessionLinkOwner;
+    throw error;
+  }
 }
 
 export async function fetchLogV2Page({

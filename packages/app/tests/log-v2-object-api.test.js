@@ -126,6 +126,24 @@ test('snapshot validation refreshes the handle without retransmitting an unchang
     assert.doesNotMatch(response.body, /log-v2-wire\.checkpoint/);
     assert.doesNotMatch(response.body, /log-v2-wire\.summaries/);
     assert.match(response.body, /"objectHandle":"[^"]+"/);
+    const owner = 'aaaaaaaa-1111-4111-8111-111111111111';
+    for (const [readOnly, sessionId, expected] of [
+      [false, 'session', owner], [false, 'replaced', undefined], [true, 'session', undefined],
+    ]) {
+      const owned = mockResponse();
+      await serveLogV2Snapshot(new EventEmitter(), owned, {
+        logDir: root, file, readOnly, readSnapshot: async () => snapshot,
+        sessionLinkIdentity: () => ({ owner, sessionId }),
+      });
+      assert.equal(owned.status, 200);
+      assert.equal(owned.headers['X-CX-Session-Link-Owner'], expected);
+    }
+    const empty = mockResponse();
+    await serveLogV2Snapshot(new EventEmitter(), empty, {
+      logDir: root, sessionLinkIdentity: () => ({ owner, sessionId: null }),
+    });
+    assert.equal(empty.status, 404);
+    assert.equal(empty.headers['X-CX-Session-Link-Owner'], owner);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

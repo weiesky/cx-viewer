@@ -382,9 +382,17 @@ export async function serveLogV2Snapshot(req, res, {
   readOnly = false,
   knownCursor = null,
   recoverActiveFile = null,
+  sessionLinkIdentity = null,
 }) {
+  const sessionLinkHeaders = (archive) => {
+    if (readOnly) return {};
+    const identity = sessionLinkIdentity?.();
+    return identity && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(identity.owner)
+        && (!archive || identity.sessionId === archive.sessionId)
+      ? { 'X-CX-Session-Link-Owner': identity.owner } : {};
+  };
   if (!file) {
-    res.writeHead(404, { 'Content-Type': 'application/json' });
+    res.writeHead(404, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...sessionLinkHeaders(null) });
     res.end(JSON.stringify({ error: 'No active V2 session' }));
     return;
   }
@@ -429,6 +437,7 @@ export async function serveLogV2Snapshot(req, res, {
       'Content-Type': 'application/x-ndjson; charset=utf-8',
       'Cache-Control': 'no-store',
       'X-CX-Log-Protocol': `log-v2-wire/${LOG_V2_WIRE_VERSION}`,
+      ...sessionLinkHeaders(cursor.archive),
     });
     if (!await writeControlNdjson(req, res, {
       ...snapshot.start,
