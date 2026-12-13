@@ -22,7 +22,7 @@ export async function runRestartHelper({ stateFile = process.argv[2], configFile
       catch (err) { log(`[CX Viewer] Failed to remove restart config (holds the access token): ${err.message}`); }
     }
     mkdirSync(dirname(RESTART_READY_FILE), { recursive: true, mode: 0o700 });
-    writeFileSync(RESTART_READY_FILE, JSON.stringify({ token: config.token }), { mode: 0o600 });
+    writeFileSync(RESTART_READY_FILE, JSON.stringify({ token: config.token, pid: process.pid, ownerPid: config.pid, version: config.version }), { mode: 0o600 });
     await waitForExit(config.pid);
     writeFileSync(stateFile, JSON.stringify({ ...staged, status: 'installing' }), { mode: 0o600 });
     log('[CX Viewer] Installing the downloaded update...');

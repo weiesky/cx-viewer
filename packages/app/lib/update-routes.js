@@ -30,11 +30,21 @@ async function start(req, res, parsedUrl, isLocal, deps) {
     json(res, 409, { error: 'Restart is unavailable for this launch mode' });
     return;
   }
+  let force = false;
+  try { force = (await deps.readBody(req, 64 * 1024))?.force === true; }
+  catch (error) {
+    // Malformed legacy bodies still take the ordinary, non-forced path.
+    if (error.status !== 400) {
+      if (!res.destroyed) json(res, error.status || 400, { error: error.message });
+      return;
+    }
+  }
+  if (deps.isRuntimeStopping) { json(res, 409, { error: 'Server is stopping' }); return; }
   if (['checking', 'downloading', 'installing', 'restarting', 'restart_required'].includes(deps.updateJob.getState().status)) {
     json(res, 200, deps.updateJob.getState());
     return;
   }
-  deps.updateJob.start().catch((err) => reportSwallowed('update.start', err));
+  deps.updateJob.start({ force }).catch((err) => reportSwallowed('update.start', err));
   json(res, 202, deps.updateJob.getState());
 }
 

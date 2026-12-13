@@ -21,6 +21,15 @@ export const RESTART_CONFIG_FILE = join(getCodexConfigDir(), 'cx-viewer', 'resta
 export const RESTART_READY_FILE = join(getCodexConfigDir(), 'cx-viewer', 'restart-ready.json');
 const CURRENT_CLI_PATH = fileURLToPath(new URL('../cli.js', import.meta.url));
 function updateError(message, code) { return Object.assign(new Error(message), { code }); }
+function stagedUpdateOwnerIsLive(pending) {
+  if (!pending?.tarballPath || (pending.status && pending.status !== 'installing')) return false;
+  if (pending.pid !== process.pid && isPidAlive(pending.pid)) return true;
+  try {
+    const helper = JSON.parse(readFileSync(RESTART_READY_FILE, 'utf8'));
+    return helper.ownerPid === pending.pid && helper.version === pending.version && isPidAlive(helper.pid);
+  } catch { return false; }
+}
+
 export function readRestartConfig(file = RESTART_CONFIG_FILE) { return JSON.parse(readFileSync(file, 'utf8')); }
 const npmRoot = () => new Promise((resolveRoot, reject) => {
   const { cmd, args, windowsVerbatimArguments } = buildNpmRootCommand();
@@ -188,11 +197,11 @@ export class UpdateJob {
       try {
         const pending = JSON.parse(readFileSync(UPDATE_STATE_FILE, 'utf8'));
         if (pending.status === 'failed' && pending.error) this.state = { ...this.state, status: 'error', error: pending.error, version: pending.version || null };
-        else if (!pending.status && STABLE_VERSION_RE.test(pending.version || '') && pending.tarballPath && pending.root && isNewer(pending.version, getCurrentVersion())) {
+        else if (stagedUpdateOwnerIsLive(pending)) {
+          this.state = { ...this.state, status: 'error', version: pending.version, error: 'A different live instance owns the staged update', errorCode: 'update_owned' };
+        } else if (!pending.status && STABLE_VERSION_RE.test(pending.version || '') && pending.tarballPath && pending.root && isNewer(pending.version, getCurrentVersion())) {
           this.state = { ...this.state, status: 'restart_required', version: pending.version };
-          if (pending.pid !== process.pid && isPidAlive(pending.pid)) {
-            this.state = { ...this.state, status: 'error', error: 'A different live instance owns the staged update', errorCode: 'another_instance' };
-          } else if (pending.pid !== process.pid) {
+          if (pending.pid !== process.pid) {
             try { writeFileSync(UPDATE_STATE_FILE, JSON.stringify({ ...pending, pid: process.pid }), { mode: 0o600 }); }
             catch (err) { reportSwallowed('update-job.restore', err); }
           }
@@ -224,42 +233,51 @@ export class UpdateJob {
     try { await handler(this.state.version); }
     catch (err) { this.setState({ status: 'restart_required', error: err.message }); throw err; }
   }
-  async start() {
+  async start({ force = false } = {}) {
     if (['checking', 'downloading', 'installing', 'restarting', 'restart_required'].includes(this.state.status)) return this.getState();
     if (!this.state.version || !this.state.release) {
       const state = await this.check();
       if (state.status !== 'available') return state;
     }
     let { version, release } = this.state;
+    if (!isStableRelease(release, version)) {
+      const state = await this.check();
+      if (state.status !== 'available') return state;
+      ({ version, release } = this.state);
       if (!isStableRelease(release, version)) {
-        const state = await this.check();
-        if (state.status !== 'available') return state;
-        ({ version, release } = this.state);
-        if (!isStableRelease(release, version)) {
-          this.setState({ status: 'error', error: 'Invalid package download metadata', errorCode: 'invalid_release' });
-          return this.getState();
-        }
+        this.setState({ status: 'error', error: 'Invalid package download metadata', errorCode: 'invalid_release' });
+        return this.getState();
       }
-      this.setState({ status: 'downloading', error: null, downloaded: 0, total: null });
-      const directory = dirname(UPDATE_STATE_FILE);
-      let file;
-      try {
-        if (await (this.options.hasOtherInstanceImpl || hasOtherNormalInstance)({ currentPort: this.options.currentPort })) throw updateError('Exit other cx-viewer instances before updating', 'another_instance');
-        const root = await (this.options.resolveRootImpl || resolveNpmInstallRoot)();
-        const actualRoot = await realpath(root);
-        await withFileLockAsync(join(dirname(UPDATE_STATE_FILE), 'update-install.lock'), async () => {
-          file = await (this.options.downloadImpl || downloadRelease)({ release, directory, fetchImpl: this.options.fetchImpl, onProgress: (p) => {
-            const now = Date.now();
-            if (p.downloaded === p.total || now - this.lastBroadcastAt >= 100) {
-              this.lastBroadcastAt = now;
-              this.setState({ status: 'downloading', ...p });
-            }
-          } });
-          await writeFile(UPDATE_STATE_FILE, JSON.stringify({ version, tarballPath: file, root: actualRoot, pid: process.pid, dist: release.dist }), { mode: 0o600 });
-          this.setState({ status: 'restart_required', error: null, errorCode: null });
-        }, { ensureDir: directory, deadline: DOWNLOAD_TIMEOUT_MS + 30000 });
+    }
+    this.setState({ status: 'downloading', error: null, errorCode: null, downloaded: 0, total: null });
+    const directory = dirname(UPDATE_STATE_FILE);
+    let file;
+    try {
+      if (force !== true && await (this.options.hasOtherInstanceImpl || hasOtherNormalInstance)({ currentPort: this.options.currentPort })) {
+        throw updateError('Exit other cx-viewer instances before updating', 'another_instance');
+      }
+      const root = await (this.options.resolveRootImpl || resolveNpmInstallRoot)();
+      const actualRoot = await realpath(root);
+      await withFileLockAsync(join(directory, 'update-install.lock'), async () => {
+        const pending = await readFile(UPDATE_STATE_FILE, 'utf8').then(JSON.parse).catch(error => {
+          if (error.code === 'ENOENT' || error instanceof SyntaxError) return null;
+          throw error;
+        });
+        if (stagedUpdateOwnerIsLive(pending)) {
+          throw updateError('A different live instance owns the staged update', 'update_owned');
+        }
+        file = await (this.options.downloadImpl || downloadRelease)({ release, directory, fetchImpl: this.options.fetchImpl, onProgress: (p) => {
+          const now = Date.now();
+          if (p.downloaded === p.total || now - this.lastBroadcastAt >= 100) {
+            this.lastBroadcastAt = now;
+            this.setState({ status: 'downloading', ...p });
+          }
+        } });
+        await writeFile(UPDATE_STATE_FILE, JSON.stringify({ version, tarballPath: file, root: actualRoot, pid: process.pid, dist: release.dist }), { mode: 0o600 });
+        this.setState({ status: 'restart_required', error: null, errorCode: null });
+      }, { ensureDir: directory, deadline: DOWNLOAD_TIMEOUT_MS + 30000 });
     } catch (err) {
-      await rm(file, { force: true }).catch((rmErr) => reportSwallowed('update-job.cleanup', rmErr));
+      if (file) await rm(file, { force: true }).catch((rmErr) => reportSwallowed('update-job.cleanup', rmErr));
       this.setState({ status: 'error', error: err.message, errorCode: err.code || 'update_failed' });
     }
     return this.getState();

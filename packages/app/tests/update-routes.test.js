@@ -24,7 +24,7 @@ describe('update routes', () => {
   });
   it('starts only one explicit update job and returns state', async () => {
     let calls = 0;
-    const deps = { canRestartProcess: true, updateJob: { ...job(), start: async () => { calls++; return { status: 'downloading' }; } } };
+    const deps = { canRestartProcess: true, readBody: async () => ({}), updateJob: { ...job(), start: async () => { calls++; return { status: 'downloading' }; } } };
     const res = response();
     await route('/api/update/start').handler({ headers: {} }, res, {}, true, deps);
     assert.equal(res.status, 202);
@@ -33,10 +33,36 @@ describe('update routes', () => {
   it('returns the current state for a duplicate start without another job', async () => {
     let calls = 0;
     const res = response();
-    const deps = { canRestartProcess: true, updateJob: { getState: () => ({ status: 'downloading' }), start: async () => { calls++; } } };
+    const deps = { canRestartProcess: true, readBody: async () => ({}), updateJob: { getState: () => ({ status: 'downloading' }), start: async () => { calls++; } } };
     await route('/api/update/start').handler({ headers: {} }, res, {}, true, deps);
     assert.equal(res.status, 200);
     assert.equal(calls, 0);
+  });
+  it('only passes a literal force boolean to the job and bounds the body', async () => {
+    const calls = [];
+    const updateJob = { ...job(), start: async options => calls.push(options.force) };
+    for (const body of [{ force: true }, { force: 'true' }, null, new Error('invalid'), new Error('large')]) {
+      const res = response();
+      await route('/api/update/start').handler({ headers: {} }, res, {}, true, {
+        canRestartProcess: true, updateJob, readBody: async (_req, limit) => {
+          assert.equal(limit, 64 * 1024);
+          if (body instanceof Error) throw Object.assign(body, { status: body.message === 'invalid' ? 400 : 413 });
+          return body;
+        },
+      });
+      assert.equal(res.status, body?.message === 'large' ? 413 : 202);
+    }
+    assert.deepEqual(calls, [true, false, false, false]);
+  });
+  it('rechecks stopping after a delayed update request body', async () => {
+    const res = response();
+    let stopping = false;
+    await route('/api/update/start').handler({ headers: {} }, res, {}, true, {
+      canRestartProcess: true, get isRuntimeStopping() { return stopping; },
+      readBody: async () => { stopping = true; return { force: true }; },
+      updateJob: { ...job(), start: () => assert.fail('must not start while stopping') },
+    });
+    assert.equal(res.status, 409);
   });
   it('rejects a new update when this launch mode cannot restart', async () => {
     const res = response();
