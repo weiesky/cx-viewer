@@ -1260,6 +1260,15 @@ class AppBase extends React.Component {
 
   loadAllHistory = () => this._loadV2History(true);
 
+  _cancelV2History() {
+    this._v2PageController?.abort();
+    this._v2PageController = null;
+    this._v2HistoryLoad = null;
+    this._v2PendingPage = null;
+    this._loadingMore = false;
+    if (!this._unmounted) this.setState({ loadingMore: false });
+  }
+
   async _loadV2History(all) {
     const archive = this._v2Archive;
     const epoch = this._v2Epoch;
@@ -1429,10 +1438,7 @@ class AppBase extends React.Component {
   async _initV2Snapshot() {
     const epoch = ++this._v2Epoch;
     this._v2SnapshotController?.abort();
-    this._v2PageController?.abort();
-    this._v2PageController = null;
-    this._loadingMore = false;
-    this._v2PendingPage = null;
+    this._cancelV2History();
     const controller = new AbortController();
     this._v2SnapshotController = controller;
     try {
@@ -1660,10 +1666,7 @@ class AppBase extends React.Component {
   _resetV2Communication() {
     this._v2Epoch++;
     this._v2SnapshotController?.abort();
-    this._v2PageController?.abort();
-    this._v2PageController = null;
-    this._loadingMore = false;
-    this._v2PendingPage = null;
+    this._cancelV2History();
     this._v2SnapshotController = null;
     this._teardownTransientLiveState();
     this._v2LiveSource?.close();
@@ -2070,10 +2073,7 @@ class AppBase extends React.Component {
     if (this._localLogES) { this._localLogES.close(); this._localLogES = null; }
     const epoch = ++this._v2Epoch;
     this._v2SnapshotController?.abort();
-    this._v2PageController?.abort();
-    this._v2PageController = null;
-    this._loadingMore = false;
-    this._v2PendingPage = null;
+    this._cancelV2History();
     const controller = new AbortController();
     this._v2SnapshotController = controller;
     this._abortColdIngest();
