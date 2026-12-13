@@ -57,6 +57,7 @@ import ChatInputBar, { resizeChatTextarea } from './ChatInputBar';
 import ProxyChip from './ProxyChip';
 import ProxyModal from '../settings/ProxyModal';
 import UserPromptsModal from './UserPromptsModal';
+import MobilePromptNavigation from '../mobile/MobilePromptNavigation';
 import WorkflowLiveHud from '../viewers/WorkflowLiveHud';
 import TaskProgressHud from './TaskProgressHud';
 import PresetModal from '../terminal/PresetModal';
@@ -806,6 +807,7 @@ class ChatView extends React.Component {
       nextProps.isStreaming !== this.props.isStreaming ||
       nextProps.hasMoreHistory !== this.props.hasMoreHistory ||
       nextProps.loadingMore !== this.props.loadingMore ||
+      nextProps.mobilePromptNavigation !== this.props.mobilePromptNavigation ||
       nextProps.shards !== this.props.shards ||
       nextProps.shardPrependCount !== this.props.shardPrependCount ||
       nextProps.loadingSessionId !== this.props.loadingSessionId ||
@@ -2741,7 +2743,7 @@ class ChatView extends React.Component {
       this._tsItemMap = newMap;
     }
     const window = allItems.slice(offset);
-    if (!this.props.isLocalLog) this._foldedPromptRows = { source: allItems, window };
+    this._foldedPromptRows = { source: allItems, window };
     return window;
   }
 
@@ -4542,7 +4544,8 @@ class ChatView extends React.Component {
         {!this._useComposerPromptNav() && (
           <Popover
             content={this._buildUserPromptNav()}
-            trigger="hover"
+            trigger={['hover', 'focus']}
+            onOpenChange={open => { if (open) void this.props.onLoadAllHistory?.(); }}
             placement="right"
             arrow={{ pointAtCenter: true }}
             autoAdjustOverflow={false}
@@ -4582,20 +4585,23 @@ class ChatView extends React.Component {
    */
   _buildUserPromptNav() {
     const rows = this._promptNavRows;
-    if (!rows?.length) return null;
+    if (!rows?.length && !this.props.loadingMore && !this.props.hasMoreHistory) return null;
 
     // The render slice is fresh; cache stable content/filter/window/language inputs.
-    const cacheKey = this._navCacheKey;
+    const cacheKey = this._navCacheKey == null ? null : `${this._navCacheKey}:${!!this.props.loadingMore}:${!!this.props.hasMoreHistory}`;
     if (cacheKey != null && this._navCacheKeyUsed === cacheKey && this._navCacheResult) return this._navCacheResult;
 
     // 纯逻辑（会话边界标记 / 去重 / 图片清理 / 无 ts 容错）抽到 utils/promptNav，便于单测；此处只管缓存与渲染。
-    const prompts = buildPromptNavItems(rows, this.props.mainAgentSessions);
-    if (prompts.length === 0) { this._navCacheKeyUsed = cacheKey; this._navCacheResult = null; return null; }
+    const prompts = buildPromptNavItems(rows || [], this.props.mainAgentSessions);
+    if (prompts.length === 0 && !this.props.loadingMore && !this.props.hasMoreHistory) {
+      this._navCacheKeyUsed = cacheKey; this._navCacheResult = null; return null;
+    }
 
     const result = (
-      <div className={styles.userPromptNavWrap}>
+      <div className={styles.userPromptNavWrap} aria-busy={!!this.props.loadingMore}>
         <div className={styles.userPromptNavTitle}>
           <span>{t('ui.userPromptNav')} ({prompts.length})</span>
+          {this.props.loadingMore && <span role="status">{t('ui.loadingMoreHistory')}</span>}
           <button type="button" className={styles.userPromptNavMore}
             onClick={() => this.setState({ userPromptsModalOpen: true, promptNavOpen: false })}>{t('ui.more')}</button>
         </div>
@@ -4621,7 +4627,14 @@ class ChatView extends React.Component {
                   <div className={styles.userPromptNavSessionSep}><span>{t('ui.session')}</span></div>
                 )}
                 <div className={`${styles.userPromptNavItem} ${p.kind === 'compaction' ? styles.userPromptNavItemCompaction : ''}`}
-                  onClick={() => this._selectLoadedPrompt(rows[p.visibleIdx], p.timestamp)}>
+                  role="button" tabIndex={0}
+                  onClick={() => this._selectLoadedPrompt(rows[p.visibleIdx], p.timestamp)}
+                  onKeyDown={event => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault();
+                      this._selectLoadedPrompt(rows[p.visibleIdx], p.timestamp);
+                    }
+                  }}>
                   {timeStr && <span className={styles.userPromptNavTime}>{timeStr}</span>}
                   {kindUi && <span className={kindUi.badgeCls}>{kindUi.label}</span>}
                   <span className={styles.userPromptNavText}>{textNodes}</span>
@@ -4646,6 +4659,15 @@ class ChatView extends React.Component {
       this._scrollToPromptNavItem(index, timestamp);
     } else if (this._promptNavRows?.some(matches)) {
       if (this.state.promptNavOpen) this.setState({ promptNavOpen: false });
+      if (this.props.isLocalLog) {
+        const items = this.buildAllItems();
+        const targetIndex = items.findIndex(matches);
+        if (targetIndex < 0) return;
+        this._mobileExtraItems = Math.max(this._mobileExtraItems, items.length - targetIndex - ITEM_LIMIT);
+        const allItems = this._applyMobileSlice(items);
+        this.setState({ allItems, visibleCount: allItems.length }, () => this._scrollToPromptNavItem(findVisible(), timestamp));
+        return;
+      }
       this._expandFoldedHistory(() => this._scrollToPromptNavItem(findVisible(), timestamp));
     }
   }
@@ -4996,6 +5018,16 @@ class ChatView extends React.Component {
       <ActiveAgentsBar snapshot={this.state.sdkAgentSnapshot} onVisibleChange={this._handleActiveAgentsVisibility} />
     ) : null;
 
+    const mobilePromptNavigation = this.props.mobilePromptNavigation;
+    const mobilePrompts = mobilePromptNavigation?.host ? ReactDOM.createPortal(
+      <MobilePromptNavigation rows={this._promptNavRows} loading={this.props.loadingMore}
+        onClose={mobilePromptNavigation.onClose}
+        onSelect={row => {
+          this._selectLoadedPrompt(row, row.props.timestamp);
+          mobilePromptNavigation.onClose();
+        }} />,
+      mobilePromptNavigation.host,
+    ) : null;
     const messageList = (noData || loading) ? (
       <div className={styles.messageListWrap}>
         <div ref={this.containerRef} className={styles.container}>
@@ -5096,6 +5128,7 @@ class ChatView extends React.Component {
 
     if (!cliMode) {
       return (<>
+        {mobilePrompts}
         <div className={styles.splitContainer}>
           {this._renderNavSidebar(false)}
           <div className={styles.navSidebarContent}>
@@ -5123,6 +5156,7 @@ class ChatView extends React.Component {
     }
 
     return (<>
+      {mobilePrompts}
       <div ref={this.splitContainerRef} className={styles.splitContainer}>
         {this._renderNavSidebar(true)}
         <div className={styles.innerSplitArea} ref={this.innerSplitRef}>
@@ -5483,7 +5517,10 @@ class ChatView extends React.Component {
               proxyChip={proxyChipNode}
               promptNavPopover={this._useComposerPromptNav() ? {
                 open: this.state.promptNavOpen,
-                onOpenChange: (open) => this.setState({ promptNavOpen: open }),
+                onOpenChange: (open) => {
+                  this.setState({ promptNavOpen: open });
+                  if (open) void this.props.onLoadAllHistory?.();
+                },
                 content: this._buildUserPromptNav(),
                 // Same avatar asset as the sidebar entry — keeps the "this is your prompts"
                 // visual metaphor after the move into the composer.

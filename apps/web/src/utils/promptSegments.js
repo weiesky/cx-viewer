@@ -34,3 +34,27 @@ export function parsePromptSegments(text) {
   if (after) segments.push({ type: 'text', content: after });
   return segments;
 }
+
+export function downloadPromptText(promptData) {
+    if (!promptData || promptData.length === 0) return;
+    const blocks = [];
+    for (const p of promptData) {
+      const lines = [];
+      const ts = p.timestamp ? new Date(p.timestamp).toLocaleString() : '';
+      if (ts) lines.push(`${ts}:\n`);
+      // 只输出纯文本 segments，跳过 system 标签
+      const textParts = (p.segments || [])
+        .filter(seg => seg.type === 'text')
+        .map(seg => seg.content);
+      if (textParts.length > 0) lines.push(textParts.join('\n'));
+      blocks.push(lines.join('\n'));
+    }
+    if (blocks.length === 0) return;
+    const blob = new Blob([blocks.join('\n\n\n\n')], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `user-prompts-${new Date().toISOString().slice(0, 10)}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+}

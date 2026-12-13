@@ -55,6 +55,7 @@ function MobileCtxLabelText({ projectName }) {
 class Mobile extends AppBase {
   constructor(props) {
     super(props);
+    this.mobileBodyRef = React.createRef();
     // 移动端专属 state
     Object.assign(this.state, {
       mobileResumeVisible: new URLSearchParams(window.location.search).get('resume') === '1',
@@ -63,6 +64,7 @@ class Mobile extends AppBase {
       mobileGitDiffVisible: false,
       mobileChatVisible: false,
       mobileLogMgmtVisible: false,
+      mobilePromptVisible: false,
       mobileSettingsVisible: false,
       projectPrefsModalOpen: false,
       mobileTerminalVisible: false,
@@ -132,6 +134,7 @@ class Mobile extends AppBase {
       mobileGitDiffVisible: false,
       mobileChatVisible: false,
       mobileLogMgmtVisible: false,
+      mobilePromptVisible: false,
       mobileSettingsVisible: false,
       mobileTerminalVisible: false,
       mobileFileExplorerVisible: false,
@@ -657,6 +660,22 @@ class Mobile extends AppBase {
                   {t('ui.workspaceManager.title')}
                 </button>
                 )}
+                <button
+                  className={styles.mobileMenuItem}
+                  onClick={() => {
+                    this.setState({ ...this._closeAllMobileOverlays(), mobilePromptVisible: true, viewMode: 'chat' });
+                    void this.loadAllHistory();
+                  }}
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                    <polyline points="14 2 14 8 20 8" />
+                    <line x1="12" y1="18" x2="12" y2="12" />
+                    <line x1="12" y1="12" x2="9" y2="15" />
+                    <line x1="12" y1="12" x2="15" y2="15" />
+                  </svg>
+                  {t('ui.userPrompt')}
+                </button>
                 {/* 3. 插件管理 */}
                 <button
                   className={styles.mobileMenuItem}
@@ -741,7 +760,7 @@ class Mobile extends AppBase {
             </>
           )}
         </div>
-        <div className={styles.mobileCLIBody}>
+        <div className={styles.mobileCLIBody} ref={this.mobileBodyRef}>
           <>
               {fileLoading && (
                 <div className={styles.mobileLoadingOverlay}>
@@ -805,7 +824,11 @@ class Mobile extends AppBase {
                     isStreaming={this.state.isStreaming}
                     shards={this.state.shards} shardPrependCount={this.state.shardPrependCount} hasMoreHistory={this.state.hasMoreHistory}
                     loadingMore={this.state.loadingMore}
-                    onLoadMoreHistory={() => this.loadMoreHistory()}
+                    onLoadMoreHistory={this.loadMoreHistory}
+                    mobilePromptNavigation={this.state.mobilePromptVisible ? {
+                      host: this.mobileBodyRef.current,
+                      onClose: () => this.setState({ mobilePromptVisible: false }),
+                    } : null}
                     loadingSessionId={this.state.loadingSessionId}
                     onLoadSession={(sid) => this.loadSession(sid)}
                     onPendingPermission={this.handlePendingPermission}
