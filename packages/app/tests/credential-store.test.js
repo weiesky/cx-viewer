@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import fs, { existsSync, linkSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import fs, { existsSync, linkSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -221,28 +221,30 @@ test('reads tolerate an atomic store replacement but validate the opened file pe
   }
 });
 
-test('a released zero-link lock is absent while a zero-link key remains unreadable', () => {
+test('consecutive released locks are absent while a zero-link key remains unreadable', () => {
   const { store, cleanup } = fixture();
   const original = fs.lstatSync;
   const lock = join(store.root, 'credentials.lock');
-  const removeDuringStat = (target, operation) => {
-    let removed = false;
+  const removeDuringStat = (target, operation, removals = 1) => {
+    let removed = 0;
     fs.lstatSync = (path, ...args) => {
       const stat = original(path, ...args);
-      if (path === target && stat && !removed) {
-        removed = true; rmSync(target); stat.nlink = 0;
+      if (path === target && stat && removed < removals) {
+        unlinkSync(target);
+        stat.nlink = 0;
+        if (++removed < removals) writeFileSync(target, JSON.stringify({ pid: process.pid }), { mode: 0o600 });
       }
       return stat;
     };
     syncBuiltinESMExports();
-    try { operation(); assert.equal(removed, true); }
+    try { operation(); assert.equal(removed, removals); }
     finally { fs.lstatSync = original; syncBuiltinESMExports(); }
   };
   try {
     store.set('im-secret', 'fixture', 'before');
     const key = readFileSync(store.keyPath);
     writeFileSync(lock, JSON.stringify({ pid: process.pid }), { mode: 0o600 });
-    removeDuringStat(lock, () => store.set('im-secret', 'fixture', 'after'));
+    removeDuringStat(lock, () => store.set('im-secret', 'fixture', 'after'), 2);
     assert.equal(store.get('im-secret', 'fixture'), 'after');
     assert.deepEqual(readFileSync(store.keyPath), key);
     const ciphertext = readFileSync(store.file);
