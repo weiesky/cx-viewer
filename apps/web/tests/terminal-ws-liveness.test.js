@@ -246,11 +246,12 @@ test('queue removal uses the exact id and waits for authoritative state without 
   chat.state.sdkQueuedInputs = [{ id: 'one-id', text: 'same', ts: 1, status: 'queued' },
     { id: 'two-id', text: 'same', ts: 1, status: 'dispatching' }];
   const rows = chat._renderQueueBubbles();
-  const remove = rows[0].props.children.filter(Boolean)[1];
+  const removeButton = row => row.props.children.find(child => child?.props?.['aria-label'] === 'Remove');
+  const remove = removeButton(rows[0]);
   assert.equal(typeof remove.props.onClick, 'function'); remove.props.onClick();
   assert.deepEqual(sent, [{ type: 'sdk-queue-remove', id: 'one-id' }]);
   assert.equal(chat.state.sdkQueuedInputs.length, 2, 'a failed/late removal must not hide a queued message');
-  assert.equal(rows[1].props.children.filter(Boolean)[1].props.disabled, true, 'an accepted dispatch cannot be removed');
+  assert.equal(removeButton(rows[1]).props.disabled, true, 'an accepted dispatch cannot be removed');
 });
 
 test('queued text always uses the baseline queue row and keeps actions outside compact-summary parsing', t => {
@@ -258,10 +259,9 @@ test('queued text always uses the baseline queue row and keeps actions outside c
   const text = 'This session is being continued from a previous conversation that ran out of context';
   chat.state.sdkQueuedInputs = [{ id: 'compact-queue', text, ts: 1, status: 'queued' }];
   const row = chat._renderQueueBubbles()[0];
-  assert.equal(row.type, 'div'); assert.equal(row.props.title, text);
-  assert.equal(row.props.children.filter(Boolean)[0].props.children, text);
-  assert.equal(row.props.children.filter(Boolean)[1].type, 'button');
-  assert.equal(row.props.children.filter(Boolean)[2].type, 'button');
+  assert.equal(row.type, 'div');
+  assert.equal(row.props.children.find(child => child?.props?.title === text)?.props.children, text);
+  assert.equal(row.props.children.filter(child => child?.type === 'button').length, 3);
 });
 
 test('paused queues expose send-now and keep every action disabled during an accepted dispatch', t => {
@@ -271,13 +271,14 @@ test('paused queues expose send-now and keep every action disabled during an acc
   chat.context = { isOpen: () => true, send: value => { sent.push(value); return true; } };
   chat.state.sdkQueuePaused = true;
   chat.state.sdkQueuedInputs = [{ id: 'parked', text: 'queued prompt', ts: 1, status: 'queued' }];
-  let action = chat._renderQueueBubbles()[0].props.children.filter(Boolean)[2];
+  const sendNow = row => row.props.children.findLast(child => child?.type === 'button');
+  let action = sendNow(chat._renderQueueBubbles()[0]);
   assert.equal(action.props.disabled, false); assert.equal(typeof action.props.title, 'string');
   action.props.onClick();
   assert.deepEqual(sent, [{ type: 'sdk-queue-send-now', id: 'parked' }]);
   assert.equal(chat.state.sdkQueuedInputs.length, 1);
   chat.state.sdkQueuedInputs.push({ id: 'dispatch', text: 'in flight', ts: 1, status: 'dispatching' });
-  action = chat._renderQueueBubbles()[0].props.children.filter(Boolean)[2];
+  action = sendNow(chat._renderQueueBubbles()[0]);
   assert.equal(action.props.disabled, true);
 });
 
@@ -288,7 +289,9 @@ test('a recovered queue row labels dispatch uncertainty and sends only on explic
   chat.setState = (patch, callback) => { Object.assign(chat.state, typeof patch === 'function' ? patch(chat.state) : patch); callback?.(); };
   chat.state.sdkQueuedInputs = [{ id: 'restored', text: 'survives restart', ts: 1, status: 'queued',
     restored: true, restoredUncertain: true }];
-  const [badge, text, , send] = chat._renderQueueBubbles()[0].props.children.filter(Boolean);
+  const children = chat._renderQueueBubbles()[0].props.children;
+  const [badge, text] = children.filter(Boolean);
+  const send = children.findLast(child => child?.type === 'button');
   assert.equal(badge.props.children, 'Recovered · may be sent');
   assert.equal(text.props.children, 'survives restart');
   assert.deepEqual(sent, []);
