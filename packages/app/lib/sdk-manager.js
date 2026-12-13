@@ -1217,6 +1217,7 @@ function createSdkSession(instanceKey, queueStore = null) {
 
     const toolUse = sdkItemToToolUseBlock({ ...item, id });
     if (!toolUse) return;
+    if (_transportKind === 'appserver' && item.timeline) toolUse._cxvTimeline = item.timeline;
 
     _pendingAssistantContent.push(toolUse);
     _flushPendingAssistantContent();

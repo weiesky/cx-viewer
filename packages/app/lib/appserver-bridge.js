@@ -359,6 +359,7 @@ export function createAppServerBridge() {
       mcpProgressMessages: new Map(),
       processOutputDeltas: new Map(),
       itemSnapshots: new Map(),
+      itemStarts: new Map(),
       itemOrder: [],
       completedItemIds: new Set(),
       emittedTurnIds: new Set(),
@@ -1370,12 +1371,13 @@ export function createAppServerBridge() {
     });
   }
 
-  function appendToolUse(state, id, name, input) {
+  function appendToolUse(state, id, name, input, timeline) {
     pushContentBlock(state.pendingContent, {
       type: 'tool_use',
       id: id || name || 'tool',
       name: name || 'tool',
       input: parseMaybeJson(input) || {},
+      ...(timeline ? { _cxvTimeline: timeline } : {}),
     });
   }
 
@@ -1554,7 +1556,7 @@ export function createAppServerBridge() {
     const output = Object.prototype.hasOwnProperty.call(options, 'output')
       ? options.output
       : (item.output ?? item.result ?? item.error ?? item.aggregatedOutput ?? item.status ?? item);
-    appendToolUse(state, id, name, input);
+    appendToolUse(state, id, name, input, item._cxvTimeline);
     writeToolEntry(base, state, item, { ...options, name, input, output });
     flushAssistantContent(state);
     appendToolResultMessage(state, id, output);
@@ -1784,6 +1786,7 @@ export function createAppServerBridge() {
   function resetTurnItemState(state) {
     state.pendingContent = [];
     state.itemSnapshots = new Map();
+    state.itemStarts = new Map();
     state.itemOrder = [];
     state.completedItemIds = new Set();
     state.turnPlan = null;
@@ -2003,6 +2006,7 @@ export function createAppServerBridge() {
       state.safetyBuffering = null;
       state.warnings = [];
       state.itemSnapshots = new Map();
+      state.itemStarts = new Map();
       state.itemOrder = [];
       state.completedItemIds = new Set();
       if (params.threadId && params.threadId !== state.threadId) {
@@ -2073,6 +2077,8 @@ export function createAppServerBridge() {
     if (method === 'item/started') {
       const item = params.item || {};
       rememberItemSnapshot(state, item);
+      const id = itemKey(item);
+      if (id && !state.itemStarts.has(id)) state.itemStarts.set(id, Date.now());
       if (item.type === 'collabAgentToolCall' || item.type === 'collabToolCall') {
         registerCollabAgentThreads(item, state.threadId);
       }
@@ -2095,7 +2101,9 @@ export function createAppServerBridge() {
     // item/completed — ResponseItem 完成（包含 message、function_call、function_call_output、reasoning 等）
     if (method === 'item/completed' || method === 'rawResponseItem/completed' || method === 'rawResponseItemCompleted') {
       const item = rememberItemSnapshot(state, params.item || {});
-      handleCompletedItem(item, state, base);
+      const startMs = method === 'item/completed' ? state.itemStarts.get(itemKey(item)) : null;
+      const timeline = startMs == null ? null : { startMs, endMs: Math.max(startMs, Date.now()) };
+      handleCompletedItem({ ...item, _cxvTimeline: timeline }, state, base);
       syncGlobalsFromState(state);
       return;
     }

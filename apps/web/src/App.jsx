@@ -7,6 +7,7 @@ import AppHeader from './components/dashboard/AppHeader';
 import RequestList from './components/dashboard/RequestList';
 import DetailPanel from './components/dashboard/DetailPanel';
 import ChatView from './components/chat/ChatView';
+import { AgentLoopButton } from './components/agentloop/AgentLoopButton';
 import ApprovalModal from './components/approval/ApprovalModal';
 import { TerminalWsProvider } from './components/terminal/TerminalWsContext';
 import PanelResizer from './components/common/PanelResizer';
@@ -29,7 +30,13 @@ import { getLatestSessionByActivity } from './utils/sessionManager';
 import { uploadLogArchive } from './utils/logArchiveUpload';
 import { readSdkScratchOpen, saveSdkScratchOpen } from './utils/sdkScratchOpen';
 
+const AgentLoopModal = React.lazy(() => import('./components/agentloop/AgentLoopModal'));
+
 class App extends AppBase {
+  openAgentLoop = () => {
+    this.setState({ agentLoopOpen: true });
+    void this.loadAllHistory();
+  };
   constructor(props) {
     super(props);
     // Desktop-only state
@@ -475,7 +482,10 @@ class App extends AppBase {
               >
                 <div className={styles.leftPanel} style={{ width: leftPanelWidth }}>
                   <div className={styles.leftPanelHeader}>
-                    <span>{t('ui.requestList')}</span>
+                    <span className={styles.leftPanelTitle}>
+                      {t('ui.requestList')}
+                      <AgentLoopButton requests={this.state.requests} onOpen={this.openAgentLoop} navBtnClass={styles.agentLoopTitleBtn} />
+                    </span>
                     <span className={styles.leftPanelCount}>{t('ui.totalRequests', { count: filteredRequests.length })}</span>
                   </div>
                   <div className={styles.leftPanelBody}>
@@ -510,7 +520,7 @@ class App extends AppBase {
               )
             )}
             <div className={styles.chatViewWrapper} style={{ display: viewMode === 'chat' ? 'flex' : 'none' }}>
-              <ChatView {...this._settingsProps()} getTokenStatsContent={this._getTokenStatsContent} requests={filteredRequests} mainAgentSessions={displaySessions} sessionUpperBoundTs={sessionUpperBoundTs} streamingLatest={this.state.streamingLatest} userProfile={this.state.userProfile} collapseToolResults={prefs.collapseToolResults} expandThinking={prefs.expandThinking} showFullToolContent={prefs.showFullToolContent} minimalChat={prefs.minimalChat} onlyCurrentSession={this._isLocalLog ? false : prefs.onlyCurrentSession} isLocalLog={!!this._isLocalLog} showThinkingSummaries={prefs.showThinkingSummaries} onViewRequest={this.handleViewRequest} scrollToTimestamp={this.state.chatScrollToTs} onScrollTsDone={this.handleScrollTsDone} cliMode={this._isLocalLog ? false : this.state.cliMode} sdkMode={this._isLocalLog ? false : this.state.sdkMode} ptyQueueAvailable={!this._isLocalLog && this.state.ptyQueueAvailable} sdkResumeId={this.state.sdkResumeId} sdkModel={this.state.sdkModel} sdkReasoningEffort={this.state.sdkReasoningEffort} sdkServiceTier={this.state.sdkServiceTier} proxyProfiles={this.state.proxyProfiles} activeProxyId={this.state.activeProxyId} proxyRoles={this.state.proxyRoles} proxyOfficialDefault={this.state.proxyOfficialDefault} proxyRoleRouting={this.state.proxyRoleRouting} defaultConfig={this.state.defaultConfig} proxyProfilesLoadError={this.state.proxyProfilesLoadError} onProxyProfileChange={this.handleProxyProfileChange} terminalVisible={this._isLocalLog ? false : (this.state.sdkMode ? this.state.sdkScratchOpen : this.state.terminalVisible)} onToggleTerminal={this.handleToggleTerminal} pendingUploadPaths={this.state.pendingUploadPaths} onUploadPathsConsumed={this.handleUploadPathsConsumed} uploadingDrop={this.state.uploadingDrop} fileLoading={this.state.fileLoading} isStreaming={this.state.isStreaming} shards={this.state.shards} shardPrependCount={this.state.shardPrependCount} hasMoreHistory={this.state.hasMoreHistory} loadingMore={this.state.loadingMore} onLoadMoreHistory={this.loadMoreHistory} onLoadAllHistory={this.loadAllHistory} loadingSessionId={this.state.loadingSessionId} onLoadSession={(sid) => this.loadSession(sid)} lang={this.state.lang} approvalsReviewer={this.state.approvalsReviewer} onApprovalsReviewerChange={this.handleApprovalsReviewerChange} onApprovalsReviewerSynced={this.handleApprovalsReviewerSynced} planAutoApproveSeconds={this.state.approvalPrefs?.planAutoApproveSeconds} onPlanAutoApproveChange={this.handlePlanAutoApproveChange} askAutoAnswerMinutes={this.state.approvalPrefs?.askAutoAnswerMinutes} onAskAutoAnswerChange={this.handleAskAutoAnswerChange} onClearContextOptimistic={this.handleClearContextOptimistic} onLaunchWorkspace={this.handleWorkspaceLaunch} onUserMessageSent={this.handleUserMessageSent} onPendingAsk={this.handleApprovalAsk} onPendingPtyPlan={this.handleApprovalPtyPlan} ownTabId={this.state.ownTabId} projectName={this.state.projectName} setContextBarSlot={this.setContextBarSlot} />
+              <ChatView {...this._settingsProps()} getTokenStatsContent={this._getTokenStatsContent} requests={filteredRequests} mainAgentSessions={displaySessions} sessionUpperBoundTs={sessionUpperBoundTs} streamingLatest={this.state.streamingLatest} userProfile={this.state.userProfile} collapseToolResults={prefs.collapseToolResults} expandThinking={prefs.expandThinking} showFullToolContent={prefs.showFullToolContent} minimalChat={prefs.minimalChat} onlyCurrentSession={this._isLocalLog ? false : prefs.onlyCurrentSession} isLocalLog={!!this._isLocalLog} showThinkingSummaries={prefs.showThinkingSummaries} onViewRequest={this.handleViewRequest} scrollToTimestamp={this.state.chatScrollToTs} onScrollTsDone={this.handleScrollTsDone} cliMode={this._isLocalLog ? false : this.state.cliMode} sdkMode={this._isLocalLog ? false : this.state.sdkMode} ptyQueueAvailable={!this._isLocalLog && this.state.ptyQueueAvailable} sdkResumeId={this.state.sdkResumeId} sdkModel={this.state.sdkModel} sdkReasoningEffort={this.state.sdkReasoningEffort} sdkServiceTier={this.state.sdkServiceTier} proxyProfiles={this.state.proxyProfiles} activeProxyId={this.state.activeProxyId} proxyRoles={this.state.proxyRoles} proxyOfficialDefault={this.state.proxyOfficialDefault} proxyRoleRouting={this.state.proxyRoleRouting} defaultConfig={this.state.defaultConfig} proxyProfilesLoadError={this.state.proxyProfilesLoadError} onProxyProfileChange={this.handleProxyProfileChange} terminalVisible={this._isLocalLog ? false : (this.state.sdkMode ? this.state.sdkScratchOpen : this.state.terminalVisible)} onToggleTerminal={this.handleToggleTerminal} pendingUploadPaths={this.state.pendingUploadPaths} onUploadPathsConsumed={this.handleUploadPathsConsumed} uploadingDrop={this.state.uploadingDrop} fileLoading={this.state.fileLoading} isStreaming={this.state.isStreaming} shards={this.state.shards} shardPrependCount={this.state.shardPrependCount} hasMoreHistory={this.state.hasMoreHistory} loadingMore={this.state.loadingMore} onLoadMoreHistory={this.loadMoreHistory} onLoadAllHistory={this.loadAllHistory} onOpenAgentLoop={this.openAgentLoop} loadingSessionId={this.state.loadingSessionId} onLoadSession={(sid) => this.loadSession(sid)} lang={this.state.lang} approvalsReviewer={this.state.approvalsReviewer} onApprovalsReviewerChange={this.handleApprovalsReviewerChange} onApprovalsReviewerSynced={this.handleApprovalsReviewerSynced} planAutoApproveSeconds={this.state.approvalPrefs?.planAutoApproveSeconds} onPlanAutoApproveChange={this.handlePlanAutoApproveChange} askAutoAnswerMinutes={this.state.approvalPrefs?.askAutoAnswerMinutes} onAskAutoAnswerChange={this.handleAskAutoAnswerChange} onClearContextOptimistic={this.handleClearContextOptimistic} onLaunchWorkspace={this.handleWorkspaceLaunch} onUserMessageSent={this.handleUserMessageSent} onPendingAsk={this.handleApprovalAsk} onPendingPtyPlan={this.handleApprovalPtyPlan} ownTabId={this.state.ownTabId} projectName={this.state.projectName} setContextBarSlot={this.setContextBarSlot} />
             </div>
           </Layout.Content>
           <div className={styles.footer}>
@@ -558,6 +568,12 @@ class App extends AppBase {
           canRestart={this.state.canRestart}
           restartError={this.state.restartError}
         />
+        {this.state.agentLoopOpen && (
+          <React.Suspense fallback={<div className={styles.spinCenter}><Spin size="large" /></div>}>
+            <AgentLoopModal open requests={this.state.requests} mainAgentSessions={displaySessions}
+              loading={this.state.loadingMore} onClose={() => this.setState({ agentLoopOpen: false })} />
+          </React.Suspense>
+        )}
         <RestartOverlay
           open={this.state.restarting}
           version={this.state.updateJob?.version}

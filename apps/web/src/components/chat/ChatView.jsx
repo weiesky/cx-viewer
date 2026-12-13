@@ -58,6 +58,7 @@ import ProxyChip from './ProxyChip';
 import ProxyModal from '../settings/ProxyModal';
 import UserPromptsModal from './UserPromptsModal';
 import MobilePromptNavigation from '../mobile/MobilePromptNavigation';
+import { AgentLoopButton } from '../agentloop/AgentLoopButton';
 import WorkflowLiveHud from '../viewers/WorkflowLiveHud';
 import TaskProgressHud from './TaskProgressHud';
 import PresetModal from '../terminal/PresetModal';
@@ -4537,6 +4538,9 @@ class ChatView extends React.Component {
         )}
         <TeamButton requests={this.props.requests} onOpenSession={(session) => this.setState({ teamModalSession: session })} navBtnClass={styles.navBtn} />
         <WorkflowButton requests={this.props.requests} onOpenRun={(run) => this.setState({ workflowModalRun: run })} navBtnClass={styles.navBtn} />
+        {this.props.isLocalLog && this.props.onOpenAgentLoop && (
+          <AgentLoopButton requests={this.props.requests} onOpen={this.props.onOpenAgentLoop} navBtnClass={styles.navBtn} />
+        )}
         {/* Sidebar avatar entry: kept only when the composer cannot host the nav entry —
             i.e. --terminal with the PTY shown (input bar yields to the terminal) and the
             read-only log viewer (no composer at all). In --sdk or --terminal-with-terminal-
