@@ -8,7 +8,7 @@ import { segmentUserTextWithImages } from '@cxv/core/userImageRefs';
 import { apiUrl } from '../../utils/apiUrl';
 import ChatImage from '../common/ChatImage';
 import ImagePlaceholder from '../common/ImagePlaceholder';
-import { parsePromptSegments } from '../../utils/promptSegments';
+import { downloadPromptText, parsePromptSegments } from '../../utils/promptSegments';
 import { BLUR_MASK_STYLE } from '../../utils/modalMask';
 import { t } from '../../i18n';
 import styles from './UserPromptsModal.module.css';
@@ -174,29 +174,6 @@ export default function UserPromptsModal({ open, requests, onClose }) {
   // translator falls back to the key for empty values; keep that key out of UI.
   const countUnit = t('ui.promptCountUnit');
 
-  const handleExportTxt = () => {
-    if (!promptData || promptData.length === 0) return;
-    const blocks = [];
-    for (const p of promptData) {
-      const lines = [];
-      const ts = p.timestamp ? new Date(p.timestamp).toLocaleString() : '';
-      if (ts) lines.push(`${ts}:\n`);
-      // 只输出纯文本 segments，跳过 system 标签
-      const textParts = (p.segments || [])
-        .filter(seg => seg.type === 'text')
-        .map(seg => seg.content);
-      if (textParts.length > 0) lines.push(textParts.join('\n'));
-      blocks.push(lines.join('\n'));
-    }
-    if (blocks.length === 0) return;
-    const blob = new Blob([blocks.join('\n\n\n\n')], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `user-prompts-${new Date().toISOString().slice(0, 10)}.txt`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
 
   return (
     <Modal
@@ -208,7 +185,7 @@ export default function UserPromptsModal({ open, requests, onClose }) {
       styles={{ mask: BLUR_MASK_STYLE }}
     >
       <div className={styles.promptExportBar}>
-        <Button icon={<DownloadOutlined />} onClick={handleExportTxt}>
+        <Button icon={<DownloadOutlined />} onClick={() => downloadPromptText(promptData)}>
           {t('ui.exportPromptsTxt')}
         </Button>
       </div>

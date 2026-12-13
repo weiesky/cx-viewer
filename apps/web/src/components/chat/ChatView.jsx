@@ -57,6 +57,7 @@ import ChatInputBar, { resizeChatTextarea } from './ChatInputBar';
 import ProxyChip from './ProxyChip';
 import ProxyModal from '../settings/ProxyModal';
 import UserPromptsModal from './UserPromptsModal';
+import MobilePromptNavigation from '../mobile/MobilePromptNavigation';
 import WorkflowLiveHud from '../viewers/WorkflowLiveHud';
 import TaskProgressHud from './TaskProgressHud';
 import PresetModal from '../terminal/PresetModal';
@@ -806,6 +807,7 @@ class ChatView extends React.Component {
       nextProps.isStreaming !== this.props.isStreaming ||
       nextProps.hasMoreHistory !== this.props.hasMoreHistory ||
       nextProps.loadingMore !== this.props.loadingMore ||
+      nextProps.mobilePromptNavigation !== this.props.mobilePromptNavigation ||
       nextProps.shards !== this.props.shards ||
       nextProps.shardPrependCount !== this.props.shardPrependCount ||
       nextProps.loadingSessionId !== this.props.loadingSessionId ||
@@ -5016,6 +5018,16 @@ class ChatView extends React.Component {
       <ActiveAgentsBar snapshot={this.state.sdkAgentSnapshot} onVisibleChange={this._handleActiveAgentsVisibility} />
     ) : null;
 
+    const mobilePromptNavigation = this.props.mobilePromptNavigation;
+    const mobilePrompts = mobilePromptNavigation?.host ? ReactDOM.createPortal(
+      <MobilePromptNavigation rows={this._promptNavRows} loading={this.props.loadingMore}
+        onClose={mobilePromptNavigation.onClose}
+        onSelect={row => {
+          this._selectLoadedPrompt(row, row.props.timestamp);
+          mobilePromptNavigation.onClose();
+        }} />,
+      mobilePromptNavigation.host,
+    ) : null;
     const messageList = (noData || loading) ? (
       <div className={styles.messageListWrap}>
         <div ref={this.containerRef} className={styles.container}>
@@ -5116,6 +5128,7 @@ class ChatView extends React.Component {
 
     if (!cliMode) {
       return (<>
+        {mobilePrompts}
         <div className={styles.splitContainer}>
           {this._renderNavSidebar(false)}
           <div className={styles.navSidebarContent}>
@@ -5143,6 +5156,7 @@ class ChatView extends React.Component {
     }
 
     return (<>
+      {mobilePrompts}
       <div ref={this.splitContainerRef} className={styles.splitContainer}>
         {this._renderNavSidebar(true)}
         <div className={styles.innerSplitArea} ref={this.innerSplitRef}>
