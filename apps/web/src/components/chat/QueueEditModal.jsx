@@ -216,6 +216,7 @@ export default function QueueEditModal({
     >
       <div
         className={styles.body}
+        inert={saving ? '' : undefined}
         onKeyDown={(e) => {
           // Mirror the composer's IME guard: ignore ESC while composing (keyCode 229).
           if (e.key === 'Escape' && !e.isComposing && e.keyCode !== 229 && !lightbox && !customEditor.open) {
@@ -310,7 +311,7 @@ export default function QueueEditModal({
 
       <div className={styles.footer}>
         {mode === 'plain' && (
-          <Button onClick={handleUploadPick} disabled={attachments.length >= MAX_ATTACHMENTS}>
+          <Button onClick={handleUploadPick} disabled={saving || attachments.length >= MAX_ATTACHMENTS}>
             {t('ui.ultraplan.upload')}
           </Button>
         )}

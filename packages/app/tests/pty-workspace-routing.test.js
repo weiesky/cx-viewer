@@ -309,10 +309,18 @@ test('ordinary busy queues replay per owner, park on Stop, wait for native appro
   assert.ok(!a.frames.some(f => f.type === 'queue-state' && f.items.some(item => item.text === 'queue-B')));
   assert.ok(!b.frames.some(f => f.type === 'queue-state' && f.items.some(item => item.text === 'queue-A')));
   const idB = b.frames.find(f => f.type === 'queue-message-accepted').id;
+  const edit = { type: 'queue-edit', id: idB, text: 'queue-B-edited', previousText: 'queue-B' };
+  a.send({ ...edit, requestId: 'foreign-edit' });
+  await wait(() => a.frames.some(f => f.type === 'queue-edit-result' && f.requestId === 'foreign-edit' && f.ok === false));
+  b.send({ ...edit, requestId: 'own-edit' });
+  await wait(() => b.frames.some(f => f.type === 'queue-edit-result' && f.requestId === 'own-edit' && f.ok === true));
+  assert.ok(b.frames.some(f => f.type === 'queue-state' && f.items.some(item => item.id === idB && item.text === 'queue-B-edited')));
+  assert.ok(!a.frames.some(f => f.type === 'queue-state' && f.items.some(item => item.id === idB)));
+
   b.send({ type: 'queue-suppress' }); native[1].active = false; server.broadcastPtyAgentLoopEnd(first[1]); await delay(220);
   assert.equal(procs[1].writes.length, baseline[1], 'Stop parks without clearing or auto-draining');
   b.send({ type: 'queue-send-now', id: idB }); await wait(() => procs[1].writes.length === baseline[1] + 2);
-  assert.deepEqual(procs[1].writes.slice(baseline[1]), ['\x1b[200~queue-B\x1b[201~', '\r']);
+  assert.deepEqual(procs[1].writes.slice(baseline[1]), ['\x1b[200~queue-B-edited\x1b[201~', '\r']);
   native[0].active = false; native[0].pendingRequests = 1; server.broadcastPtyAgentLoopEnd(first[0]); await delay(220);
   assert.equal(procs[0].writes.length, baseline[0], 'unclaimed native approval blocks injection');
   native[0].pendingRequests = 0; await wait(() => procs[0].writes.length === baseline[0] + 2);
