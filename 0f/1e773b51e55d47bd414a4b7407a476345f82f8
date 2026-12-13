@@ -1,0 +1,32 @@
+.changeset/cli-cwd-launch.md
+  s_ce9e87f1df739f::t_1f157664757647 1-5
+packages/app/i18n.js
+  s_ce9e87f1df739f::t_1f157664757647 265-344,346-348
+README.md
+  s_ce9e87f1df739f::t_1f157664757647 46
+packages/app/tests/cli-cwd.test.js
+  s_ce9e87f1df739f::t_35d8363976e70c 1-70
+packages/app/cli.js
+  s_ce9e87f1df739f::t_35d8363976e70c 535
+  s_ce9e87f1df739f::t_1f157664757647 6-7,26-66,337,763-764,810
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0f1e773b51e55d47bd414a4b7407a476345f82f8",
+  "prompts": {},
+  "sessions": {
+    "s_ce9e87f1df739f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26bcf-a38e-7072-80a3-b85e54949344",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_1f157664757647": 7,
+    "t_35d8363976e70c": 7
+  }
+}
