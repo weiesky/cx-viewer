@@ -221,7 +221,13 @@ test('SDK WebSocket controls and SSE replay stay bound to each browser workspace
   assert.equal((await wa.receive('sdk-workspace')).instanceKey, infoA.instanceKey);
   assert.equal((await wb.receive('sdk-workspace')).instanceKey, infoB.instanceKey);
   assert.equal((await legacy.receive('sdk-workspace')).instanceKey, infoA.instanceKey);
-  assert.equal((await http('/api/workspaces')).json().currentInstanceKey, infoA.instanceKey);
+  const full = (await http('/api/workspaces')).json();
+  assert.equal(full.currentInstanceKey, infoA.instanceKey);
+  assert.ok(full.workspaces.length > 0);
+  const tabs = (await http(`/api/workspaces?sessionsOnly=1&instance=${infoB.instanceKey}`)).json();
+  assert.deepEqual(tabs.workspaces, []);
+  assert.equal(tabs.currentInstanceKey, infoB.instanceKey);
+  assert.deepEqual(tabs.sessions.map(s => s.instanceKey), full.sessions.map(s => s.instanceKey));
   assert.equal((await http(`/api/workspaces?instance=${infoB.instanceKey}`)).json().currentInstanceKey, infoB.instanceKey);
   assert.equal((await http('/api/project-name')).json().instanceKey, infoA.instanceKey);
   const sa = await openSse(infoA.instanceKey), sb = await openSse(infoB.instanceKey);

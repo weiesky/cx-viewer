@@ -450,6 +450,7 @@
   "lib/log-v2/timeline-watcher.js",
   "lib/log-v2/transport.js",
   "lib/log-v2/wire-schema.js",
+  "lib/log-v2/workspace-logs.js",
   "lib/log-v2/write-queue.js",
   "lib/log-v2/write-worker.js",
   "lib/log-v2/writer.js",

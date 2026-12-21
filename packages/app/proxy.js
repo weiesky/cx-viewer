@@ -604,10 +604,12 @@ function startProxyServer({ captureContext = null, resolveNativeRole = null, onR
     // reset, which can read as a transient network error and trigger a retry
     // loop). Codex then downgrades to HTTP/SSE, which we log normally.
     server.on('upgrade', (clientReq, clientSocket) => {
+      // A peer can disconnect before the 426 flushes. Late EPIPE/ECONNRESET
+      // errors arrive on this socket after the synchronous try/catch returns.
+      clientSocket.on('error', () => clientSocket.destroy());
       if (process.env.CXV_DEBUG) console.error(`[CX-Proxy WS] refusing upgrade ${clientReq.url} → forcing HTTP/SSE fallback`);
       try {
-        clientSocket.write('HTTP/1.1 426 Upgrade Required\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
-        clientSocket.end();
+        clientSocket.end('HTTP/1.1 426 Upgrade Required\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
       } catch {
         try { clientSocket.destroy(); } catch { }
       }

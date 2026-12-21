@@ -79,8 +79,6 @@ import {
   findActiveV2SessionFile,
   findActiveV2SessionFileAsync,
   isV2SessionFile,
-  listV2LocalLogs,
-  listV2LocalLogsPage,
   readV2WirePageAsync,
   readV2WireSnapshotAsync,
   readV2WireSummariesAsync,
@@ -156,7 +154,7 @@ import {
 } from './server/lib/log-v2-routes.js';
 import { handleUltraAgentsRoute } from './server/lib/ultra-agents-api.js';
 import { openScratchPty, shutdownScratchPtys } from './scratch-pty-manager.js';
-import { listSdkResumeSessions, readSdkResumeHistory } from './lib/sdk-resume-history.js';
+import { readSdkResumeHistory } from './lib/sdk-resume-history.js';
 
 
 let _codexApprovalsReviewerUpdater = null;
@@ -2745,8 +2743,13 @@ async function handleViewerRequest(req, res) {
   }
 
   if (url === '/api/workspaces' && method === 'GET') {
-    import('./workspace-registry.js').then(({ getWorkspaces }) => {
-      const workspaces = getWorkspaces();
+    try {
+      // The tab bar polls live sessions only. Never enumerate archives on this path.
+      let workspaces = [];
+      if (parsedUrl.searchParams.get('sessionsOnly') !== '1') {
+        const { loadWorkspaces } = await import('./workspace-registry.js');
+        workspaces = await runReaderWorker('workspaces', { logDir: LOG_DIR, list: loadWorkspaces() });
+      }
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ workspaces, workspaceMode: isWorkspaceMode && !_workspaceLaunched,
         ...(ptyWorkspaces ? { ptyMode: true, sessions: ptyWorkspaces.list().map(session => ({
@@ -2757,10 +2760,9 @@ async function handleViewerRequest(req, res) {
         ...(isSdkMode ? { sdkMode: true, sessions: sdkManager.listSdkSessions(),
           currentInstanceKey: sdkManager.listSdkSessions().find(session => parsedUrl.searchParams.has('instance')
             ? session.instanceKey === parsedUrl.searchParams.get('instance') : session.cwd === sdkBootCwd)?.instanceKey || null } : {}) }));
-    }).catch(err => {
-      res.writeHead(500, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ error: err.message }));
-    });
+    } catch (err) {
+      sendJson(res, 500, { error: err.message });
+    }
     return;
   }
 
@@ -3022,8 +3024,11 @@ async function handleViewerRequest(req, res) {
         const requested = Number(parsedUrl.searchParams.get('limit'));
         const limit = Number.isSafeInteger(requested) && requested > 0 ? Math.min(requested, 50) : 10;
         await flushLogV2Writes();
-        sendJson(res, 200, { items: listSdkResumeSessions(LOG_DIR, { ...projectContextForSdkView(view), cwd: view.cwd }, limit,
-          { sessionId: parsedUrl.searchParams.get('sessionId') }),
+        const items = await runReaderWorker('resume-sessions', {
+          logDir: LOG_DIR, view: { projectId: projectContextForSdkView(view).projectId, cwd: view.cwd },
+          limit, sessionId: parsedUrl.searchParams.get('sessionId'),
+        });
+        sendJson(res, 200, { items,
           instanceKey: view.instanceKey, currentSessionId: view.sessionId, busy: view.busy });
       } else {
         const body = await readJsonBody(req, 4096);
@@ -5214,7 +5219,7 @@ async function handleViewerRequest(req, res) {
     try {
       const projectId = (requestSdkView ? projectContextForSdkView(requestSdkView) : getActiveProjectContext()).projectId;
       const pageParam = parsedUrl.searchParams.get('page');
-      let result;
+      let options;
       if (pageParam != null) {
         const project = parsedUrl.searchParams.get('project') || projectId;
         if (project === '.' || project === '..' || /[/\\\0]/.test(project)) {
@@ -5223,10 +5228,11 @@ async function handleViewerRequest(req, res) {
         }
         const page = Math.max(1, parseInt(pageParam, 10) || 1);
         const pageSize = Math.min(200, Math.max(1, parseInt(parsedUrl.searchParams.get('pageSize'), 10) || 50));
-        result = listV2LocalLogsPage(LOG_DIR, projectId, { project, page, pageSize });
-      } else result = listV2LocalLogs(LOG_DIR, projectId);
+        options = { project, page, pageSize };
+      }
+      const result = await runReaderWorker('local-logs', { logDir: LOG_DIR, projectId, options });
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify(result));
+      res.end(result);
     } catch (err) {
       res.writeHead(500, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: err.message }));

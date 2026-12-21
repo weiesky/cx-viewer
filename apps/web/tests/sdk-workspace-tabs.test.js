@@ -1014,6 +1014,12 @@ test('scratch storage binds to each mounted instance rather than the first modul
 test('a viewed instance closed elsewhere repairs to a survivor, but an unknown initial URL never silently falls back', async t => {
   const f = fixture(t); f.draw(); await f.tick(); f.draw();
   f.live = [session('b')]; await f.timers.get(1)();
+  assert.equal(f.requests.length, 2);
+  for (const request of f.requests) {
+    const url = new URL(request.url, window.location.href);
+    assert.equal(url.searchParams.get('sessionsOnly'), '1');
+    assert.equal(url.searchParams.get('instance'), 'a');
+  }
   assert.equal(new URL(f.navigations.pop()).searchParams.get('instance'), 'b');
   assert.equal(f.requests.some(request => request.options?.method), false);
   f.cleanup();

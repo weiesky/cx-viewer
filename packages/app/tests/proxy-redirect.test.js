@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer, request as httpRequest } from 'node:http';
 import { once } from 'node:events';
+import { Socket } from 'node:net';
 import { gzipSync } from 'node:zlib';
 
 import { resolveUpstream, isOAuthRequest, _setProxyOwnPortForTests, startProxy, stopProxy } from '../proxy.js';
@@ -237,4 +238,30 @@ test('WebSocket upgrade is refused (426, no 101) to force HTTP/SSE fallback', as
   } finally {
     stopProxy();
   }
+});
+
+test('an asynchronous EPIPE on the 426 response leaves the proxy serving requests', { timeout: 5000 }, async t => {
+  const port = await startProxy({ health: { body: { ready: true } } });
+  t.after(stopProxy);
+  // Fail the server-side write after the upgrade handler returns, without
+  // relying on the timing of a real TCP reset.
+  const write = Socket.prototype._write;
+  let failedSocket;
+  t.mock.method(Socket.prototype, '_write', function (chunk, encoding, done) {
+    if (this.localPort === port && String(chunk).startsWith('HTTP/1.1 426')) {
+      failedSocket = this;
+      process.nextTick(done, Object.assign(new Error('write EPIPE'), { code: 'EPIPE' }));
+      return;
+    }
+    return write.call(this, chunk, encoding, done);
+  });
+
+  const req = httpRequest({ host: '127.0.0.1', port, path: '/v1/responses',
+    headers: { Connection: 'Upgrade', Upgrade: 'websocket' } });
+  const response = once(req, 'response');
+  req.end();
+  await assert.rejects(response, { code: 'ECONNRESET' });
+  assert.ok(failedSocket?.destroyed);
+  const health = await fetch(`http://127.0.0.1:${port}/__cxv/health`);
+  assert.deepEqual(await health.json(), { ready: true });
 });

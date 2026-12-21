@@ -130,8 +130,8 @@ function reclaimStaleLock(lockPath, staleMs) {
   }
 }
 
-export function withFileLockSync(lockPath, operation, { timeoutMs = 30_000, staleMs = 120_000 } = {}) {
-  mkdirSync(dirname(lockPath), { recursive: true });
+export function withFileLockSync(lockPath, operation, { timeoutMs = 30_000, staleMs = 120_000, createParent = true } = {}) {
+  if (createParent) mkdirSync(dirname(lockPath), { recursive: true });
   const deadline = Date.now() + timeoutMs;
   let fd;
   while (fd === undefined) {

@@ -79,7 +79,7 @@ export function buildStats(logDir, project, logs) {
 }
 
 export function scan(logDir, project) {
-  const grouped = listV2LocalLogs(logDir, project);
+  const grouped = listV2LocalLogs(logDir, project, new Set([project]));
   const projects = grouped[project] ? [project] : [];
   mkdirSync(join(logDir, 'v2-stats'), { recursive: true });
   if (projects.length === 0) {

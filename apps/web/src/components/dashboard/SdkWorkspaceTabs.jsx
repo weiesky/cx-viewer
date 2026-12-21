@@ -65,7 +65,7 @@ export default function SdkWorkspaceTabs({ onResumed, onNewProject, onResumeSess
       if (controller || document.hidden) return;
       controller = new AbortController();
       try {
-        const response = await fetch(apiUrl('/api/workspaces'), { signal: controller.signal });
+        const response = await fetch(apiUrl('/api/workspaces?sessionsOnly=1'), { signal: controller.signal });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || t('ui.sdkWorkspaces.failed'));
         if (!mounted.current) return;
