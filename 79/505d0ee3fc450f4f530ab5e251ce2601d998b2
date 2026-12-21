@@ -1,0 +1,61 @@
+packages/app/lib/log-v2/workspace-logs.js
+  s_597c82030e83b0::t_32718bd2173abd 5
+  s_597c82030e83b0::t_f9c82f71b556ab 1-4,6-17
+packages/app/server.js
+  s_597c82030e83b0::t_ca4638aaa7f9f2 82,158,2747-2753,2764-2766,3028-3032,5223,5232-5234,5236
+packages/app/lib/log-v2/session-summary.js
+  s_597c82030e83b0::t_ca4638aaa7f9f2 13,295,331-338,344,347,353-356
+  s_597c82030e83b0::t_d2a3a3a9654d73 339-343,345-346,348-352
+packages/app/lib/log-v2/reader-worker.js
+  s_597c82030e83b0::t_ca4638aaa7f9f2 8-9,31,105,108-117
+  s_597c82030e83b0::t_8cfcf2bbc27aae 7,106-107,118-119
+apps/web/src/components/dashboard/SdkWorkspaceTabs.jsx
+  s_597c82030e83b0::t_ca4638aaa7f9f2 68
+packages/app/lib/stats-worker.js
+  s_597c82030e83b0::t_ca4638aaa7f9f2 82
+packages/app/lib/im/dingtalk-im-routes.js
+  s_597c82030e83b0::t_ca4638aaa7f9f2 229,308
+  s_597c82030e83b0::t_e51d2a8a72b334 5,202,227-228
+packages/app/lib/log-v2/materializer.js
+  s_597c82030e83b0::t_ca4638aaa7f9f2 22,133,258,263,531
+  s_597c82030e83b0::t_32718bd2173abd 313-314
+  s_597c82030e83b0::t_98b5ab7f1634fb 310-312,315-317
+.changeset/async-log-listing.md
+  s_597c82030e83b0::t_fe60b8cad73751 1-5
+apps/web/tests/sdk-workspace-tabs.test.js
+  s_597c82030e83b0::t_eea9aa39098f50 1017-1022
+packages/app/lib/log-v2/storage.js
+  s_597c82030e83b0::t_cc901eff451cd3 133-134
+packages/app/tests/log-v2-session-summary.test.js
+  s_597c82030e83b0::t_808bc3013c0185 14-15,443-494
+packages/app/tests/sdk-workspace-connections.test.js
+  s_597c82030e83b0::t_52a4cdb93b6332 224-230
+packages/app/tests/stats-worker.test.js
+  s_597c82030e83b0::t_91fdb3aaef405e 44-45,47
+packages/app/workspace-registry.js
+  s_597c82030e83b0::t_8fe3b666fa54fe 6,136
+scripts/tarball-baseline.json
+  s_597c82030e83b0::t_4888d9b3af7391 453
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "79505d0ee3fc450f4f530ab5e251ce2601d998b2",
+  "prompts": {},
+  "sessions": {
+    "s_597c82030e83b0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29391-75fb-7171-995d-bc2f70bc63bc",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_0090d400c99c5a": 5,
+    "t_32718bd2173abd": 2,
+    "t_7dd7f4ede1ede7": 5,
+    "t_ca4638aaa7f9f2": 2
+  }
+}

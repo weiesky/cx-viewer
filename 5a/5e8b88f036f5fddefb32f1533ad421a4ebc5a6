@@ -1,0 +1,26 @@
+packages/app/CHANGELOG.md
+  s_597c82030e83b0::t_a078bfa9e963ba 3-50
+.changeset/release-1-2-3-versioned.md
+  s_597c82030e83b0::t_a078bfa9e963ba 1-5
+packages/app/package.json
+  s_597c82030e83b0::t_a078bfa9e963ba 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "5a5e8b88f036f5fddefb32f1533ad421a4ebc5a6",
+  "prompts": {},
+  "sessions": {
+    "s_597c82030e83b0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29391-75fb-7171-995d-bc2f70bc63bc",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_a078bfa9e963ba": 8
+  }
+}
