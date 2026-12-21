@@ -19,7 +19,7 @@ import {
   directoryLogicalBytes,
   readSessionSummary,
   readSessionTimelineIdentity,
-  rebuildSessionSummary,
+  repairSessionSummary,
   summaryPreview,
 } from './session-summary.js';
 
@@ -130,7 +130,7 @@ export function summarizeV2SessionArchive(sessionDir) {
   }
   if (!summary) {
     try {
-      summary = rebuildSessionSummary(resolvedSessionDir, { durable: true, lock: true });
+      summary = repairSessionSummary(resolvedSessionDir);
       summaryError = null;
     } catch (error) {
       summaryError = error.message;
@@ -255,11 +255,12 @@ function localLogRow(logDir, sessionDir, summary) {
 }
 
 /** Lists validated V2 sessions in the shape consumed by the existing log picker. */
-export function listV2LocalLogs(logDir, currentProjectName = '') {
+export function listV2LocalLogs(logDir, currentProjectName = '', projectIds = null) {
   const grouped = {};
   for (const projectDir of listProjectDirs(logDir)) {
     try {
       const project = readValidatedProject(projectDir);
+      if (projectIds && !projectIds.has(project.projectId)) continue;
       for (const sessionDir of listSessionDirs(projectDir)) {
         try {
           readValidatedSession(project, sessionDir);
@@ -304,6 +305,14 @@ export function listV2LocalLogsPage(logDir, currentProjectName, { project = curr
     } catch {}
   }
   return out;
+}
+
+export function latestV2Log(logDir, project) {
+  for (let page = 1; ; page++) {
+    const result = listV2LocalLogsPage(logDir, project, { project, page, pageSize: 50 });
+    if (result.items.length) return { project, latest: result.items[0].file };
+    if (page * result.pageSize >= result.total) return { project, latest: null };
+  }
 }
 
 /** Resolves a user-facing V2 timeline locator to its validated session archive. */
@@ -519,6 +528,7 @@ export function runReaderWorker(operation, payload, handlers = {}) {
       else if (message?.type === 'error') {
         const error = new Error(message.message || 'V2 reader worker failed');
         if (message.code) error.code = message.code;
+        if (message.status) error.status = message.status;
         if (message.stack) error.stack = message.stack;
         finish(error);
       }

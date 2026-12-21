@@ -3,8 +3,7 @@ import { readFileSync, writeFileSync, mkdirSync, statSync, fstatSync, lstatSync,
 import { join, basename, resolve } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { LOG_DIR } from './findcx.js';
-import { listV2LocalLogs } from './lib/log-v2/materializer.js';
-import { resolveProjectIdForCwd } from './lib/log-v2/project-id.js';
+import { listWorkspaceLogTotals } from './lib/log-v2/workspace-logs.js';
 import { renameSyncWithRetry } from './lib/file-api.js';
 
 // 动态获取（LOG_DIR 可能在运行时被 setLogDir 修改）
@@ -134,15 +133,5 @@ export function removeWorkspace(id) {
 }
 
 export function getWorkspaces() {
-  const list = loadWorkspaces();
-  return list
-    .map(w => {
-      let logs = [];
-      try {
-        const projectId = resolveProjectIdForCwd(LOG_DIR, w.path, w.projectName);
-        logs = listV2LocalLogs(LOG_DIR, projectId)[projectId] || [];
-      } catch { }
-      return { ...w, logCount: logs.length, totalSize: logs.reduce((sum, log) => sum + (log.size || 0), 0) };
-    })
-    .sort((a, b) => new Date(b.lastUsed) - new Date(a.lastUsed));
+  return listWorkspaceLogTotals(LOG_DIR, loadWorkspaces());
 }

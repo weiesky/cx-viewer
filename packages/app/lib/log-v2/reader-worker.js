@@ -4,6 +4,9 @@ import { readArchivedPromptImage } from './prompt-images.js';
 
 import {
   findActiveV2SessionFile,
+  latestV2Log,
+  listV2LocalLogs,
+  listV2LocalLogsPage,
   readV2PagedEntries,
   streamV2LogEntriesInProcess,
 } from './materializer.js';
@@ -25,6 +28,7 @@ function serializeError(error) {
     type: 'error',
     message: error?.message || String(error),
     code: typeof error?.code === 'string' ? error.code : null,
+    status: Number.isInteger(error?.status) ? error.status : null,
     stack: typeof error?.stack === 'string' ? error.stack : null,
   };
 }
@@ -98,6 +102,21 @@ if (operation === 'wire-live-session') {
       },
     );
     parentPort.postMessage({ type: 'result', value: result });
+  } else if (operation === 'workspaces') {
+    const { listWorkspaceLogTotals } = await import('./workspace-logs.js');
+    parentPort.postMessage({ type: 'result', value: listWorkspaceLogTotals(payload.logDir, payload.list) });
+  } else if (operation === 'local-logs') {
+    const { logDir, projectId, options } = payload;
+    const logs = options ? listV2LocalLogsPage(logDir, projectId, options) : listV2LocalLogs(logDir, projectId);
+    // Large previews should not be cloned and serialized again on the HTTP thread.
+    const value = new TextEncoder().encode(JSON.stringify(logs));
+    parentPort.postMessage({ type: 'result', value }, [value.buffer]);
+  } else if (operation === 'resume-sessions') {
+    const { listSdkResumeSessions } = await import('../sdk-resume-history.js');
+    const { logDir, view, limit, sessionId } = payload;
+    parentPort.postMessage({ type: 'result', value: listSdkResumeSessions(logDir, view, limit, { sessionId }) });
+  } else if (operation === 'latest-workspace-log') {
+    parentPort.postMessage({ type: 'result', value: latestV2Log(payload.logDir, payload.project) });
   } else if (operation === 'page') {
     const result = readV2PagedEntries(payload.logDir, payload.file, payload.options);
     parentPort.postMessage({ type: 'result', value: result });

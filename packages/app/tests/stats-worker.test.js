@@ -41,7 +41,10 @@ test('project stats are derived exclusively from V2 archives', () => {
       mainAgent: true, body: { input: [{ role: 'user', content: 'other' }] },
     }, resolveAppServerThreadIdentity({ id: 'other-session', sessionId: 'other-session' }));
 
+    const unrelatedSummary = join(other.sessionDir, 'summary.json');
+    rmSync(unrelatedSummary);
     assert.deepEqual(scan(root, 'project'), ['project']);
+    assert.equal(existsSync(unrelatedSummary), false, 'stats must not replay another project');
     assert.equal(existsSync(join(root, 'v2-stats', 'other.json')), false);
     const stats = JSON.parse(readFileSync(join(root, 'v2-stats', 'project.json'), 'utf8'));
     assert.equal(stats._v, 2);

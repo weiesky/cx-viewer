@@ -2,7 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { join } from 'node:path';
 
 import { LOG_DIR } from "../../findcx.js";
-import { listV2LocalLogsPage } from "../log-v2/materializer.js";
+import { latestV2Log, runReaderWorker } from "../log-v2/materializer.js";
 import { resolveProjectIdForCwd } from "../log-v2/project-id.js";
 
 import { readDingTalkImSenders } from './dingtalk-im-senders.js';
@@ -199,16 +199,7 @@ async function stopAndStart(deps, config) {
 }
 
 export function listDingTalkImLogs(logDir = LOG_DIR, workerDir = getDingTalkImWorkerDir()) {
-  const project = resolveProjectIdForCwd(logDir, workerDir, 'IM_dingtalk');
-  let latest = null;
-  // Reuse the validated native archive list; do not expose another project's logs
-  // when an old display-name collision allocated a different project identity.
-  for (let page = 1; ; page++) {
-    const result = listV2LocalLogsPage(logDir, project, { project, page, pageSize: 50 });
-    if (result.items.length) { latest = result.items[0].file; break; }
-    if (page * result.pageSize >= result.total) break;
-  }
-  return { project, latest };
+  return latestV2Log(logDir, resolveProjectIdForCwd(logDir, workerDir, 'IM_dingtalk'));
 }
 
 function defaultDependencies(options = {}) {
@@ -233,7 +224,9 @@ function defaultDependencies(options = {}) {
     testConnection: options.testConnection || ((config) => dingtalkAdapter.testConnection(config)),
     readSenders: options.readSenders || readDingTalkImSenders,
     ensureLogWatch: options.ensureLogWatch,
-    listLogs: options.listLogs || listDingTalkImLogs,
+    listLogs: options.listLogs || (() => runReaderWorker('latest-workspace-log', {
+      logDir: LOG_DIR, project: resolveProjectIdForCwd(LOG_DIR, getDingTalkImWorkerDir(), 'IM_dingtalk'),
+    })),
     readLock: options.readLock || readDingTalkImLock,
     readPersona: options.readPersona || readDingTalkImPersona,
     writePersona: options.writePersona || writeDingTalkImPersona,
@@ -312,7 +305,7 @@ export async function handleDingTalkImRoute(req, res, parsedUrl, { isLocal = fal
 
     if (action === 'logs' && method === 'GET') {
       deps.ensureLogWatch?.();
-      sendJson(res, 200, deps.listLogs());
+      sendJson(res, 200, await deps.listLogs());
       return true;
     }
 

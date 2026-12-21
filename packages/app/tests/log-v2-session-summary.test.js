@@ -11,6 +11,8 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
 import { readArchivedPromptImage } from '../lib/log-v2/prompt-images.js';
@@ -434,6 +436,58 @@ test('a fault after the timeline commit leaves a rebuildable canonical prompt', 
     assert.deepEqual(rebuilt.userPrompts.map(prompt => prompt.text), ['committed prompt']);
     assert.equal(rebuilt.archiveBytes, directoryLogicalBytes(restarted.sessionDir));
   } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('log picker keeps the committed row without waiting for a live append or repairing its summary', () => {
+  const root = mkdtempSync(join(tmpdir(), 'cxv-v2-summary-busy-'));
+  try {
+    const writer = LogV2Writer.open(writerOptions(root));
+    const identity = resolveAppServerThreadIdentity({ id: 'summary-session', sessionId: 'summary-session' });
+    writer.append(entry('2026-07-15T08:01:00.000Z', [user('one')], 'turn-1'), identity);
+    let during;
+    writer.faultInjector = stage => {
+      if (stage !== 'objects-persisted') return;
+      during = summarizeV2SessionArchive(writer.sessionDir);
+      assert.equal(readSessionSummary(writer.sessionDir), null);
+      assert.equal(fs.existsSync(writer.sessionLockPath), true);
+    };
+    writer.append(entry('2026-07-15T08:02:00.000Z', [user('one'), user('two')], 'turn-2'), identity);
+    assert.equal(during.committedEvents, 1);
+    assert.match(during.error, /lock/);
+    assert.deepEqual(summarizeV2SessionArchive(writer.sessionDir).previews, ['one', 'two']);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('a writer can commit during summary replay and its newer summary wins', () => {
+  const root = mkdtempSync(join(tmpdir(), 'cxv-v2-summary-race-'));
+  const read = fs.readFileSync;
+  try {
+    const writer = LogV2Writer.open(writerOptions(root));
+    const identity = resolveAppServerThreadIdentity({ id: 'summary-session', sessionId: 'summary-session' });
+    writer.append(entry('2026-07-15T08:01:00.000Z', [user('one')], 'turn-1'), identity);
+    rmSync(join(writer.sessionDir, SESSION_SUMMARY_FILE));
+    // Interleave a real append at the first content-object read, after the
+    // scanner has fixed its timeline length. No sleeps or test hooks in production.
+    let appended = false;
+    fs.readFileSync = (file, ...args) => {
+      if (!appended && typeof file === 'number') {
+        assert.equal(fs.existsSync(writer.sessionLockPath), false);
+        appended = true;
+        writer.append(entry('2026-07-15T08:02:00.000Z', [user('one'), user('two')], 'turn-2'), identity);
+      }
+      return read(file, ...args);
+    };
+    syncBuiltinESMExports();
+    const listed = summarizeV2SessionArchive(writer.sessionDir);
+    assert.equal(appended, true);
+    assert.equal(listed.committedEvents, 2);
+    assert.deepEqual(listed.previews, ['one', 'two']);
+    assert.equal(readSessionSummary(writer.sessionDir).throughSeq, 2);
+  } finally {
+    fs.readFileSync = read;
+    syncBuiltinESMExports();
     rmSync(root, { recursive: true, force: true });
   }
 });

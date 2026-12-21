@@ -10,6 +10,7 @@ import {
   unlinkSync,
 } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { isNativeTitleEntry } from "@cxv/core/codex-thread-source";
 
 import { activeTimelinePath } from './shards.js';
@@ -291,8 +292,7 @@ export function invalidateSessionSummary(sessionDir) {
   }
 }
 
-function rebuildUnlocked(sessionDir, { durable = true, write = true } = {}) {
-  const resolvedSessionDir = resolve(sessionDir);
+function scanSummaryState(resolvedSessionDir) {
   const manifest = JSON.parse(readFileSync(join(resolvedSessionDir, 'manifest.json'), 'utf8'));
   const state = createSessionSummaryState(manifest);
   const turnIds = new Set();
@@ -328,6 +328,32 @@ function rebuildUnlocked(sessionDir, { durable = true, write = true } = {}) {
   state.throughSeq = report.committedEvents;
   state.turnIds = [...turnIds].sort();
   state.turns = state.turnIds.length;
+  return state;
+}
+
+// Listing must never queue behind an append or hold its lock during replay.
+// Recheck the exact timeline (including shard rotation and same-size repairs)
+// before publishing. A concurrent writer owns the newer summary.
+export function repairSessionSummary(sessionDir) {
+  const lock = join(sessionDir, SESSION_LOCK_FILE);
+  const options = { timeoutMs: 0, createParent: false };
+  const before = withFileLockSync(lock, () => readSessionTimelineIdentity(sessionDir), options);
+  // The writer may already have finished between the cache miss and our probe.
+  const fresh = inspectSessionSummary(sessionDir).summary;
+  if (fresh) return fresh;
+  const state = scanSummaryState(sessionDir);
+  const repaired = withFileLockSync(lock, () => {
+    if (!isDeepStrictEqual(before, readSessionTimelineIdentity(sessionDir))) return null;
+    return writeSessionSummary(sessionDir, state);
+  }, options);
+  if (repaired) return repaired;
+  const current = inspectSessionSummary(sessionDir).summary;
+  if (current) return current;
+  throw new Error('V2 timeline changed during summary repair');
+}
+
+function rebuildUnlocked(resolvedSessionDir, { durable, write }) {
+  const state = scanSummaryState(resolvedSessionDir);
   const baseBytes = directoryLogicalBytes(resolvedSessionDir, { excludeSummary: true });
   return write ? writeSessionSummary(resolvedSessionDir, state, { durable, baseBytes }) : finalizeSize(state, baseBytes);
 }
