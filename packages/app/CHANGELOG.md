@@ -1,5 +1,53 @@
 # cx-viewer
 
+## 1.2.3
+
+### Patch Changes
+
+- 64ba4a4: Use the active workspace color on its close button when hovered.
+- c73dc59: Open the Agent Loop timeline from the network request list or a read-only session. Inspect and zoom turn and agent spans, with recorded native tool timing when both events are available.
+- 4b77b7e: Keep simple log summaries plain and make additional prompt previews available by keyboard, mouse, or touch.
+- 79505d0: Keep workspace tabs and live conversations responsive while large log archives rebuild their summaries. History readers now yield to active writers and preserve newer commits.
+- f334434: Open HTML files from chat on desktop and mobile in the same sandboxed preview as the file browser.
+- 46bdd70: Remove paired Codex protocol wrappers from archived user prompts while preserving user-authored markup and thumbnail positions.
+- d647690: Add `cxv --cwd <dir>` for launching in a directory, creating it when needed.
+- 71caf3b: Show concise summaries inside collapsed tool pills, including native Codex shell and search calls.
+- d9998c3: Load earlier V2 pages when opening prompt navigation and let a selected prompt reveal its exact message in the conversation.
+- 4452363: Serialize file validation with Git restore so concurrent requests can finish without transient missing-file errors.
+- 743852f: Let local administrators confirm a guided update while another Viewer instance is running. Preserve exclusive ownership of staged downloads and restart handoffs.
+- b712945: Pin the folded window in long live conversations and reveal all loaded messages with a single action.
+- 94161f6: Keep shared session links in the address bar and follow session hash changes and browser history in the read-only archive viewer.
+- d1732cf: Keep the Git stdin helper’s timeout and output collection active until the child exits.
+- 08d1879: Publish the committed live conversation's native session link in the address bar while keeping the originating viewer attached to its workspace.
+- f644795: Show an image icon for image markers in saved log overviews and keep mobile preview taps from selecting rows.
+- cce00ad: Open the mobile prompt list from the menu, include earlier V2 pages and jump to the selected conversation message.
+- 3fb4e0f: Open the workspace manager from the mobile menu to switch live workspaces or launch a new one.
+- 2347657: Fill active role filter, file explorer and Git icons, and expose their pressed state.
+- e06ce2e: Keep the latest update status when an HTTP response and a progress event arrive together.
+- 0bd265d: Keep image indicators in prompt navigation, including image-only Codex prompts.
+- 1430250: Scroll prompt navigation to the selected chat bubble when history loading controls are visible.
+- ccd25e3: Prevent the capture proxy from crashing the Viewer when a client disconnects during WebSocket upgrade refusal.
+- 6dbd893: Open a saved conversation by session UUID or project from a shared `#/` URL.
+- e5e12f2: Recover ordinary PTY browser queues after a Viewer crash or update restart. Recovered prompts stay parked in the same workspace until explicitly sent or removed.
+- 09f43ef: Recover browser prompts from the SDK queue after a Viewer crash or update restart. Recovered prompts stay in their workspace until explicitly sent or removed, and interrupted dispatches are marked as possibly already sent.
+- 382491d: Keep restart and update progress visible while waiting for the replacement process.
+- 8a0630f: Retry credential path validation when consecutive concurrent writers release their locks during a filesystem check.
+- c199b85: Use theme-aware contrast for fallback role filter avatars.
+- aa508cf: Show scheduled-task countdowns in the desktop composer or terminal toolbar with the alarm-clock icon.
+- fc9d940: Align the SDK compaction notice with the composer and dismiss it manually or when a new ordinary turn begins.
+- ad28615: Show the session-level Context Usage and MCP Status tabs only for main-agent request details.
+- 8758d00: Use a stable Codex subagent portrait across the active-agent card and conversation.
+- 0dffc4a: Shorten the active subagent card title and show the count as (N).
+- bccc58b: Add unified and side-by-side Git diff layouts with a saved preference, inline word highlighting, and expandable unchanged lines.
+- 2f972fc: Group chat filters by subagent role while keeping teammate names and native agent identities distinct.
+- 014051e: Use task descriptions as fallback labels and hide completed or failed rows with no displayable text.
+- 4064963: Keep a browser-local temporary address for a conversation before its archive is available and resolve it to the exact read-only session once the original owner publishes its archive.
+- ed93935: Reconnect the viewed workspace by its exact directory when the Viewer restarts after an update.
+- a97312b: Show linked user image thumbnails in the original and context views of the prompts modal, with zoom and a missing-image fallback.
+- 300634c: Show zoomable prompt images in log previews when their saved archive or workspace owns the image.
+- 38d168f: Give the new workspace picker a solid panel and apply its blur to the backdrop.
+- 4bfffd2: Edit queued SDK and terminal prompts in place, preview their attachments, and see which workspace is busy. SDK proxy picks persist for their owning workspace. Open cumulative project statistics from the data statistics popover. Preserve queued prompts during native startup failures and restore workspace navigation after a failed update.
+
 ## 1.2.2
 
 ### Patch Changes
