@@ -79,7 +79,6 @@ import {
   findActiveV2SessionFile,
   findActiveV2SessionFileAsync,
   isV2SessionFile,
-  runReaderWorker,
   readV2WirePageAsync,
   readV2WireSnapshotAsync,
   readV2WireSummariesAsync,
