@@ -1,0 +1,24 @@
+packages/core/src/contentFilter.js
+  s_df21502f540e37::t_356d8642898e71 426,526,531-540
+tests/user-command-classification.test.js
+  s_df21502f540e37::t_356d8642898e71 14-23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "7e63ec632fe60c9b03a2a6dbd6d5f04ad6cbe8c8",
+  "prompts": {},
+  "sessions": {
+    "s_df21502f540e37": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a1ee-124b-7bb0-8bb3-0b5b92df0075",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_356d8642898e71": 1
+  }
+}
