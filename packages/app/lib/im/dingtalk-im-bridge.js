@@ -317,11 +317,6 @@ export function createDingTalkImBridge({
     if (!manual) adapter.ack?.(raw, client);
     if (!remember(inbound.messageId)) return 'rejected';
     if (config.allowStaffIds.length > 0 && !config.allowStaffIds.includes(inbound.senderStaffId)) return 'rejected';
-    if (!manual) {
-      lastTarget = replyTarget(inbound.target);
-      lastSenderName = inbound.senderName;
-      if (lastTarget) writeLastInbound(config.appKey, lastTarget);
-    }
     const text = sanitizeDingTalkInput(inbound.text);
     if (!text || Buffer.byteLength(text, 'utf8') > MAX_DINGTALK_INPUT_BYTES) {
       if (text && !manual) void safeSend(inbound.target, `消息过长，最多 ${MAX_DINGTALK_INPUT_BYTES} 字节。`);
@@ -330,6 +325,12 @@ export function createDingTalkImBridge({
     if (queue.length >= Math.max(1, Math.min(MAX_DINGTALK_QUEUE, maxQueue))) {
       if (!manual) void safeSend(inbound.target, 'CX Viewer 请求队列已满，请稍后重试。');
       return 'queue_full';
+    }
+    // Only accepted messages can change the recipient for future manual sends.
+    if (!manual) {
+      lastTarget = replyTarget(inbound.target);
+      lastSenderName = inbound.senderName;
+      if (lastTarget) writeLastInbound(config.appKey, lastTarget);
     }
     queue.push({ target: inbound.target, text, messageId: inbound.messageId, senderName: inbound.senderName });
     drain();
