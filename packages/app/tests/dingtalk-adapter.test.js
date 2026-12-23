@@ -30,7 +30,7 @@ test('adapter dynamically imports dingtalk-stream and normalizes a robot callbac
   const client = await adapter.connect({ appKey: 'key', appSecret: 'secret' }, {
     onInbound: (message, raw) => received.push({ message, raw }),
   });
-  assert.deepEqual(options, { clientId: 'key', clientSecret: 'secret', keepAlive: true });
+  assert.deepEqual(options, { clientId: 'key', clientSecret: 'secret', keepAlive: false });
   assert.equal(client.connected, true);
 
   const raw = {
@@ -187,4 +187,36 @@ test('connect rejects when the SDK resolves without opening its stream', async (
     adapter.connect({ appKey: 'key', appSecret: 'secret' }, { onInbound() {} }),
     /Stream connection failed/,
   );
+});
+
+test('ping, stale links, churn, stable recovery and teardown are scoped to the current socket', async t => {
+  const { EventEmitter } = await import('node:events');
+  const clock = t.mock.method(Date, 'now', () => now);
+  let now = 100000, pings = 0, terminated = 0;
+  const socket = () => Object.assign(new EventEmitter(), { readyState: 1, ping() { pings++; }, terminate() { terminated++; } });
+  const client = { connected: true, socket: socket(), config: {}, onDownStream() {}, registerCallbackListener() {} };
+  const adapter = createDingTalkAdapter({ clientFactory: () => client,
+    fetchImpl: async () => response(true, { accessToken: 'token', expireIn: 7200 }) });
+  await adapter.connect({ appKey: 'key', appSecret: 'secret' }, { onInbound() {} });
+  const state = () => adapter.connectionState(client);
+  assert.equal(state(), 'connected');
+  assert.equal(pings, 1);
+  now += 51000;
+  assert.equal(state(), 'reconnecting');
+  client.socket.emit('pong');
+  assert.equal(state(), 'connected');
+  now += 40000;
+  client.onDownStream({});
+  now += 11000;
+  assert.equal(state(), 'connected');
+  for (let i = 0; i < 5; i++) { client.socket = socket(); state(); }
+  assert.equal(state(), 'reconnecting');
+  now += 31000;
+  assert.equal(state(), 'connected');
+  client.socket.readyState = 0;
+  assert.equal(state(), 'reconnecting');
+  await adapter.disconnect(client);
+  assert.equal(terminated, 1);
+  assert.equal(client.config.autoReconnect, false);
+  clock.mock.restore();
 });

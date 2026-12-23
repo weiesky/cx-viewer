@@ -346,3 +346,54 @@ test('sender profile metadata uses the native correlation nonce without changing
     assert.equal(harness.calls.writes.length, 1);
   } finally { await harness.bridge.stop(); }
 });
+
+test('DingTalk heal fences stale callbacks without losing an active reply, queued turn or dedup state', async t => {
+  let poll;
+  t.mock.method(globalThis, 'setInterval', fn => { poll = fn; return {}; });
+  const { bridge, adapter, calls, receive } = makeHarness();
+  const original = adapter.connect;
+  const receivers = [];
+  adapter.connect = (cfg, hooks) => { receivers.push(hooks.onInbound); return original(cfg, hooks); };
+  await bridge.start();
+  receive({ messageId: 'a' });
+  receive({ messageId: 'b' });
+  adapter.connectionState = () => 'reconnecting';
+  for (let i = 0; i < 10; i++) poll();
+  await tick();
+  assert.equal(calls.disconnected, 1);
+  assert.equal(receivers.length, 2);
+  receivers[0]({ messageId: 'late' }, { headers: { messageId: 'late' } });
+  assert.deepEqual(calls.ack, ['a', 'b']);
+  receive({ messageId: 'a' });
+  assert.equal(bridge.getStatus().queued, 1);
+  await bridge.notifyLogV2Commit(completedEntry(injectedText(calls.writes[0])));
+  await tick();
+  assert.equal(calls.writes.length, 2);
+  assert.equal(calls.sent[0].text, 'final answer');
+  adapter.connectionState = () => 'connected';
+  for (let i = 0; i < 24; i++) poll();
+  assert.equal(bridge.getStatus().selfHeal.attempts, 0);
+  await bridge.stop();
+});
+
+test('initial failure retries with a bounded budget and stop fences a late connection', async t => {
+  let poll;
+  t.mock.method(globalThis, 'setInterval', fn => { poll = fn; return {}; });
+  const { bridge, adapter, calls } = makeHarness();
+  let attempts = 0;
+  adapter.connect = async () => { attempts++; throw new Error('private'); };
+  assert.equal(await bridge.start(), false);
+  for (let i = 0; i < 60; i++) { poll(); await tick(); }
+  assert.equal(attempts, 4);
+  assert.equal(bridge.getStatus().selfHeal.exhausted, true);
+  assert.doesNotMatch(JSON.stringify(bridge.getStatus()), /private/);
+  await bridge.stop();
+  let resolve;
+  adapter.connect = () => new Promise(done => { resolve = done; });
+  const pending = bridge.start();
+  await bridge.stop();
+  resolve({});
+  assert.equal(await pending, false);
+  assert.equal(calls.disconnected, 1);
+  assert.equal(bridge.getStatus().running, false);
+});

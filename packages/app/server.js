@@ -1211,7 +1211,7 @@ export async function initPostLaunch() {
   appServerMod.setAppServerTurnTerminalListener((event) => _dingtalkImBridge?.notifyTurnTerminal(event));
   appServerMod.setAppServerAgentMessageDeltaListener((event) => _dingtalkImBridge?.notifyAgentMessageDelta(event));
   const connected = await _dingtalkImBridge.start();
-  if (!connected) {
+  if (!connected && !_dingtalkImBridge.getStatus().running) {
     lockMod.updateDingTalkImLock(_dingtalkImLock, {
       ready: false, connected: false, connectionState: 'failed', lastError: 'DingTalk bridge failed to start',
     });
@@ -1220,9 +1220,9 @@ export async function initPostLaunch() {
   lockMod.updateDingTalkImLock(_dingtalkImLock, {
     port: actualPort,
     ready: true,
-    connected: true,
+    connected,
     connectionState: _dingtalkImBridge.getStatus().connectionState,
-    lastError: null,
+    lastError: _dingtalkImBridge.getStatus().lastError,
   });
 }
 
