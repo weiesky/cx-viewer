@@ -1,0 +1,24 @@
+packages/app/tests/dingtalk-im-routes.test.js
+  s_df21502f540e37::t_34ae83c025712d 190-206
+packages/app/lib/im/dingtalk-im-routes.js
+  s_df21502f540e37::t_1fb3f21d4a9119 185,192-194,378-379,416,421,426
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "436e5ace73dad5fc958d3c4c18065c8943f51861",
+  "prompts": {},
+  "sessions": {
+    "s_df21502f540e37": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a1ee-124b-7bb0-8bb3-0b5b92df0075",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_1fb3f21d4a9119": 2
+  }
+}
