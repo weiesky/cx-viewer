@@ -1,11 +1,13 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { t } from '../../i18n';
 import { apiUrl } from '../../utils/apiUrl';
-import { getFileIcon } from '../../utils/fileIcons';
 import { isImageFile } from '../../utils/commandValidator';
+import { getPreviewKind } from '../../utils/previewKind';
+import { getFileIcon } from '../../utils/fileIcons';
 import { fetchAllRepos } from '../../utils/gitApi';
 import { buildGitTree } from '../../utils/gitTreeBuilder';
 import FullFileDiffView from '../git/FullFileDiffView';
+import FileContentView from '../files/FileContentView';
 import ImageLightbox from '../common/ImageLightbox';
 import styles from './MobileGitDiff.module.css';
 
@@ -95,10 +97,18 @@ export default function MobileGitDiff({ visible, onClose }) {
     return () => { mounted.current = false; };
   }, [visible]);
 
+  const diffDisplayPath = selectedFile && selectedRepo && selectedRepo !== '.'
+    ? `${selectedRepo}/${selectedFile}` : selectedFile;
+
+  // An archive has no meaningful git text diff (it is binary) — render the
+  // ArchivePreview via FileContentView instead and skip the /api/git-diff fetch.
+  const isArchive = selectedFile ? getPreviewKind(diffDisplayPath) === 'archive' : false;
+
   useEffect(() => {
-    if (!selectedFile || !selectedRepo) {
+    if (!selectedFile || !selectedRepo || isArchive) {
       setDiffData(null);
       setDiffError(null);
+      setDiffLoading(false);
       return;
     }
     setDiffLoading(true);
@@ -127,7 +137,7 @@ export default function MobileGitDiff({ visible, onClose }) {
           setDiffLoading(false);
         }
       });
-  }, [selectedFile, selectedRepo]);
+  }, [selectedFile, selectedRepo, isArchive]);
 
   const totalChanges = useMemo(() => {
     if (!repos) return 0;
@@ -140,9 +150,6 @@ export default function MobileGitDiff({ visible, onClose }) {
     setSelectedFile(filePath);
     setSelectedRepo(repoPath);
   };
-
-  const diffDisplayPath = selectedFile && selectedRepo && selectedRepo !== '.'
-    ? `${selectedRepo}/${selectedFile}` : selectedFile;
 
   return (
     <div className={styles.container}>
@@ -212,9 +219,15 @@ export default function MobileGitDiff({ visible, onClose }) {
               <span className={styles.diffBadge}>DIFF</span>
             </div>
             <div className={styles.diffContent}>
-              {diffLoading && <div className={styles.statusText}>{t('ui.loading')}</div>}
-              {diffError && <div className={styles.errorText}>{diffError}</div>}
-              {!diffLoading && !diffError && diffData && (
+              {isArchive ? (
+                // Reuse the PC file viewer: FileContentView lazy-loads the
+                // ArchivePreview (entry tree + draggable detail split).
+                <FileContentView filePath={diffDisplayPath} onClose={onClose} />
+              ) : diffLoading ? (
+                <div className={styles.statusText}>{t('ui.loading')}</div>
+              ) : diffError ? (
+                <div className={styles.errorText}>{diffError}</div>
+              ) : diffData && (
                 <>
                   {diffData.is_large ? (
                     <div className={styles.warningText}>
