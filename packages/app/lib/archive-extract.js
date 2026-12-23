@@ -267,16 +267,29 @@ async function extractZipToDir(zip, destDir, cwd) {
   const remember = (target, stat) => created.push({ target, stat });
   try {
     for (const { entry, rel, dir } of planned) {
-      assertAncestorsSafe(destDir, rootReal, rel);
       const target = join(destDir, rel);
       const parent = dir ? target : dirname(target);
       if (realpathSync(destDir) !== rootReal) throw extractError(400, 'UNSAFE_ENTRY', 'Directory changed');
-      const first = mkdirSync(parent, { recursive: true });
-      if (first) {
-        const missing = [parent];
-        while (missing.at(-1) !== first && dirname(missing.at(-1)) !== missing.at(-1)) missing.push(dirname(missing.at(-1)));
-        for (const createdDir of missing.reverse()) remember(createdDir, lstatSync(createdDir));
-        if (dir) dirs++;
+      // Recursive mkdir only identifies its first new directory. Record each
+      // successful creation separately so rollback cannot claim another writer's directory.
+      let cursor = destDir;
+      for (const segment of rel.split('/').slice(0, dir ? undefined : -1)) {
+        cursor = join(cursor, segment);
+        let stat = lstatSync(cursor, { throwIfNoEntry: false });
+        if (!stat) {
+          try {
+            mkdirSync(cursor);
+            stat = lstatSync(cursor);
+            remember(cursor, stat);
+            if (dir && cursor === target) dirs++;
+          } catch (error) {
+            if (error.code !== 'EEXIST') throw error;
+            stat = lstatSync(cursor);
+          }
+        }
+        if (!stat.isDirectory() || !insidePath(realpathSync(cursor), rootReal)) {
+          throw extractError(400, 'UNSAFE_ENTRY', 'Directory changed');
+        }
       }
       if (!insidePath(realpathSync(parent), rootReal)) throw extractError(400, 'UNSAFE_ENTRY', 'Directory changed');
       if (dir) continue;

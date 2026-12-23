@@ -319,6 +319,20 @@ describe('POST /api/extract-archive', () => {
     assert.ok(!existsSync(join(dir, 'liar.txt')), 'partial liar.txt must be removed');
   });
 
+  it('rollback removes created ancestors while keeping an existing empty parent', async () => {
+    const { dir, zipPath } = makeCase();
+    mkdirSync(join(dir, 'kept'));
+    writeFileSync(zipPath, buildZip([
+      { name: 'kept/new/leaf/ok.txt', data: 'ok' },
+      { name: 'kept/empty/', dir: true, data: null },
+      { name: 'kept/new/error.txt', data: Buffer.alloc(4096, 65), declaredSize: 1 },
+    ]));
+    assert.equal((await extract({ path: relOf(zipPath) })).status, 413);
+    assert.ok(statSync(join(dir, 'kept')).isDirectory());
+    assert.equal(existsSync(join(dir, 'kept/new')), false);
+    assert.equal(existsSync(join(dir, 'kept/empty')), false);
+  });
+
   it('dangling-symlink conflict preserves link and prevents earlier writes', async () => {
     const { dir, zipPath } = makeCase();
     symlinkSync(join(dir, 'nonexistent-target'), join(dir, 'dangling.txt'));
