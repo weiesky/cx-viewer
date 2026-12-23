@@ -1,0 +1,32 @@
+packages/app/lib/im/dingtalk-im-lock.js
+  s_df21502f540e37::t_60ef78247db29c 191
+packages/app/lib/im/dingtalk-im-routes.js
+  s_df21502f540e37::t_60ef78247db29c 22,179,321-334,357-380,382-383
+packages/app/server.js
+  s_df21502f540e37::t_60ef78247db29c 1125,1175-1176,6975-6976
+packages/app/tests/dingtalk-im-process-manager.test.js
+  s_df21502f540e37::t_60ef78247db29c 112-156
+packages/app/lib/im/dingtalk-im-config.js
+  s_df21502f540e37::t_60ef78247db29c 357-359
+packages/app/lib/im/dingtalk-im-process-manager.js
+  s_df21502f540e37::t_60ef78247db29c 7,95,102,122,155,184-188,191,195,203-265
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "05c55f9924c75734c0f23e9f8b3c9c2446d786c7",
+  "prompts": {},
+  "sessions": {
+    "s_df21502f540e37": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a1ee-124b-7bb0-8bb3-0b5b92df0075",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_60ef78247db29c": 1
+  }
+}
