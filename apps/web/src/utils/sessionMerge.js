@@ -141,7 +141,8 @@ export function isColdIngestMergeBlockedEntry(entry) {
  */
 export function mergeMainAgentSessions(prevSessions, entry, options = {}) {
   const newMessages = entry.body.input;
-  const newResponse = entry.response;
+  // A live placeholder can use either null or undefined until the reply arrives.
+  const newResponse = entry.inProgress === true && entry.response === null ? undefined : entry.response;
   const userId = getEntryUserId(entry);
   const sessionKey = getMainAgentSessionKey(entry);
   const sessionId = entry._sessionId || null;
