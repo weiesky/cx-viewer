@@ -187,6 +187,23 @@ test('process start, restart, and stop persist the matching enabled state', asyn
   }
 });
 
+test('stop, restart and disabling config report a refused stop without spawning a second worker', async () => {
+  for (const action of ['restart', 'stop', 'config']) {
+    let spawned = false;
+    const config = { enabled: true, appKey: 'key', appSecret: 'secret', allowStaffIds: ['staff-1'] };
+    const result = await call('/api/im/dingtalk/' + (action === 'config' ? 'config' : 'process'), {
+      method: 'POST',
+      readJson: async () => action === 'config' ? { enabled: false } : { action },
+      loadConfig: () => config, saveConfig: value => ({ ...config, ...value }),
+      stopProcess: async () => ({ stopped: false, reason: 'identity-unavailable' }),
+      spawnProcess: () => { spawned = true; }, waitReady: async () => {},
+      processStatus: async () => ({ running: true }),
+    });
+    assert.equal(spawned, false, action);
+    assert.equal(result.status, 409, action);
+  }
+});
+
 test('worker-status requires the capability token and returns identity without token', async () => {
   const token = 'x'.repeat(64);
   const lock = { pid: process.pid, bootId: 'b'.repeat(32), token };

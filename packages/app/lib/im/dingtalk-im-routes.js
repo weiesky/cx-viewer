@@ -182,13 +182,16 @@ function workerIdentityResponse(deps) {
   };
 }
 
-async function stopAndStart(deps, config) {
+async function stopWorker(deps) {
   const stopped = await deps.stopProcess();
   if (stopped?.stopped === false) {
     throw Object.assign(new Error('Unable to verify the existing DingTalk worker identity'), {
       status: 409, code: 'DINGTALK_WORKER_IDENTITY_UNVERIFIED',
     });
   }
+}
+
+async function startWorker(deps, config) {
   const spawned = deps.spawnProcess({ config });
   if (spawned?.blockedByTestGuard || (spawned && Object.hasOwn(spawned, 'pid') && !Number.isInteger(spawned.pid))) {
     throw Object.assign(new Error('DingTalk worker did not start'), { code: 'DINGTALK_WORKER_EXITED' });
@@ -372,8 +375,8 @@ export async function handleDingTalkImRoute(req, res, parsedUrl, { isLocal = fal
         const saved = deps.saveConfig(incoming);
         if (incoming.applyProcess !== false) {
           setDingTalkManaged(saved.enabled);
-          if (saved.enabled) await stopAndStart(deps, saved);
-          else await deps.stopProcess();
+          await stopWorker(deps);
+          if (saved.enabled) await startWorker(deps, saved);
         }
         const processInfo = await deps.processStatus();
         sendJson(res, 200, {
@@ -410,22 +413,17 @@ export async function handleDingTalkImRoute(req, res, parsedUrl, { isLocal = fal
         if (processAction === 'stop') {
           config = deps.saveConfig({ enabled: false });
           setDingTalkManaged(false);
-          await deps.stopProcess();
+          await stopWorker(deps);
         } else if (processAction === 'start' || processAction === 'restart') {
           config = validateDingTalkImConfig({ ...config, enabled: true }, { requireEnabled: true });
           config = deps.saveConfig(config);
           setDingTalkManaged(true);
-          if (processAction === 'restart') await deps.stopProcess();
+          if (processAction === 'restart') await stopWorker(deps);
           else {
             const status = await deps.processStatus();
             if (status.running) throw Object.assign(new Error('DingTalk IM worker is already running'), { status: 409, code: 'DINGTALK_WORKER_RUNNING' });
           }
-          const spawned = deps.spawnProcess({ config });
-          if (spawned?.blockedByTestGuard || (spawned && Object.hasOwn(spawned, 'pid') && !Number.isInteger(spawned.pid))) {
-            throw Object.assign(new Error('DingTalk worker did not start'), { code: 'DINGTALK_WORKER_EXITED' });
-          }
-          try { await deps.waitReady(); }
-          catch (error) { await deps.stopProcess(); throw error; }
+          await startWorker(deps, config);
         } else {
           throw Object.assign(new Error('action must be start|stop|restart'), { status: 400, code: 'INVALID_PROCESS_ACTION' });
         }
