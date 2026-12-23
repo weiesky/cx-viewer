@@ -1,0 +1,26 @@
+apps/web/src/utils/previewKind.js
+  s_df21502f540e37::t_10457ce19af0e4 24-25,27
+apps/web/tests/preview-kind.test.js
+  s_df21502f540e37::t_10457ce19af0e4 38-39,41
+apps/web/src/components/mobile/MobileGitDiff.jsx
+  s_df21502f540e37::t_10457ce19af0e4 5-6,10,100-106,108,111,140,222-230
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "171e5c3bbf1ef4550de483b83eebfdbc42c71797",
+  "prompts": {},
+  "sessions": {
+    "s_df21502f540e37": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a1ee-124b-7bb0-8bb3-0b5b92df0075",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_10457ce19af0e4": 1
+  }
+}
