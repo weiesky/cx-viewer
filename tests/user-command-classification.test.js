@@ -11,3 +11,13 @@ test('command metadata is classified without throwing or hiding the accompanying
   assert.deepEqual(result.commands, ['/review']);
   assert.deepEqual(result.textBlocks, [user]);
 });
+
+test('slash arguments keep markup and newlines without borrowing from sibling blocks', () => {
+  const { commands, textBlocks } = classifyUserContent([
+    { type: 'text', text: '<command-message>clear</command-message><command-name>/clear</command-name><command-args> </command-args>' },
+    { type: 'text', text: '<command-message>review</command-message><command-name>review</command-name><command-args>  a < b\n  Array<T>  </command-args>' },
+    { type: 'text', text: '<command-args>orphan</command-args>' },
+  ]);
+  assert.deepEqual(commands, ['/clear', '/review a < b\n  Array<T>']);
+  assert.deepEqual(textBlocks, []);
+});
