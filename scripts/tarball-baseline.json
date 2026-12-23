@@ -352,6 +352,7 @@
   "lib/adapters/dingtalk-adapter.js",
   "lib/approval-reviewer.js",
   "lib/appserver-bridge.js",
+  "lib/archive-extract.js",
   "lib/ask-auto-answer.js",
   "lib/ask/ask-auto-answer.js",
   "lib/ask/codex-request-user-input.js",

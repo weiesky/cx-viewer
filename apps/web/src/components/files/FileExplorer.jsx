@@ -273,8 +273,8 @@ function TreeNode({ item, path, depth, onFileClick, expandedPaths, onToggleExpan
 
   const launchAvailable = !!onLaunchWorkspace && canLaunchWorkspace();
   const contextMenuItems = useMemo(
-    () => buildFileContextMenuItems({ isDir, isRemote, allowNewWorkspace: launchAvailable }),
-    [isDir, isRemote, launchAvailable]);
+    () => buildFileContextMenuItems({ isDir, isRemote, name: item.name, allowNewWorkspace: launchAvailable }),
+    [isDir, isRemote, item.name, launchAvailable]);
   const handleMenuClick = useMemo(
     () => createFileMenuHandler({
       path: childPath, name: item.name, isDir, renameMode: 'inline',

@@ -14,6 +14,7 @@ import { t } from '../../i18n';
 import { apiUrl, withViewParams, withTargetParams } from '../../utils/apiUrl';
 import { copyTextToClipboard } from '../../utils/terminalClipboard';
 import { launchWorkspace, isTransportError, canLaunchWorkspace } from '../../utils/workspaceLaunch';
+import { extractArchiveErrorKey } from '../../utils/archiveExtractError';
 import { reportSwallowed } from '../../utils/errorReport';
 
 // Same Modal.confirm input styling used by the sidebar's new-file/new-dir flows.
@@ -30,6 +31,7 @@ function confirmOnEnter() {
 }
 
 let _newWorkspaceInFlight = false;
+let _extractInFlight = false;
 
 export function createFileMenuHandler({
   path,            // childPath (node scope) or currentPath (container scope; '' = root)
@@ -48,7 +50,7 @@ export function createFileMenuHandler({
   // Freeze the existing exact-instance API URLs before a static confirm modal
   // can outlive its workspace subtree. Late confirmation must never target the new view.
   const urls = Object.fromEntries(['reveal-file', 'open-project-dir', 'open-terminal', 'resolve-path',
-    'rename-file', 'create-file', 'create-dir', 'delete-file'].map(name => [name, apiUrl(withViewParams(withTargetParams('/api/' + (target ? 'target-' : '') + name, target), { project, instance }))]));
+    'rename-file', 'create-file', 'create-dir', 'delete-file', 'extract-archive'].map(name => [name, apiUrl(withViewParams(withTargetParams('/api/' + (target ? 'target-' : '') + name, target), { project, instance }))]));
   const downloadUrl = apiUrl(withViewParams(withTargetParams(`/api/download-file?path=${encodeURIComponent(path)}`, target), { project, instance }));
   const workspacesUrl = apiUrl('/api/workspaces');
   return ({ key }) => {
@@ -95,6 +97,51 @@ export function createFileMenuHandler({
       case 'insertPathToChat':
         onInsertPathToChat?.(path);
         break;
+      case 'extractArchive': {
+        // Defense in depth: the builder already hides this item in target mode,
+        // but guard here too so a future call site can't POST the project route
+        // with a target-relative path.
+        if (target || isDir || !isActive()) break;
+        // One extraction at a time per page: a double click must not fire a
+        // second request that fails on the first one's output (same re-entrancy
+        // concern as newWorkspace above).
+        if (_extractInFlight) break;
+        _extractInFlight = true;
+        // Server extracts the zip next to itself and refuses to overwrite:
+        // any conflict aborts with 409 + conflicts[] (zip-relative paths).
+        const hide = message.loading(t('ui.contextMenu.extracting'), 0);
+        return fetch(urls['extract-archive'], {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ path }),
+        })
+          .then(async r => {
+            const d = await r.json().catch((parseErr) => { reportSwallowed('fileMenu.extractArchive.json', parseErr); return {}; });
+            if (r.ok && d.ok) {
+              message.success(t('ui.contextMenu.extractDone', { count: d.files }));
+              // (null, null): refresh the listing only — must not remap or close
+              // the ArchivePreview the user may currently have open on this zip.
+              if (isActive()) onFileRenamed?.(null, null);
+              return;
+            }
+            throw Object.assign(new Error(d.error || `HTTP ${r.status}`), { code: d.code, conflicts: d.conflicts, totalConflicts: d.totalConflicts, httpStatus: r.status });
+          })
+          .catch(err => {
+            // Expected, user-explainable failures (conflict, encrypted, too
+            // large, invalid zip) are already surfaced via a localized toast —
+            // don't also log them. Only report genuinely unexpected ones
+            // (transport failure, non-JSON body, 5xx, unknown code).
+            const expected = err.conflicts?.length || (err.code && extractArchiveErrorKey(err.code));
+            if (!expected) reportSwallowed('fileMenu.extractArchive', err);
+            if (err.conflicts?.length) {
+              message.error(t('ui.contextMenu.extractConflict', { name: err.conflicts[0], count: err.totalConflicts || err.conflicts.length }));
+              return;
+            }
+            const key = extractArchiveErrorKey(err.code);
+            message.error(key ? t(key) : t('ui.contextMenu.extractFailed', { error: err.message }));
+          })
+          .finally(() => { _extractInFlight = false; hide(); });
+      }
       case 'newWorkspace': {
         // Current-root forceNew is deferred with D2; only ordinary child folders.
         if (!path || !isDir || !onLaunchWorkspace || target || !canLaunchWorkspace() || !isActive()) break;

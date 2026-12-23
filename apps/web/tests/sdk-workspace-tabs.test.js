@@ -3465,3 +3465,26 @@ test('exact native compact wins over a same-name skill and never cancels the cur
   assert.equal(chat.state.pendingAsk.id, 'keep-this-question');
   assert.equal(chat._inputRef.current.value, '/compact', 'the real send/ack owns draft clearing');
 });
+
+test('extract here is ZIP-only, single-flight and keeps the original workspace', async t => {
+  const f = fixture(t), { message } = require('antd');
+  const keys = options => f.menuItems(options).map(item => item.key);
+  assert.ok(keys({ name: 'a.ZIP' }).includes('extractArchive'));
+  for (const options of [{ name: 'a.tar' }, { name: 'a.zip', isTarget: true }, { name: 'a.zip', isDir: true }]) {
+    assert.ok(!keys(options).includes('extractArchive'));
+  }
+  t.mock.method(message, 'loading', () => () => {});
+  t.mock.method(message, 'success', () => {});
+  const calls = [], changes = [];
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    calls.push([url, JSON.parse(options.body)]);
+    return { ok: true, json: async () => ({ ok: true, files: 1 }) };
+  });
+  const options = { path: 'dir/a.zip', instance: 'a', onFileRenamed: (...args) => changes.push(args) };
+  const handler = f.fileMenu(options);
+  const event = { key: 'extractArchive' };
+  await f.fileMenu({ ...options, target: { kind: 'skill' } })(event);
+  await Promise.all([handler(event), handler(event)]);
+  assert.deepEqual(calls, [['/api/extract-archive?instance=a&token=synthetic', { path: options.path }]]);
+  assert.deepEqual(changes, [[null, null]]);
+});

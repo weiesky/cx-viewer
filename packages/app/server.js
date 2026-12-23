@@ -16,6 +16,7 @@ import { homedir, platform, networkInterfaces } from 'node:os';
 import { execFile, exec, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import { Worker } from 'node:worker_threads';
+import { extractArchive } from './lib/archive-extract.js';
 import { isPathContained, readFileContent, writeFileContent, resolveFilePath, renameSyncWithRetry, ERROR_STATUS_MAP } from './lib/file-api.js';
 import { assertPublicFilePath, isPublicFilePath } from './lib/credential-file-policy.js';
 import { execWithStdin } from './lib/exec-with-stdin.js';
@@ -4045,6 +4046,20 @@ async function handleViewerRequest(req, res) {
         res.end(JSON.stringify({ error: err.message }));
       }
     });
+    return;
+  }
+
+  if (url === '/api/extract-archive' && method === 'POST') {
+    try {
+      const body = await readStrictUtf8JsonBody(req, MAX_POST_BODY);
+      if (parsedUrl.searchParams.has('kind') || body?.target) return sendJson(res, 400, { error: 'Invalid target' });
+      const result = await extractArchive(requestProjectDir, body?.path);
+      sendJson(res, 200, { ok: true, ...result });
+    } catch (err) {
+      const status = err.status || ERROR_STATUS_MAP[err.code] || 500;
+      sendJson(res, status, { error: 'Archive extraction failed', code: status >= 500 ? 'EXTRACT_FAILED' : err.code,
+        conflicts: err.conflicts, totalConflicts: err.totalConflicts });
+    }
     return;
   }
 
