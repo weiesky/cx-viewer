@@ -1,0 +1,25 @@
+apps/web/src/components/git/FullFileDiffView.jsx
+  s_df21502f540e37::t_9d24dd7bd9bd43 138-150,157-167,169-225,380-417,419-435,437
+apps/web/src/components/git/FullFileDiffView.module.css
+  s_df21502f540e37::t_9d24dd7bd9bd43 190-191,194-196,205,208-215,218-225,228,233,250-255,325-326,334-369
+  s_df21502f540e37::t_902877f133dca0 370
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "052c2a4a21c6d0c02f62f65027de5ddfdaec5955",
+  "prompts": {},
+  "sessions": {
+    "s_df21502f540e37": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a1ee-124b-7bb0-8bb3-0b5b92df0075",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_9d24dd7bd9bd43": 1
+  }
+}
