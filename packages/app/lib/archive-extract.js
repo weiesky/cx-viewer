@@ -16,6 +16,7 @@ import {
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
+import zlib from 'node:zlib';
 import { assertNativeFilePath, isWriteAllowed } from './file-access-policy.js';
 import { resolveFilePath } from './file-api.js';
 import { insidePath } from './target-scope.js';
@@ -152,6 +153,10 @@ export async function extractArchive(cwd, path) {
   }
   if (!/\.zip$/i.test(path)) throw extractError(415, 'NOT_ZIP', 'Only ZIP archives are supported');
   const zipPath = resolveFilePath(cwd, path, false);
+  // resolveFilePath follows links. A link to a ZIP would change "here" to the target's directory.
+  if (lstatSync(join(cwd, path), { throwIfNoEntry: false })?.isSymbolicLink()) {
+    throw extractError(400, 'UNSAFE_ENTRY', 'Archive links are not supported');
+  }
   const destDir = dirname(zipPath);
   const { fromFdPromise } = await import('yauzl');
   // Keep one descriptor from preflight through extraction, even if the path changes.
@@ -221,7 +226,7 @@ async function extractZipToDir(zip, destDir, cwd) {
       // Duplicates, and file-vs-dir collisions in BOTH directions: a file "a"
       // collides with the entry "a/b" (its ancestor), and a file "a" collides
       // with an earlier "a/b" (a is then in dirPaths). Catch both in pass 1.
-      if (seen.has(folded) || dirPaths.has(folded)) { noteConflict(rel); continue; }
+      if (seen.has(folded) || (!dir && dirPaths.has(folded))) { noteConflict(rel); continue; }
       let prefix = '';
       let clash = false;
       for (const seg of rel.split('/').slice(0, -1)) {
@@ -262,6 +267,8 @@ async function extractZipToDir(zip, destDir, cwd) {
 
   // Only roll back entries we created, and never unlink a replacement or a
   // competing writer's file. Empty directories are removed in reverse order.
+  // yauzl validates sizes only. Older supported Node versions lack zlib.crc32.
+  const crc32 = zlib.crc32 ?? (await import('jszip/lib/crc32.js')).default;
   const created = [];
   let files = 0, dirs = 0, bytes = 0;
   const remember = (target, stat) => created.push({ target, stat });
@@ -300,7 +307,10 @@ async function extractZipToDir(zip, destDir, cwd) {
         const source = await zip.openReadStreamPromise(entry);
         const sink = createWriteStream(target, { fd });
         fd = undefined; // stream owns it
+        let checksum = 0;
+        source.on('data', chunk => { checksum = crc32(chunk, checksum) >>> 0; });
         await pipeline(source, sink);
+        if (checksum !== entry.crc32) throw extractError(400, 'INVALID_ZIP', 'Archive checksum mismatch');
       } catch (err) {
         if (fd !== undefined) closeSync(fd);
         if (err.code === 'EEXIST') throw extractError(409, 'CONFLICT', 'Destination exists', {

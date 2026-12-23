@@ -142,6 +142,37 @@ describe('POST /api/extract-archive', () => {
     assert.ok(existsSync(join(dir, 'emptydir')));
   });
 
+  it('accepts a directory entry after its child and checks multi-chunk contents', async () => {
+    const { dir, zipPath } = makeCase();
+    const data = Buffer.alloc(256 * 1024, 65);
+    writeFileSync(zipPath, buildZip([{ name: 'sub/data', data }, { name: 'sub/' }]));
+    const r = await extract({ path: relOf(zipPath) });
+    assert.equal(r.status, 200, r.raw);
+    assert.deepEqual(readFileSync(join(dir, 'sub/data')), data);
+  });
+
+  it('rolls back all files on same-size corruption', async () => {
+    const { dir, zipPath } = makeCase();
+    const zip = buildZip([{ name: 'first', data: 'ok' }, { name: 'bad', data: 'payload', method: 0 }]);
+    zip[zip.indexOf('payload')] ^= 1;
+    writeFileSync(zipPath, zip);
+    const r = await extract({ path: relOf(zipPath) });
+    assert.equal(r.status, 400, r.raw);
+    assert.equal(r.data.code, 'INVALID_ZIP');
+    assert.ok(!existsSync(join(dir, 'first')));
+    assert.ok(!existsSync(join(dir, 'bad')));
+  });
+
+  it('refuses a ZIP symlink pointing to a different extraction directory', async () => {
+    const target = makeCase();
+    const { zipPath } = makeCase();
+    writeFileSync(target.zipPath, buildZip([{ name: 'unexpected', data: 'x' }]));
+    symlinkSync(target.zipPath, zipPath);
+    const r = await extract({ path: relOf(zipPath) });
+    assert.equal(r.status, 400, r.raw);
+    assert.ok(!existsSync(join(target.dir, 'unexpected')));
+  });
+
   it('GBK file name (no UTF-8 flag) decodes correctly on disk', async () => {
     const { dir, zipPath } = makeCase();
     // GBK bytes for "中文名.txt"
