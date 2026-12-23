@@ -7,6 +7,7 @@ import {
   buildBracketPasteSubmitChunks,
 } from "@cxv/core/ptyChunkBuilder";
 import { rememberDingTalkImSender } from './dingtalk-im-senders.js';
+import { readLastInbound, replyTarget, writeLastInbound } from './dingtalk-im-last-inbound.js';
 import defaultAdapter from "../adapters/dingtalk-adapter.js";
 
 export const MAX_DINGTALK_INPUT_BYTES = 8 * 1024;
@@ -145,6 +146,8 @@ export function createDingTalkImBridge({
   let poll = null;
   let heal = null;
   let active = null;
+  let lastTarget = null;
+  let lastSenderName = null;
   let drainRetry = null;
   function clearDrainRetry() { if (drainRetry) clearTimeout(drainRetry); drainRetry = null; }
   const queue = [];
@@ -309,22 +312,43 @@ export function createDingTalkImBridge({
     arm(queue.shift(), context);
   }
 
-  function onInbound(inbound, raw, inboundGeneration) {
-    if (!running || inboundGeneration !== generation || !inbound) return;
-    adapter.ack?.(raw, client);
-    if (!remember(inbound.messageId)) return;
-    if (config.allowStaffIds.length > 0 && !config.allowStaffIds.includes(inbound.senderStaffId)) return;
+  function onInbound(inbound, raw, inboundGeneration, manual = false) {
+    if (!running || inboundGeneration !== generation || !inbound) return 'not_running';
+    if (!manual) adapter.ack?.(raw, client);
+    if (!remember(inbound.messageId)) return 'rejected';
+    if (config.allowStaffIds.length > 0 && !config.allowStaffIds.includes(inbound.senderStaffId)) return 'rejected';
+    if (!manual) {
+      lastTarget = replyTarget(inbound.target);
+      lastSenderName = inbound.senderName;
+      if (lastTarget) writeLastInbound(config.appKey, lastTarget);
+    }
     const text = sanitizeDingTalkInput(inbound.text);
     if (!text || Buffer.byteLength(text, 'utf8') > MAX_DINGTALK_INPUT_BYTES) {
-      if (text) void safeSend(inbound.target, `消息过长，最多 ${MAX_DINGTALK_INPUT_BYTES} 字节。`);
-      return;
+      if (text && !manual) void safeSend(inbound.target, `消息过长，最多 ${MAX_DINGTALK_INPUT_BYTES} 字节。`);
+      return text ? 'too_long' : 'empty';
     }
     if (queue.length >= Math.max(1, Math.min(MAX_DINGTALK_QUEUE, maxQueue))) {
-      void safeSend(inbound.target, 'CX Viewer 请求队列已满，请稍后重试。');
-      return;
+      if (!manual) void safeSend(inbound.target, 'CX Viewer 请求队列已满，请稍后重试。');
+      return 'queue_full';
     }
     queue.push({ target: inbound.target, text, messageId: inbound.messageId, senderName: inbound.senderName });
     drain();
+    return null;
+  }
+
+  function injectManual(text, override = null) {
+    if (!running || connectionState() !== 'connected') return { ok: false, error: 'not_running' };
+    const target = override ? replyTarget(override) : lastTarget || readLastInbound(config.appKey);
+    if (!target) return { ok: false, error: override ? 'bad_override' : 'no_target' };
+    // A self-check cannot impersonate a different app or create a new unrestricted recipient.
+    if (override && (target.robotCode !== config.appKey || target.conversationType !== '1'
+        || !config.allowStaffIds.includes(target.senderStaffId))) return { ok: false, error: 'rejected' };
+    const msgId = 'manual-' + randomBytes(18).toString('base64url');
+    const error = onInbound({
+      messageId: msgId, text, target, senderStaffId: target.senderStaffId,
+      senderName: override ? null : lastSenderName,
+    }, null, generation, true);
+    return error ? { ok: false, error } : { ok: true, msgId };
   }
 
   function connectionState() {
@@ -410,6 +434,7 @@ export function createDingTalkImBridge({
     starting = null;
     clearInterval(poll);
     poll = heal = null;
+    lastTarget = lastSenderName = null;
     clearDrainRetry();
     queue.length = 0;
     if (active) {
@@ -487,6 +512,7 @@ export function createDingTalkImBridge({
     start,
     stop,
     reload,
+    injectManual,
     notifyLogV2Commit,
     notifyAgentMessageDelta,
     notifyTurnTerminal,

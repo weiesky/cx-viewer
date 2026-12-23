@@ -16,7 +16,9 @@ import {
   saveDingTalkImConfig,
   validateDingTalkImConfig,
 } from './dingtalk-im-config.js';
-import { readDingTalkImLock } from './dingtalk-im-lock.js';
+import { MAX_DINGTALK_INPUT_BYTES } from './dingtalk-im-bridge.js';
+import { replyTarget } from './dingtalk-im-last-inbound.js';
+import { defaultDingTalkImProbe, readDingTalkImLock } from './dingtalk-im-lock.js';
 import {
   getDingTalkImProcessStatus,
   serializeDingTalkLifecycle, setDingTalkManaged,
@@ -39,7 +41,7 @@ import {
 
 const JSON_HEADERS = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
 const JSON_BODY_LIMIT = 96 * 1024;
-const ROUTE_RE = /^\/api\/im\/([^/]+)\/(status|config|test|process|logs|senders|append-system|skills|skills\/toggle|skills\/delete|skills\/import|worker-status)$/;
+const ROUTE_RE = /^\/api\/im\/([^/]+)\/(status|config|test|process|logs|senders|append-system|skills|skills\/toggle|skills\/delete|skills\/import|worker-status|inject)$/;
 
 function sendJson(res, status, value) {
   if (res.headersSent || res.writableEnded) return;
@@ -229,6 +231,7 @@ function defaultDependencies(options = {}) {
     listLogs: options.listLogs || (() => runReaderWorker('latest-workspace-log', {
       logDir: LOG_DIR, project: resolveProjectIdForCwd(LOG_DIR, getDingTalkImWorkerDir(), 'IM_dingtalk'),
     })),
+    probe: options.probe || defaultDingTalkImProbe,
     readLock: options.readLock || readDingTalkImLock,
     readPersona: options.readPersona || readDingTalkImPersona,
     writePersona: options.writePersona || writeDingTalkImPersona,
@@ -276,7 +279,54 @@ export async function handleDingTalkImRoute(req, res, parsedUrl, { isLocal = fal
       return true;
     }
 
-    // The detached worker exposes only its capability-authenticated probe. Configuration,
+    if (action === 'inject' && method === 'POST') {
+      if (!localOnly(res, isLocal && !['cross-site', 'same-site'].includes(req.headers?.['sec-fetch-site']))) return true;
+      if (deps.isWorker && !workerIdentityResponse(deps)) {
+        sendJson(res, 403, { ok: false, error: 'invalid_worker_identity' });
+        return true;
+      }
+      const body = await deps.readJson(req, JSON_BODY_LIMIT);
+      const text = typeof body?.text === 'string' ? body.text : '';
+      if (!text.trim()) { sendJson(res, 400, { ok: false, error: 'empty' }); return true; }
+      if (text.length > 8000 || Buffer.byteLength(text) > MAX_DINGTALK_INPUT_BYTES) {
+        sendJson(res, 413, { ok: false, error: 'too_long' });
+        return true;
+      }
+      const target = replyTarget(body.target);
+      if (body.target != null || body.senderId != null || body.conversationId != null) {
+        if (!target || Object.keys(body.target).some(key => !Object.hasOwn(target, key))
+            || (body.senderId != null && body.senderId !== target.senderStaffId)
+            || (body.conversationId != null && body.conversationId !== target.conversationId)) {
+          sendJson(res, 400, { ok: false, error: 'bad_override' });
+          return true;
+        }
+      }
+      if (deps.isWorker) {
+        const result = deps.workerReady && deps.bridge?.injectManual(text, target);
+        sendJson(res, result?.ok ? 200 : 409, result || { ok: false, error: 'not_running' });
+      } else {
+        const lock = deps.readLock();
+        const status = lock && await deps.probe(lock);
+        if (!status?.ready || !status.connected || deps.readLock()?.bootId !== lock.bootId) {
+          sendJson(res, 503, { ok: false, error: 'worker_not_ready' });
+          return true;
+        }
+        try {
+          const result = await fetch(`http://127.0.0.1:${lock.port}/api/im/dingtalk/inject`, {
+            method: 'POST', redirect: 'error', signal: AbortSignal.timeout(5000),
+            headers: { 'Content-Type': 'application/json', 'x-cxv-im-token': lock.token },
+            body: JSON.stringify({ text, target }),
+          });
+          const data = await result.json();
+          if (result.ok && data?.ok && typeof data.msgId === 'string') {
+            sendJson(res, 200, { ok: true, msgId: data.msgId });
+          } else sendJson(res, 409, { ok: false, error: data?.error || 'worker_unreachable' });
+        } catch { sendJson(res, 502, { ok: false, error: 'worker_unreachable' }); }
+      }
+      return true;
+    }
+
+    // The worker exposes only capability-authenticated status and injection. Configuration,
     // persona and skill management always stay on the main CX Viewer process.
     if (deps.isWorker) {
       sendJson(res, 404, { ok: false, error: 'Not found', code: 'NOT_FOUND' });

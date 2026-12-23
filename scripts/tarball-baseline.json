@@ -416,6 +416,7 @@
   "lib/im-log-stream.js",
   "lib/im/dingtalk-im-bridge.js",
   "lib/im/dingtalk-im-config.js",
+  "lib/im/dingtalk-im-last-inbound.js",
   "lib/im/dingtalk-im-lock.js",
   "lib/im/dingtalk-im-log-watcher.js",
   "lib/im/dingtalk-im-persona.js",

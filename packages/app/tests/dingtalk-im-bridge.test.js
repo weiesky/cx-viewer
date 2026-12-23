@@ -1,5 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { setLogDir } from '../findcx.js';
+
+const root = mkdtempSync('/tmp/cxv-im-bridge-');
+setLogDir(root);
+test.after(() => rmSync(root, { recursive: true, force: true }));
 
 import {
   MAX_DINGTALK_INPUT_BYTES,
@@ -396,4 +403,38 @@ test('initial failure retries with a bounded budget and stop fences a late conne
   assert.equal(await pending, false);
   assert.equal(calls.disconnected, 1);
   assert.equal(bridge.getStatus().running, false);
+});
+
+test('manual inbound reuses only an authorized route across restart and cannot poison that route', async t => {
+  const { bridge, calls, config, receive } = makeHarness({ maxQueue: 1 });
+  config.appKey = 'isolated';
+  await bridge.start();
+  t.after(() => bridge.stop());
+  assert.equal(bridge.injectManual('test').error, 'no_target');
+  receive({ text: 'private prompt', conversationId: 'authorized-chat' });
+  receive({ senderStaffId: 'out', conversationId: 'denied-chat' });
+  await bridge.reload();
+  const file = join(root, 'im', 'dingtalk', 'im-last-inbound.json');
+  const saved = readFileSync(file, 'utf8');
+  assert.doesNotMatch(saved, /private prompt|app-secret|denied-chat/);
+  assert.equal(bridge.injectManual('你好').ok, true);
+  assert.equal(bridge.injectManual('next').ok, true);
+  assert.equal(bridge.injectManual('extra').error, 'queue_full');
+  assert.equal(calls.ack.length, 2);
+  await bridge.notifyLogV2Commit(completedEntry(injectedText(calls.writes[1])));
+  assert.equal(calls.sent[0].target.conversationId, 'authorized-chat');
+  config.allowStaffIds = ['staff-2'];
+  await bridge.reload();
+  assert.equal(bridge.injectManual('test').error, 'rejected');
+  const override = { robotCode: config.appKey, conversationId: 'self', conversationType: '1', senderStaffId: 'staff-2' };
+  assert.equal(bridge.injectManual('test', { ...override, conversationType: '2' }).error, 'rejected');
+  assert.equal(bridge.injectManual('test', override).ok, true);
+  assert.equal(saved, readFileSync(file, 'utf8'));
+  config.appKey = 'different-app';
+  await bridge.reload();
+  assert.equal(bridge.injectManual('test').error, 'no_target');
+  config.appKey = 'isolated';
+  writeFileSync(file, '{broken');
+  await bridge.reload();
+  assert.equal(bridge.injectManual('test').error, 'no_target');
 });
