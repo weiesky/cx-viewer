@@ -3324,7 +3324,7 @@ class AppBase extends React.Component {
   }
 
   renderWorkspaces() {
-    return (this.state.sdkMode || this.state.ptyMode) ? <SdkWorkspaceTabs sdkMode={this.state.sdkMode} onResumeSession={this.handleResumeSession} onNewProject={() => this.setState({ newProjectOpen: true })} onResumed={data => this.handleSdkSessionResumed(data, true)} /> : null;
+    return (this.state.sdkMode || this.state.ptyMode) ? <SdkWorkspaceTabs projectName={this.state.projectName} sdkMode={this.state.sdkMode} onResumeSession={this.handleResumeSession} onNewProject={() => this.setState({ newProjectOpen: true })} onResumed={data => this.handleSdkSessionResumed(data, true)} /> : null;
   }
 
   /** Ant Design 主题配置 (dark/light)

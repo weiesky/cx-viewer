@@ -168,6 +168,17 @@ const VirtuosoScroller = React.forwardRef((props, ref) => (
   <div ref={ref} {...props} className={styles.container} />
 ));
 
+// Keep the workspace inset outside the measured drag and snap coordinates.
+function WorkspaceSplit({ splitRef, children }) {
+  return (
+    <div className={styles.workspaceSurface} data-workspace-pane="split">
+      <div className={styles.innerSplitArea} ref={splitRef}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
 function randomInterval() {
   return 100 + Math.random() * 50;
 }
@@ -5279,7 +5290,7 @@ class ChatView extends React.Component {
         {mobilePrompts}
         <div className={styles.splitContainer}>
           {this._renderNavSidebar(false)}
-          <div className={styles.navSidebarContent}>
+          <div className={styles.navSidebarContent} data-workspace-pane>
             {messageList}
           </div>
         </div>
@@ -5307,7 +5318,7 @@ class ChatView extends React.Component {
       {mobilePrompts}
       <div ref={this.splitContainerRef} className={styles.splitContainer}>
         {this._renderNavSidebar(true)}
-        <div className={styles.innerSplitArea} ref={this.innerSplitRef}>
+        <WorkspaceSplit splitRef={this.innerSplitRef}>
           <SnapLineOverlay isDragging={this.state.isDragging} activeSnapLine={this.state.activeSnapLine} snapLines={this.state.snapLines} currentLeft={snapCurrentLeft} />
           {this.state.fileExplorerOpen && (
             <FileExplorer
@@ -5425,7 +5436,10 @@ class ChatView extends React.Component {
           )}
           <div className={styles.chatSection} data-drop-zone="chat">
             <div className={styles.dropZoneMask} aria-hidden="true">{t('ui.dragDropHint')}</div>
-            <div className={styles.chatSectionFlex}>
+            <div
+              className={styles.chatSectionFlex}
+              data-workspace-panel={this.state.currentFile || this.state.currentGitDiff ? 'document' : undefined}
+            >
             {this.state.currentGitDiff && (
               <div className={styles.overlayPanel}>
                 <GitDiffView
@@ -5777,7 +5791,7 @@ class ChatView extends React.Component {
           {terminalVisible && !isMobile && (
             <>
               <div className={styles.vResizer} onMouseDown={this.handleSplitMouseDown} />
-              <div className={styles.terminalPanelWrap} style={{ width: terminalWidth }} data-drop-zone="chat">
+              <div className={styles.terminalPanelWrap} data-workspace-panel style={{ width: terminalWidth }} data-drop-zone="chat">
                 <div className={styles.dropZoneMask} aria-hidden="true">{t('ui.dragDropHint')}</div>
                 <TerminalPanel onResumeSession={this.props.onResumeSession} resumeInstanceKey={this.props.resumeInstanceKey} projectName={this.props.projectName} key={this.props.sdkMode ? 'sdk-scratch' : 'pty'}
                   scratchOnly={this.props.sdkMode} scratchOpen={terminalVisible}
@@ -5800,7 +5814,7 @@ class ChatView extends React.Component {
               </div>
             </>
           )}
-        </div>
+        </WorkspaceSplit>
       </div>
       <TeamModal session={this.state.teamModalSession} requests={this.props.requests} mainAgentSessions={this.props.mainAgentSessions} collapseToolResults={this.props.collapseToolResults} expandThinking={this.props.expandThinking} showFullToolContent={this.props.showFullToolContent} userProfile={this.props.userProfile} onViewRequest={this.props.onViewRequest} isHistoryLog={this._getIsHistoryLog()} lang={this.props.lang} onClose={() => this.setState({ teamModalSession: null })} />
       <WorkflowRunsModal run={this.state.workflowModalRun} onClose={() => this.setState({ workflowModalRun: null })} />

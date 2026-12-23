@@ -321,8 +321,7 @@ function fixture(t, { blocked = false, component = 'Component', props = {}, memo
     try { tree = (typeof component === 'function' ? component : components[component])({ onResumed() {}, ...props }); }
     finally { dispatcher.current = previous; }
     const element = React.Children.toArray(tree?.props?.children).find(child => child?.type === DndContext);
-    const rows = element ? React.Children.toArray(element.props.children.props.children.props.children)
-      .filter(child => child?.props?.id).map(child => child.props.children) : [];
+    const rows = element ? descendants(element, node => node.props?.['data-sdk-workspace']) : [];
     const tabs = { rows: new Map(rows.map(row => [row.props['data-sdk-workspace'], row])),
       ids: rows.map(row => row.props['data-sdk-workspace']),
       drag: event => element.props.onDragEnd(event) };
@@ -718,12 +717,21 @@ test('click and Enter/Space view the exact workspace; current click is inert; cl
   assert.equal(target.searchParams.get('token'), 'synthetic');
 });
 
-test('one live workspace uses the plain label and independent new-workspace button', async t => {
-  const f = fixture(t); f.live = [session('a')]; f.draw(); await f.tick();
-  assert.deepEqual(f.draw().ids, []);
-  const group = f.tree.props.children[1];
-  assert.equal(group.props.children[0].type, 'span');
-  assert.equal(group.props.children[1].props.children.type, 'button');
+test('the first live workspace keeps its tab and a non-scrolling new-workspace button', async t => {
+  const f = fixture(t, { props: { projectName: 'same' } });
+  f.live = [session('a')];
+  assert.deepEqual(f.draw().ids, [], 'the placeholder has no live identity');
+  assert.equal(descendants(f.tree, node => node.props?.['data-project-tabs']).length, 1);
+  await f.tick();
+  const tabs = f.draw();
+  assert.deepEqual(tabs.ids, ['a']);
+  assert.equal(tabs.rows.get('a').props['aria-current'], 'page');
+  const row = descendants(f.tree, node => node.props?.['data-project-tabs'])[0];
+  assert.equal(row.props.children[1].props.children.type, 'button');
+  f.live = []; await f.timers.get(1)();
+  assert.match(f.navigations.at(-1), /workspaces=1/);
+  f.reload(); await f.tick(); f.draw();
+  assert.equal(descendants(f.tree, node => node.props?.['data-project-tabs']).length, 0);
 });
 
 test('internal tab drags cannot invoke the AppBase file-upload overlay or drop path', t => {

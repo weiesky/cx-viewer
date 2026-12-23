@@ -7,6 +7,21 @@
   height: 100%;
 }
 
+/* Use the full header height so the selected tab meets the workspace.
+   Only the strip scrolls. The add button and right-side controls stay put. */
+.headerBar:has([data-project-tabs]) {
+  gap: 12px;
+}
+.headerBar:has([data-project-tabs]) > :first-child,
+.headerBar :global(.ant-space-item):has(> nav > [data-project-tabs]) {
+  min-width: 0;
+}
+.headerBar :global(.ant-space-item):has(> nav > [data-project-tabs]) {
+  display: flex;
+}
+.headerBar:has([data-project-tabs]) .headerRightRow {
+  flex-shrink: 0;
+}
 .logoWrap {
   display: inline-flex;
   align-items: center;

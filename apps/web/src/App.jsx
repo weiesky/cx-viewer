@@ -344,10 +344,8 @@ class App extends AppBase {
     const container = this.mainContainerRef.current;
     if (!container) return;
     const rect = container.getBoundingClientRect();
-    const newWidth = clientX - rect.left;
-    if (newWidth >= 250 && newWidth <= 800) {
-      this.setState({ leftPanelWidth: newWidth });
-    }
+    const newWidth = Math.max(250, Math.min(800, clientX - rect.left));
+    if (newWidth !== this.state.leftPanelWidth) this.setState({ leftPanelWidth: newWidth });
   };
 
   // ─── 文件处理 & 拖拽 ────────────────────────────────────
@@ -398,6 +396,7 @@ class App extends AppBase {
 
     // SDK input and approvals share this connection with PTY controls.
     const wsOpen = !this._isLocalLog;
+    const isElectronTab = typeof window !== 'undefined' && !!window.tabBridge;
 
     return (
       <ConfigProvider theme={this.themeConfig}>
@@ -417,8 +416,8 @@ class App extends AppBase {
             <div className={styles.loadingText}>Loading...({fileLoadingCount})</div>
           </div>
         )}
-        <Layout className={styles.layout} ref={this._layoutRef} inert={this.state.restarting ? '' : undefined} data-external-drag-zone={this.state.dragZone || undefined} onDragOver={this._onDragOver} onDragLeave={this._onDragLeave} onDrop={this._onDrop}>
-          <Layout.Header className={styles.header} inert={(typeof window !== 'undefined' && window.tabBridge && !this.state.sdkMode) ? '' : undefined} style={(typeof window !== 'undefined' && window.tabBridge && !this.state.sdkMode) ? { height: 0, minHeight: 0, padding: 0, overflow: 'hidden', border: 'none', lineHeight: 0 } : undefined}>
+        <Layout className={styles.layout} data-workspace-root data-electron-tab={isElectronTab || undefined} ref={this._layoutRef} inert={this.state.restarting ? '' : undefined} data-external-drag-zone={this.state.dragZone || undefined} onDragOver={this._onDragOver} onDragLeave={this._onDragLeave} onDrop={this._onDrop}>
+          <Layout.Header className={styles.header} inert={(isElectronTab && !this.state.sdkMode) ? '' : undefined} style={(isElectronTab && !this.state.sdkMode) ? { height: 0, minHeight: 0, padding: 0, overflow: 'hidden', border: 'none', lineHeight: 0 } : undefined}>
             <AppHeader
               ref={this.appHeaderRef}
               requestCount={filteredRequests.length}
@@ -482,7 +481,7 @@ class App extends AppBase {
               description={<span>{t('ui.codexMissing.desc')}<br /><code style={{ background: 'var(--bg-code)', padding: '2px 6px', borderRadius: 3 }}>npm install -g @openai/codex</code> <span style={{ color: 'var(--text-muted)', margin: '0 4px' }}>{t('ui.codexMissing.or')}</span> <a href="https://developers.openai.com/codex" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--color-primary-light)' }}>{t('ui.codexMissing.native')}</a></span>}
             />
           )}
-          <Layout.Content className={styles.content}>
+          <Layout.Content className={styles.content} data-workspace-pane={viewMode === 'raw' || undefined}>
             {viewMode === 'raw' && (
               filteredRequests.length === 0 ? (
                 <div className={styles.guideContainer}>
@@ -519,7 +518,7 @@ class App extends AppBase {
                 ref={this.mainContainerRef}
                 className={styles.mainContainer}
               >
-                <div className={styles.leftPanel} style={{ width: leftPanelWidth }}>
+                <div className={styles.leftPanel} data-workspace-panel style={{ width: leftPanelWidth }}>
                   <div className={styles.leftPanelHeader}>
                     <span className={styles.leftPanelTitle}>
                       {t('ui.requestList')}
