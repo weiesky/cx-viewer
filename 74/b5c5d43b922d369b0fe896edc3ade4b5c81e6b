@@ -1,0 +1,24 @@
+packages/app/tests/dingtalk-im-process-manager.test.js
+  s_df21502f540e37::t_34ae83c025712d 145,153-154
+packages/app/lib/im/dingtalk-im-process-manager.js
+  s_df21502f540e37::t_f30f8295ff241b 101,103-105,198,228-229,252-254
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "74b5c5d43b922d369b0fe896edc3ade4b5c81e6b",
+  "prompts": {},
+  "sessions": {
+    "s_df21502f540e37": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a1ee-124b-7bb0-8bb3-0b5b92df0075",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_f30f8295ff241b": 2
+  }
+}
