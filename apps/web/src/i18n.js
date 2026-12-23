@@ -3027,6 +3027,51 @@ const i18nData = {
     "th": "ลบข้อความอ้างอิง", "tr": "Alıntıyı kaldır", "uk": "Видалити цитату"
   },
 
+  "ui.filePreview.pdf.loading": {
+    "zh": "正在加载 PDF…", "en": "Loading PDF…", "zh-TW": "正在載入 PDF…", "ko": "PDF 로드 중…", "ja": "PDF を読み込んでいます…", "de": "PDF wird geladen…", "es": "Cargando PDF…", "fr": "Chargement du PDF…", "it": "Caricamento del PDF…", "da": "Indlæser PDF…", "pl": "Wczytywanie PDF…", "ru": "Загрузка PDF…", "ar": "جارٍ تحميل PDF…", "no": "Laster PDF…", "pt-BR": "Carregando PDF…", "th": "กำลังโหลด PDF…", "tr": "PDF yükleniyor…", "uk": "Завантаження PDF…"
+  },
+  "ui.filePreview.pdf.progress": {
+    "zh": "{percent}%", "en": "{percent}%", "zh-TW": "{percent}%", "ko": "{percent}%", "ja": "{percent}%", "de": "{percent} %", "es": "{percent} %", "fr": "{percent} %", "it": "{percent}%", "da": "{percent} %", "pl": "{percent}%", "ru": "{percent}%", "ar": "{percent}%", "no": "{percent} %", "pt-BR": "{percent}%", "th": "{percent}%", "tr": "%{percent}", "uk": "{percent}%"
+  },
+  "ui.filePreview.pdf.error": {
+    "zh": "无法加载此 PDF。请下载后使用其他应用打开。", "en": "Cannot load this PDF. Download it to open in another app.", "zh-TW": "無法載入此 PDF。請下載後使用其他應用程式開啟。", "ko": "이 PDF를 로드할 수 없습니다. 다운로드하여 다른 앱으로 여세요.", "ja": "この PDF を読み込めません。ダウンロードして別のアプリで開いてください。", "de": "Diese PDF kann nicht geladen werden. Laden Sie sie herunter und öffnen Sie sie in einer anderen App.", "es": "No se puede cargar este PDF. Descárgalo para abrirlo en otra app.", "fr": "Impossible de charger ce PDF. Téléchargez-le pour l’ouvrir dans une autre app.", "it": "Impossibile caricare questo PDF. Scaricalo per aprirlo in un’altra app.", "da": "Kan ikke indlæse denne PDF. Download den for at åbne den i en anden app.", "pl": "Nie można wczytać tego PDF. Pobierz go, aby otworzyć w innej aplikacji.", "ru": "Не удалось загрузить этот PDF. Скачайте его, чтобы открыть в другом приложении.", "ar": "تعذّر تحميل ملف PDF هذا. نزّله لفتحه في تطبيق آخر.", "no": "Kan ikke laste denne PDF-en. Last den ned for å åpne den i en annen app.", "pt-BR": "Não foi possível carregar este PDF. Baixe-o para abrir em outro app.", "th": "ไม่สามารถโหลด PDF นี้ได้ โปรดดาวน์โหลดเพื่อเปิดในแอปอื่น", "tr": "Bu PDF yüklenemiyor. Başka bir uygulamada açmak için indirin.", "uk": "Не вдалося завантажити цей PDF. Завантажте його, щоб відкрити в іншій програмі."
+  },
+  "ui.filePreview.pdf.corrupt": {
+    "zh": "此 PDF 文件已损坏或格式无效。请下载后检查文件。", "en": "This PDF is corrupted or invalid. Download it to inspect the file.", "zh-TW": "此 PDF 檔案已損毀或格式無效。請下載後檢查檔案。", "ko": "이 PDF 파일이 손상되었거나 형식이 올바르지 않습니다. 다운로드하여 파일을 확인하세요.", "ja": "この PDF は破損しているか形式が無効です。ダウンロードしてファイルを確認してください。", "de": "Diese PDF ist beschädigt oder ungültig. Laden Sie die Datei zur Prüfung herunter.", "es": "Este PDF está dañado o no es válido. Descárgalo para inspeccionar el archivo.", "fr": "Ce PDF est corrompu ou invalide. Téléchargez le fichier pour l’examiner.", "it": "Questo PDF è danneggiato o non valido. Scarica il file per esaminarlo.", "da": "Denne PDF er beskadiget eller ugyldig. Download filen for at undersøge den.", "pl": "Ten PDF jest uszkodzony lub nieprawidłowy. Pobierz plik, aby go sprawdzić.", "ru": "Этот PDF повреждён или имеет неверный формат. Скачайте файл для проверки.", "ar": "ملف PDF هذا تالف أو غير صالح. نزّله لفحص الملف.", "no": "Denne PDF-en er ødelagt eller ugyldig. Last ned filen for å undersøke den.", "pt-BR": "Este PDF está corrompido ou é inválido. Baixe o arquivo para inspecioná-lo.", "th": "ไฟล์ PDF นี้เสียหายหรือรูปแบบไม่ถูกต้อง โปรดดาวน์โหลดเพื่อตรวจสอบไฟล์", "tr": "Bu PDF bozuk veya geçersiz. İncelemek için dosyayı indirin.", "uk": "Цей PDF пошкоджено або він має неправильний формат. Завантажте файл для перевірки."
+  },
+  "ui.filePreview.pdf.encrypted": {
+    "zh": "此 PDF 已加密，需要密码才能打开。请下载后使用其他应用打开。", "en": "This PDF is encrypted and requires a password. Download it to open in another app.", "zh-TW": "此 PDF 已加密，需要密碼才能開啟。請下載後使用其他應用程式開啟。", "ko": "이 PDF는 암호로 보호되어 있습니다. 다운로드하여 다른 앱으로 여세요.", "ja": "この PDF は暗号化されており、パスワードが必要です。ダウンロードして別のアプリで開いてください。", "de": "Diese PDF ist verschlüsselt und erfordert ein Passwort. Laden Sie sie herunter und öffnen Sie sie in einer anderen App.", "es": "Este PDF está cifrado y requiere una contraseña. Descárgalo para abrirlo en otra app.", "fr": "Ce PDF est chiffré et nécessite un mot de passe. Téléchargez-le pour l’ouvrir dans une autre app.", "it": "Questo PDF è crittografato e richiede una password. Scaricalo per aprirlo in un’altra app.", "da": "Denne PDF er krypteret og kræver en adgangskode. Download den for at åbne den i en anden app.", "pl": "Ten PDF jest zaszyfrowany i wymaga hasła. Pobierz go, aby otworzyć w innej aplikacji.", "ru": "Этот PDF зашифрован и требует пароль. Скачайте его, чтобы открыть в другом приложении.", "ar": "ملف PDF هذا مشفّر ويتطلب كلمة مرور. نزّله لفتحه في تطبيق آخر.", "no": "Denne PDF-en er kryptert og krever et passord. Last den ned for å åpne den i en annen app.", "pt-BR": "Este PDF está criptografado e requer uma senha. Baixe-o para abrir em outro app.", "th": "PDF นี้ถูกเข้ารหัสและต้องใช้รหัสผ่าน โปรดดาวน์โหลดเพื่อเปิดในแอปอื่น", "tr": "Bu PDF şifreli ve parola gerektiriyor. Başka bir uygulamada açmak için indirin.", "uk": "Цей PDF зашифровано і потрібен пароль. Завантажте його, щоб відкрити в іншій програмі."
+  },
+  "ui.filePreview.pdf.tooLarge": {
+    "zh": "PDF 文件超过 10 MB，无法内嵌预览。请下载后查看。", "en": "This PDF is larger than 10 MB and cannot be previewed inline. Download it to view.", "zh-TW": "PDF 檔案超過 10 MB，無法內嵌預覽。請下載後檢視。", "ko": "PDF 파일이 10MB를 초과하여 인라인으로 미리 볼 수 없습니다. 다운로드하여 확인하세요.", "ja": "この PDF は 10 MB を超えるためインラインでプレビューできません。ダウンロードしてご覧ください。", "de": "Diese PDF ist größer als 10 MB und kann nicht inline angezeigt werden. Laden Sie sie zum Ansehen herunter.", "es": "Este PDF supera los 10 MB y no se puede previsualizar en línea. Descárgalo para verlo.", "fr": "Ce PDF dépasse 10 Mo et ne peut pas être affiché en ligne. Téléchargez-le pour le consulter.", "it": "Questo PDF supera i 10 MB e non può essere visualizzato in linea. Scaricalo per leggerlo.", "da": "Denne PDF er større end 10 MB og kan ikke vises inline. Download den for at se den.", "pl": "Ten PDF przekracza 10 MB i nie może być wyświetlony w podglądzie. Pobierz go, aby wyświetlić.", "ru": "Этот PDF больше 10 МБ и не может быть показан встроенно. Скачайте его для просмотра.", "ar": "ملف PDF هذا أكبر من 10 ميغابايت ولا يمكن معاينته مضمّنًا. نزّله لعرضه.", "no": "Denne PDF-en er større enn 10 MB og kan ikke forhåndsvises. Last den ned for å se den.", "pt-BR": "Este PDF tem mais de 10 MB e não pode ser visualizado inline. Baixe-o para ver.", "th": "PDF นี้มีขนาดเกิน 10 MB ไม่สามารถแสดงตัวอย่างแบบฝังได้ โปรดดาวน์โหลดเพื่อดู", "tr": "Bu PDF 10 MB'den büyük ve satır içi önizlenemez. Görüntülemek için indirin.", "uk": "Цей PDF перевищує 10 МБ і не може бути показаний вбудовано. Завантажте його для перегляду."
+  },
+  "ui.filePreview.pdf.retry": {
+    "zh": "重试", "en": "Retry", "zh-TW": "重試", "ko": "다시 시도", "ja": "再試行", "de": "Erneut versuchen", "es": "Reintentar", "fr": "Réessayer", "it": "Riprova", "da": "Prøv igen", "pl": "Spróbuj ponownie", "ru": "Повторить", "ar": "إعادة المحاولة", "no": "Prøv igjen", "pt-BR": "Tentar novamente", "th": "ลองอีกครั้ง", "tr": "Yeniden dene", "uk": "Повторити"
+  },
+  "ui.filePreview.pdf.pageInfo": {
+    "zh": "第 {current} / {total} 页", "en": "Page {current} / {total}", "zh-TW": "第 {current} / {total} 頁", "ko": "{current} / {total} 페이지", "ja": "{current} / {total} ページ", "de": "Seite {current} / {total}", "es": "Página {current} / {total}", "fr": "Page {current} / {total}", "it": "Pagina {current} / {total}", "da": "Side {current} / {total}", "pl": "Strona {current} / {total}", "ru": "Страница {current} / {total}", "ar": "الصفحة {current} / {total}", "no": "Side {current} / {total}", "pt-BR": "Página {current} / {total}", "th": "หน้า {current} / {total}", "tr": "Sayfa {current} / {total}", "uk": "Сторінка {current} / {total}"
+  },
+  "ui.filePreview.pdf.pageLabel": {
+    "zh": "第 {page} 页", "en": "Page {page}", "zh-TW": "第 {page} 頁", "ko": "{page} 페이지", "ja": "{page} ページ", "de": "Seite {page}", "es": "Página {page}", "fr": "Page {page}", "it": "Pagina {page}", "da": "Side {page}", "pl": "Strona {page}", "ru": "Страница {page}", "ar": "الصفحة {page}", "no": "Side {page}", "pt-BR": "Página {page}", "th": "หน้า {page}", "tr": "Sayfa {page}", "uk": "Сторінка {page}"
+  },
+  "ui.filePreview.pdf.pageError": {
+    "zh": "此页无法渲染", "en": "This page could not be rendered", "zh-TW": "此頁無法渲染", "ko": "이 페이지를 렌더링할 수 없습니다", "ja": "このページをレンダリングできませんでした", "de": "Diese Seite konnte nicht gerendert werden", "es": "No se pudo renderizar esta página", "fr": "Cette page n’a pas pu être affichée", "it": "Impossibile eseguire il rendering di questa pagina", "da": "Denne side kunne ikke gengives", "pl": "Nie można wyrenderować tej strony", "ru": "Не удалось отобразить эту страницу", "ar": "تعذّر عرض هذه الصفحة", "no": "Denne siden kunne ikke gjengis", "pt-BR": "Não foi possível renderizar esta página", "th": "ไม่สามารถแสดงหน้านี้ได้", "tr": "Bu sayfa işlenemedi", "uk": "Не вдалося відобразити цю сторінку"
+  },
+  "ui.filePreview.pdf.prevPage": {
+    "zh": "上一页", "en": "Previous page", "zh-TW": "上一頁", "ko": "이전 페이지", "ja": "前のページ", "de": "Vorherige Seite", "es": "Página anterior", "fr": "Page précédente", "it": "Pagina precedente", "da": "Forrige side", "pl": "Poprzednia strona", "ru": "Предыдущая страница", "ar": "الصفحة السابقة", "no": "Forrige side", "pt-BR": "Página anterior", "th": "หน้าก่อนหน้า", "tr": "Önceki sayfa", "uk": "Попередня сторінка"
+  },
+  "ui.filePreview.pdf.nextPage": {
+    "zh": "下一页", "en": "Next page", "zh-TW": "下一頁", "ko": "다음 페이지", "ja": "次のページ", "de": "Nächste Seite", "es": "Página siguiente", "fr": "Page suivante", "it": "Pagina successiva", "da": "Næste side", "pl": "Następna strona", "ru": "Следующая страница", "ar": "الصفحة التالية", "no": "Neste side", "pt-BR": "Próxima página", "th": "หน้าถัดไป", "tr": "Sonraki sayfa", "uk": "Наступна сторінка"
+  },
+  "ui.filePreview.pdf.zoomIn": {
+    "zh": "放大", "en": "Zoom in", "zh-TW": "放大", "ko": "확대", "ja": "拡大", "de": "Vergrößern", "es": "Acercar", "fr": "Zoom avant", "it": "Ingrandisci", "da": "Zoom ind", "pl": "Powiększ", "ru": "Увеличить", "ar": "تكبير", "no": "Zoom inn", "pt-BR": "Ampliar", "th": "ขยายเข้า", "tr": "Yakınlaştır", "uk": "Збільшити"
+  },
+  "ui.filePreview.pdf.zoomOut": {
+    "zh": "缩小", "en": "Zoom out", "zh-TW": "縮小", "ko": "축소", "ja": "縮小", "de": "Verkleinern", "es": "Alejar", "fr": "Zoom arrière", "it": "Riduci", "da": "Zoom ud", "pl": "Pomniejsz", "ru": "Уменьшить", "ar": "تصغير", "no": "Zoom ut", "pt-BR": "Reduzir", "th": "ย่อออก", "tr": "Uzaklaştır", "uk": "Зменшити"
+  },
+  "ui.filePreview.pdf.fitWidth": {
+    "zh": "适应宽度", "en": "Fit width", "zh-TW": "適應寬度", "ko": "너비에 맞추기", "ja": "幅に合わせる", "de": "An Breite anpassen", "es": "Ajustar al ancho", "fr": "Ajuster à la largeur", "it": "Adatta alla larghezza", "da": "Tilpas bredde", "pl": "Dopasuj do szerokości", "ru": "По ширине", "ar": "ملاءمة العرض", "no": "Tilpass bredde", "pt-BR": "Ajustar à largura", "th": "พอดีความกว้าง", "tr": "Genişliğe sığdır", "uk": "За шириною"
+  },
   "ui.filePreview.subtitle.listView": {
     "zh": "列表", "en": "List", "zh-TW": "列表", "ko": "목록", "ja": "リスト", "de": "Liste", "es": "Lista", "fr": "Liste", "it": "Elenco", "da": "Liste", "pl": "Lista", "ru": "Список", "ar": "قائمة", "no": "Liste", "pt-BR": "Lista", "th": "รายการ", "tr": "Liste", "uk": "Список"
   },
@@ -3073,6 +3118,9 @@ const i18nData = {
   },
   "ui.archive.selectEntry": {
     "zh": "选择一个文件以预览内容", "en": "Select a file to preview its contents", "zh-TW": "選擇檔案以預覽內容", "ko": "내용을 미리 볼 파일을 선택하세요", "ja": "ファイルを選択して内容をプレビュー", "de": "Datei zur Vorschau auswählen", "es": "Selecciona un archivo para previsualizarlo", "fr": "Sélectionnez un fichier pour le prévisualiser", "it": "Seleziona un file per visualizzarlo", "da": "Vælg en fil for at se indholdet", "pl": "Wybierz plik, aby wyświetlić podgląd", "ru": "Выберите файл для просмотра", "ar": "اختر ملفًا لمعاينة محتواه", "no": "Velg en fil for forhåndsvisning", "pt-BR": "Selecione um arquivo para visualizar", "th": "เลือกไฟล์เพื่อดูตัวอย่าง", "tr": "İçeriği önizlemek için dosya seçin", "uk": "Виберіть файл для перегляду"
+  },
+  "ui.archive.resizeTree": {
+    "zh": "拖拽调整条目列表宽度", "en": "Drag to resize the entry list", "zh-TW": "拖曳調整項目列表寬度", "ko": "드래그하여 항목 목록 너비 조절", "ja": "ドラッグで項目リストの幅を調整", "de": "Ziehen, um die Breite der Eintragsliste anzupassen", "es": "Arrastra para ajustar el ancho de la lista de elementos", "fr": "Faites glisser pour redimensionner la liste des entrées", "it": "Trascina per ridimensionare l'elenco delle voci", "da": "Træk for at justere bredden på elementlisten", "pl": "Przeciągnij, aby zmienić szerokość listy wpisów", "ru": "Перетащите, чтобы изменить ширину списка записей", "ar": "اسحب لتغيير عرض قائمة العناصر", "no": "Dra for å endre bredden på elementlisten", "pt-BR": "Arraste para redimensionar a lista de itens", "th": "ลากเพื่อปรับความกว้างของรายการไฟล์", "tr": "Giriş listesinin genişliğini ayarlamak için sürükleyin", "uk": "Перетягніть, щоб змінити ширину списку записів"
   },
   "ui.archive.encoding": {
     "zh": "编码：{encoding}", "en": "Encoding: {encoding}", "zh-TW": "編碼：{encoding}", "ko": "인코딩: {encoding}", "ja": "エンコーディング: {encoding}", "de": "Codierung: {encoding}", "es": "Codificación: {encoding}", "fr": "Encodage : {encoding}", "it": "Codifica: {encoding}", "da": "Kodning: {encoding}", "pl": "Kodowanie: {encoding}", "ru": "Кодировка: {encoding}", "ar": "الترميز: {encoding}", "no": "Koding: {encoding}", "pt-BR": "Codificação: {encoding}", "th": "การเข้ารหัส: {encoding}", "tr": "Kodlama: {encoding}", "uk": "Кодування: {encoding}"
@@ -5749,6 +5797,12 @@ const i18nData = {
   "ui.imRecord.config": { "zh": "配置", "en": "Configure", "zh-TW": "設定", "ko": "설정", "ja": "設定", "de": "Konfigurieren", "es": "Configurar", "fr": "Configurer", "it": "Configura", "da": "Konfigurer", "pl": "Konfiguruj", "ru": "Настроить", "ar": "إعداد", "no": "Konfigurer", "pt-BR": "Configurar", "th": "ตั้งค่า", "tr": "Yapılandır", "uk": "Налаштувати" },
   "ui.imRecord.loading": { "zh": "正在加载对话…", "en": "Loading conversation…", "zh-TW": "正在載入對話…", "ko": "대화 불러오는 중…", "ja": "会話を読み込み中…", "de": "Gespräch wird geladen…", "es": "Cargando conversación…", "fr": "Chargement de la conversation…", "it": "Caricamento conversazione…", "da": "Indlæser samtale…", "pl": "Ładowanie rozmowy…", "ru": "Загрузка разговора…", "ar": "جارٍ تحميل المحادثة…", "no": "Laster samtale…", "pt-BR": "Carregando conversa…", "th": "กำลังโหลดการสนทนา…", "tr": "Konuşma yükleniyor…", "uk": "Завантаження розмови…" },
   "ui.imRecord.empty": { "zh": "暂无对话记录", "en": "No conversation yet", "zh-TW": "尚無對話記錄", "ko": "아직 대화가 없습니다", "ja": "まだ会話がありません", "de": "Noch kein Gespräch", "es": "Aún no hay conversación", "fr": "Pas encore de conversation", "it": "Nessuna conversazione", "da": "Ingen samtale endnu", "pl": "Brak rozmowy", "ru": "Пока нет разговора", "ar": "لا توجد محادثة بعد", "no": "Ingen samtale ennå", "pt-BR": "Ainda sem conversa", "th": "ยังไม่มีการสนทนา", "tr": "Henüz konuşma yok", "uk": "Ще немає розмови" },
+  "ui.imRecord.injectPlaceholder": { "zh": "以该会话用户身份注入消息（回复会真实发到钉钉）…", "en": "Inject as the conversation's user (the reply is really sent to the chat)…", "zh-TW": "以該會話使用者身分注入訊息（回覆會真實發到釘釘）…", "ko": "대화 사용자로 메시지 주입 (답변이 실제로 전송됨)…", "ja": "会話ユーザーとしてメッセージを注入（返信は実際に送信されます）…", "de": "Nachricht als Gesprächsbenutzer einspeisen (Antwort wird wirklich gesendet)…", "es": "Inyectar como el usuario de la conversación (la respuesta se envía de verdad)…", "fr": "Injecter en tant qu'utilisateur de la conversation (la réponse est vraiment envoyée)…", "it": "Inietta come utente della conversazione (la risposta viene davvero inviata)…", "da": "Injicer som samtalens bruger (svaret sendes virkelig)…", "pl": "Wstrzyknij jako użytkownik rozmowy (odpowiedź jest naprawdę wysyłana)…", "ru": "Внедрить как пользователь беседы (ответ реально отправляется)…", "ar": "حقن كمستخدم المحادثة (يُرسَل الرد فعليًا)…", "no": "Injiser som samtalens bruker (svaret sendes virkelig)…", "pt-BR": "Injetar como o usuário da conversa (a resposta é realmente enviada)…", "th": "แทรกข้อความในฐานะผู้ใช้ของการสนทนา (คำตอบจะถูกส่งจริง)…", "tr": "Sohbet kullanıcısı olarak mesaj enjekte et (yanıt gerçekten gönderilir)…", "uk": "Ввести як користувач розмови (відповідь справді надсилається)…" },
+  "ui.imRecord.injectSend": { "zh": "发送", "en": "Send", "zh-TW": "傳送", "ko": "보내기", "ja": "送信", "de": "Senden", "es": "Enviar", "fr": "Envoyer", "it": "Invia", "da": "Send", "pl": "Wyślij", "ru": "Отправить", "ar": "إرسال", "no": "Send", "pt-BR": "Enviar", "th": "ส่ง", "tr": "Gönder", "uk": "Надіслати" },
+  "ui.imRecord.injectSent": { "zh": "已注入，等待回复…", "en": "Injected — waiting for the reply…", "zh-TW": "已注入，等待回覆…", "ko": "주입됨 — 답변 대기 중…", "ja": "注入しました — 返信を待っています…", "de": "Eingespeist — warte auf Antwort…", "es": "Inyectado — esperando la respuesta…", "fr": "Injecté — en attente de la réponse…", "it": "Iniettato — in attesa della risposta…", "da": "Injiceret — venter på svar…", "pl": "Wstrzyknięto — oczekiwanie na odpowiedź…", "ru": "Внедрено — ожидание ответа…", "ar": "تم الحقن — بانتظار الرد…", "no": "Injisert — venter på svar…", "pt-BR": "Injetado — aguardando a resposta…", "th": "แทรกแล้ว — กำลังรอคำตอบ…", "tr": "Enjekte edildi — yanıt bekleniyor…", "uk": "Введено — очікування відповіді…" },
+  "ui.imRecord.injectFailed": { "zh": "注入失败", "en": "Inject failed", "zh-TW": "注入失敗", "ko": "주입 실패", "ja": "注入に失敗しました", "de": "Einspeisung fehlgeschlagen", "es": "Error al inyectar", "fr": "Échec de l'injection", "it": "Iniezione non riuscita", "da": "Injicering mislykkedes", "pl": "Wstrzykiwanie nie powiodło się", "ru": "Ошибка внедрения", "ar": "فشل الحقن", "no": "Injisering mislyktes", "pt-BR": "Falha ao injetar", "th": "แทรกไม่สำเร็จ", "tr": "Enjeksiyon başarısız", "uk": "Помилка введення" },
+  "ui.imRecord.injectNoTarget": { "zh": "尚未收到过该会话的真实消息，无法注入", "en": "No real message received in this conversation yet — cannot inject", "zh-TW": "尚未收到該會話的真實訊息，無法注入", "ko": "이 대화에서 실제 메시지를 받은 적이 없어 주입할 수 없습니다", "ja": "この会話でまだ実際のメッセージを受信していないため注入できません", "de": "In diesem Gespräch wurde noch keine echte Nachricht empfangen — Einspeisung nicht möglich", "es": "Aún no se ha recibido ningún mensaje real en esta conversación — no se puede inyectar", "fr": "Aucun vrai message reçu dans cette conversation — injection impossible", "it": "Nessun messaggio reale ricevuto in questa conversazione — impossibile iniettare", "da": "Ingen rigtig besked modtaget i denne samtale endnu — kan ikke injicere", "pl": "Nie otrzymano jeszcze prawdziwej wiadomości w tej rozmowie — nie można wstrzyknąć", "ru": "В этой беседе ещё не получено реальных сообщений — внедрение невозможно", "ar": "لم يتم استلام أي رسالة حقيقية في هذه المحادثة بعد — لا يمكن الحقن", "no": "Ingen ekte melding mottatt i denne samtalen ennå — kan ikke injisere", "pt-BR": "Nenhuma mensagem real recebida nesta conversa ainda — não é possível injetar", "th": "ยังไม่ได้รับข้อความจริงในการสนทนานี้ — ไม่สามารถแทรกได้", "tr": "Bu sohbette henüz gerçek mesaj alınmadı — enjekte edilemez", "uk": "У цій розмові ще не отримано реальних повідомлень — введення неможливе" },
+  "ui.imRecord.injectOffline": { "zh": "桥未连接，无法注入", "en": "Bridge not connected — cannot inject", "zh-TW": "橋未連接，無法注入", "ko": "브리지가 연결되지 않아 주입할 수 없습니다", "ja": "ブリッジが接続されていないため注入できません", "de": "Bridge nicht verbunden — Einspeisung nicht möglich", "es": "Puente no conectado — no se puede inyectar", "fr": "Pont non connecté — injection impossible", "it": "Bridge non connesso — impossibile iniettare", "da": "Bro ikke forbundet — kan ikke injicere", "pl": "Most niepołączony — nie można wstrzyknąć", "ru": "Мост не подключен — внедрение невозможно", "ar": "الجسر غير متصل — لا يمكن الحقن", "no": "Bro ikke tilkoblet — kan ikke injisere", "pt-BR": "Ponte não conectada — não é possível injetar", "th": "บริดจ์ไม่ได้เชื่อมต่อ — ไม่สามารถแทรกได้", "tr": "Köprü bağlı değil — enjekte edilemez", "uk": "Міст не підключено — введення неможливе" },
   "ui.imRecord.loadFailed": { "zh": "加载对话失败", "en": "Failed to load conversation", "zh-TW": "載入對話失敗", "ko": "대화 불러오기 실패", "ja": "会話の読み込みに失敗しました", "de": "Gespräch konnte nicht geladen werden", "es": "Error al cargar la conversación", "fr": "Échec du chargement de la conversation", "it": "Caricamento conversazione non riuscito", "da": "Kunne ikke indlæse samtale", "pl": "Nie udało się załadować rozmowy", "ru": "Не удалось загрузить разговор", "ar": "فشل تحميل المحادثة", "no": "Kunne ikke laste samtale", "pt-BR": "Falha ao carregar conversa", "th": "โหลดการสนทนาไม่สำเร็จ", "tr": "Konuşma yüklenemedi", "uk": "Не вдалося завантажити розмову" },
   "ui.im.statusError": { "zh": "错误", "en": "Error", "zh-TW": "錯誤", "ko": "오류", "ja": "エラー", "de": "Fehler", "es": "Error", "fr": "Erreur", "it": "Errore", "da": "Fejl", "pl": "Błąd", "ru": "Ошибка", "ar": "خطأ", "no": "Feil", "pt-BR": "Erro", "th": "ข้อผิดพลาด", "tr": "Hata", "uk": "Помилка" },
   "ui.im.ackCard": { "zh": "即时确认", "en": "Instant acknowledgment", "zh-TW": "即時確認", "ko": "즉시 확인", "ja": "即時確認", "de": "Sofortige Bestätigung", "es": "Confirmación instantánea", "fr": "Confirmation instantanée", "it": "Conferma istantanea", "da": "Øjeblikkelig bekræftelse", "pl": "Natychmiastowe potwierdzenie", "ru": "Мгновенное подтверждение", "ar": "تأكيد فوري", "no": "Umiddelbar bekreftelse", "pt-BR": "Confirmação instantânea", "th": "การตอบรับทันที", "tr": "Anında onay", "uk": "Миттєве підтвердження" },
@@ -7759,6 +7813,226 @@ const i18nData = {
     "th": "แสดงในตัวจัดการไฟล์",
     "tr": "Dosya yöneticisinde göster",
     "uk": "Показати у провіднику"
+  },
+  "ui.contextMenu.extractArchive": {
+    "zh": "解压到当前文件夹",
+    "en": "Extract Here",
+    "zh-TW": "解壓縮到此資料夾",
+    "ko": "현재 폴더에 압축 해제",
+    "ja": "ここに展開",
+    "de": "Hier entpacken",
+    "es": "Extraer aquí",
+    "fr": "Extraire ici",
+    "it": "Estrai qui",
+    "da": "Udpak her",
+    "pl": "Wypakuj tutaj",
+    "ru": "Распаковать сюда",
+    "ar": "استخراج هنا",
+    "no": "Pakk ut her",
+    "pt-BR": "Extrair aqui",
+    "th": "แตกไฟล์ที่นี่",
+    "tr": "Buraya çıkar",
+    "uk": "Розпакувати сюди"
+  },
+  "ui.contextMenu.extracting": {
+    "zh": "正在解压…",
+    "en": "Extracting…",
+    "zh-TW": "正在解壓縮…",
+    "ko": "압축 해제 중…",
+    "ja": "展開中…",
+    "de": "Entpacken…",
+    "es": "Extrayendo…",
+    "fr": "Extraction…",
+    "it": "Estrazione…",
+    "da": "Udpakker…",
+    "pl": "Wypakowywanie…",
+    "ru": "Распаковка…",
+    "ar": "جارٍ الاستخراج…",
+    "no": "Pakker ut…",
+    "pt-BR": "Extraindo…",
+    "th": "กำลังแตกไฟล์…",
+    "tr": "Çıkarılıyor…",
+    "uk": "Розпакування…"
+  },
+  "ui.contextMenu.extractDone": {
+    "zh": "解压完成：{count} 个文件",
+    "en": "Extracted {count} file(s)",
+    "zh-TW": "解壓縮完成：{count} 個檔案",
+    "ko": "압축 해제 완료: 파일 {count}개",
+    "ja": "展開完了：{count} 件のファイル",
+    "de": "Entpackt: {count} Datei(en)",
+    "es": "Extracción completada: {count} archivo(s)",
+    "fr": "Extraction terminée : {count} fichier(s)",
+    "it": "Estrazione completata: {count} file",
+    "da": "Udpakket {count} fil(er)",
+    "pl": "Wypakowano {count} plik(ów)",
+    "ru": "Распаковано файлов: {count}",
+    "ar": "تم الاستخراج: {count} ملف(ات)",
+    "no": "Pakket ut {count} fil(er)",
+    "pt-BR": "Extraído(s) {count} arquivo(s)",
+    "th": "แตกไฟล์เสร็จสิ้น: {count} ไฟล์",
+    "tr": "Çıkarıldı: {count} dosya",
+    "uk": "Розпаковано файлів: {count}"
+  },
+  "ui.contextMenu.extractConflict": {
+    "zh": "解压已中止：「{name}」已存在(共 {count} 个冲突)",
+    "en": "Extraction aborted: \"{name}\" already exists ({count} conflict(s))",
+    "zh-TW": "解壓縮已中止:「{name}」已存在(共 {count} 個衝突)",
+    "ko": "압축 해제 중단: \"{name}\"이(가) 이미 있습니다(충돌 {count}개)",
+    "ja": "展開を中止しました:「{name}」は既に存在します(競合 {count} 件)",
+    "de": "Entpacken abgebrochen: „{name}“ ist bereits vorhanden ({count} Konflikt(e))",
+    "es": "Extracción cancelada: \"{name}\" ya existe ({count} conflicto(s))",
+    "fr": "Extraction interrompue : « {name} » existe déjà ({count} conflit(s))",
+    "it": "Estrazione interrotta: \"{name}\" esiste già ({count} conflitto/i)",
+    "da": "Udpakning afbrudt: \"{name}\" findes allerede ({count} konflikt(er))",
+    "pl": "Wypakowywanie przerwane: „{name}” już istnieje ({count} konflikt(ów))",
+    "ru": "Распаковка прервана: «{name}» уже существует (конфликтов: {count})",
+    "ar": "تم إيقاف الاستخراج: \"{name}\" موجود بالفعل ({count} تعارض)",
+    "no": "Utpakking avbrutt: \"{name}\" finnes allerede ({count} konflikt(er))",
+    "pt-BR": "Extração abortada: \"{name}\" já existe ({count} conflito(s))",
+    "th": "ยกเลิกการแตกไฟล์: \"{name}\" มีอยู่แล้ว (ขัดแย้ง {count} รายการ)",
+    "tr": "Çıkarma durduruldu: \"{name}\" zaten var ({count} çakışma)",
+    "uk": "Розпакування перервано: «{name}» вже існує (конфліктів: {count})"
+  },
+  "ui.contextMenu.extractFailed": {
+    "zh": "解压失败:{error}",
+    "en": "Failed to extract: {error}",
+    "zh-TW": "解壓縮失敗:{error}",
+    "ko": "압축 해제 실패: {error}",
+    "ja": "展開に失敗しました: {error}",
+    "de": "Entpacken fehlgeschlagen: {error}",
+    "es": "Error al extraer: {error}",
+    "fr": "Échec de l'extraction : {error}",
+    "it": "Estrazione non riuscita: {error}",
+    "da": "Kunne ikke udpakke: {error}",
+    "pl": "Nie udało się wypakować: {error}",
+    "ru": "Не удалось распаковать: {error}",
+    "ar": "فشل الاستخراج: {error}",
+    "no": "Kunne ikke pakke ut: {error}",
+    "pt-BR": "Falha ao extrair: {error}",
+    "th": "แตกไฟล์ไม่สำเร็จ: {error}",
+    "tr": "Çıkarılamadı: {error}",
+    "uk": "Не вдалося розпакувати: {error}"
+  },
+  "ui.contextMenu.extractArchiveError.notZip": {
+    "zh": "仅支持解压 .zip 文件",
+    "en": "Only .zip archives are supported",
+    "zh-TW": "僅支援解壓縮 .zip 檔案",
+    "ko": ".zip 파일만 압축 해제할 수 있습니다",
+    "ja": ".zip ファイルのみ展開できます",
+    "de": "Nur .zip-Archive werden unterstützt",
+    "es": "Solo se admiten archivos .zip",
+    "fr": "Seules les archives .zip sont prises en charge",
+    "it": "Sono supportati solo gli archivi .zip",
+    "da": "Kun .zip-arkiver understøttes",
+    "pl": "Obsługiwane są tylko archiwa .zip",
+    "ru": "Поддерживаются только архивы .zip",
+    "ar": "يتم دعم أرشيفات .zip فقط",
+    "no": "Kun .zip-arkiver støttes",
+    "pt-BR": "Apenas arquivos .zip são suportados",
+    "th": "รองรับเฉพาะไฟล์ .zip เท่านั้น",
+    "tr": "Yalnızca .zip arşivleri desteklenir",
+    "uk": "Підтримуються лише архіви .zip"
+  },
+  "ui.contextMenu.extractArchiveError.notFound": {
+    "zh": "压缩包不存在",
+    "en": "Archive not found",
+    "zh-TW": "找不到壓縮檔",
+    "ko": "압축 파일을 찾을 수 없습니다",
+    "ja": "アーカイブが見つかりません",
+    "de": "Archiv nicht gefunden",
+    "es": "Archivo no encontrado",
+    "fr": "Archive introuvable",
+    "it": "Archivio non trovato",
+    "da": "Arkiv ikke fundet",
+    "pl": "Nie znaleziono archiwum",
+    "ru": "Архив не найден",
+    "ar": "الأرشيف غير موجود",
+    "no": "Arkivet ble ikke funnet",
+    "pt-BR": "Arquivo não encontrado",
+    "th": "ไม่พบไฟล์อัด",
+    "tr": "Arşiv bulunamadı",
+    "uk": "Архів не знайдено"
+  },
+  "ui.contextMenu.extractArchiveError.tooLarge": {
+    "zh": "压缩包过大或解压后超出限制",
+    "en": "Archive too large or expands beyond limits",
+    "zh-TW": "壓縮檔過大或解壓縮後超出限制",
+    "ko": "압축 파일이 너무 크거나 압축 해제 후 한도를 초과합니다",
+    "ja": "アーカイブが大きすぎるか、展開後のサイズが上限を超えています",
+    "de": "Archiv zu groß oder überschreitet nach dem Entpacken die Grenzen",
+    "es": "Archivo demasiado grande o supera los límites al extraerse",
+    "fr": "Archive trop volumineuse ou dépassant les limites après extraction",
+    "it": "Archivio troppo grande o supera i limiti dopo l'estrazione",
+    "da": "Arkiv for stort eller overskrider grænserne ved udpakning",
+    "pl": "Archiwum zbyt duże lub przekracza limity po wypakowaniu",
+    "ru": "Архив слишком большой или превышает лимиты после распаковки",
+    "ar": "الأرشيف كبير جدًا أو يتجاوز الحدود بعد الاستخراج",
+    "no": "Arkivet er for stort eller overskrider grensene etter utpakking",
+    "pt-BR": "Arquivo muito grande ou excede os limites após extração",
+    "th": "ไฟล์อัดใหญ่เกินไปหรือแตกแล้วเกินขีดจำกัด",
+    "tr": "Arşiv çok büyük veya çıkarıldığında sınırları aşıyor",
+    "uk": "Архів завеликий або перевищує ліміти після розпакування"
+  },
+  "ui.contextMenu.extractArchiveError.invalidZip": {
+    "zh": "无效的 zip 压缩包",
+    "en": "Invalid zip archive",
+    "zh-TW": "無效的 zip 壓縮檔",
+    "ko": "유효하지 않은 zip 파일입니다",
+    "ja": "無効な zip アーカイブです",
+    "de": "Ungültiges Zip-Archiv",
+    "es": "Archivo zip no válido",
+    "fr": "Archive zip non valide",
+    "it": "Archivio zip non valido",
+    "da": "Ugyldigt zip-arkiv",
+    "pl": "Nieprawidłowe archiwum zip",
+    "ru": "Недействительный zip-архив",
+    "ar": "أرشيف zip غير صالح",
+    "no": "Ugyldig zip-fil",
+    "pt-BR": "Arquivo zip inválido",
+    "th": "ไฟล์ zip ไม่ถูกต้อง",
+    "tr": "Geçersiz zip arşivi",
+    "uk": "Недійсний zip-архів"
+  },
+  "ui.contextMenu.extractArchiveError.unsafeEntry": {
+    "zh": "压缩包含不安全或非法的条目",
+    "en": "Archive contains unsafe or illegal entries",
+    "zh-TW": "壓縮檔包含不安全或非法的項目",
+    "ko": "압축 파일에 안전하지 않거나 잘못된 항목이 있습니다",
+    "ja": "アーカイブに安全でない、または不正なエントリが含まれています",
+    "de": "Archiv enthält unsichere oder unzulässige Einträge",
+    "es": "El archivo contiene entradas inseguras o ilegales",
+    "fr": "L'archive contient des entrées non sûres ou illégales",
+    "it": "L'archivio contiene voci non sicure o non valide",
+    "da": "Arkivet indeholder usikre eller ugyldige poster",
+    "pl": "Archiwum zawiera niebezpieczne lub nieprawidłowe wpisy",
+    "ru": "Архив содержит небезопасные или недопустимые записи",
+    "ar": "يحتوي الأرشيف على إدخالات غير آمنة أو غير قانونية",
+    "no": "Arkivet inneholder usikre eller ugyldige oppføringer",
+    "pt-BR": "O arquivo contém entradas inseguras ou ilegais",
+    "th": "ไฟล์อัดมีรายการที่ไม่ปลอดภัยหรือไม่ถูกต้อง",
+    "tr": "Arşiv güvenli olmayan veya geçersiz girdiler içeriyor",
+    "uk": "Архів містить небезпечні або недійсні записи"
+  },
+  "ui.contextMenu.extractArchiveError.encrypted": {
+    "zh": "不支持加密的压缩包",
+    "en": "Encrypted archives are not supported",
+    "zh-TW": "不支援加密的壓縮檔",
+    "ko": "암호화된 압축 파일은 지원되지 않습니다",
+    "ja": "暗号化されたアーカイブはサポートされていません",
+    "de": "Verschlüsselte Archive werden nicht unterstützt",
+    "es": "Los archivos cifrados no son compatibles",
+    "fr": "Les archives chiffrées ne sont pas prises en charge",
+    "it": "Gli archivi crittografati non sono supportati",
+    "da": "Krypterede arkiver understøttes ikke",
+    "pl": "Zaszyfrowane archiwa nie są obsługiwane",
+    "ru": "Зашифрованные архивы не поддерживаются",
+    "ar": "الأرشيفات المشفرة غير مدعومة",
+    "no": "Krypterte arkiver støttes ikke",
+    "pt-BR": "Arquivos criptografados não são suportados",
+    "th": "ไม่รองรับไฟล์อัดที่เข้ารหัส",
+    "tr": "Şifreli arşivler desteklenmez",
+    "uk": "Зашифровані архіви не підтримуються"
   },
   "ui.contextMenu.copyFilePath": {
     "zh": "复制文件路径",

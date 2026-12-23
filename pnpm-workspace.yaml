@@ -21,3 +21,7 @@ patchedDependencies:
 
 # Plain npm-compatible specs resolve private bundled workspace packages locally.
 linkWorkspacePackages: true
+
+# PDF rendering runs in browser workers. Omit the optional Node canvas bindings.
+ignoredOptionalDependencies:
+  - '@napi-rs/canvas'

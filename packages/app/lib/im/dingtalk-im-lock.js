@@ -145,26 +145,35 @@ function safeEqual(a, b) {
 export function defaultDingTalkImProbe(lock, { timeoutMs = 500 } = {}) {
   return new Promise((resolve) => {
     if (!validLock(lock) || !Number.isInteger(lock.port)) return resolve(null);
-    let settled = false;
-    const finish = (value) => { if (!settled) { settled = true; resolve(value); } };
+    const finish = (value) => {
+      clearTimeout(deadline);
+      resolve(value);
+    };
     const req = httpGet({
       host: '127.0.0.1', port: lock.port, path: DINGTALK_IM_STATUS_PATH,
-      headers: { 'x-cxv-im-token': lock.token }, timeout: timeoutMs,
+      headers: { 'x-cxv-im-token': lock.token },
     }, (res) => {
-      if (res.statusCode !== 200) { res.resume(); return finish(null); }
-      let body = '';
-      res.setEncoding('utf8');
-      res.on('data', chunk => { body += chunk; if (body.length > 64 * 1024) req.destroy(); });
+      res.on('error', () => finish(null));
+      res.on('close', () => { if (!res.complete) finish(null); });
+      if (res.statusCode !== 200) { res.destroy(); return finish(null); }
+      const chunks = [];
+      let bytes = 0;
+      res.on('data', chunk => {
+        bytes += chunk.length;
+        if (bytes > 64 * 1024) { res.destroy(); return finish(null); }
+        chunks.push(chunk);
+      });
       res.on('end', () => {
         try {
-          const value = JSON.parse(body);
+          const value = JSON.parse(Buffer.concat(chunks).toString('utf8'));
           if (value?.platform !== DINGTALK_IM_ID || value?.pid !== lock.pid
             || !safeEqual(value.bootId, lock.bootId)) return finish(null);
           finish(value);
         } catch { finish(null); }
       });
     });
-    req.on('timeout', () => { req.destroy(); finish(null); });
+    // Bound the whole probe, including a worker that keeps trickling bytes.
+    const deadline = setTimeout(() => { req.destroy(); finish(null); }, timeoutMs);
     req.on('error', () => finish(null));
   });
 }
@@ -188,5 +197,6 @@ export async function getDingTalkImLiveness(opts = {}) {
     ready: status.ready === true, connected: status.connected === true,
     connectionState: status.connectionState || (status.connected ? 'connected' : 'disconnected'),
     lastError: status.lastError ?? null,
+    restartRecommended: status.restartRecommended === true,
   };
 }

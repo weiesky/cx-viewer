@@ -187,6 +187,23 @@ test('process start, restart, and stop persist the matching enabled state', asyn
   }
 });
 
+test('stop, restart and disabling config report a refused stop without spawning a second worker', async () => {
+  for (const action of ['restart', 'stop', 'config']) {
+    let spawned = false;
+    const config = { enabled: true, appKey: 'key', appSecret: 'secret', allowStaffIds: ['staff-1'] };
+    const result = await call('/api/im/dingtalk/' + (action === 'config' ? 'config' : 'process'), {
+      method: 'POST',
+      readJson: async () => action === 'config' ? { enabled: false } : { action },
+      loadConfig: () => config, saveConfig: value => ({ ...config, ...value }),
+      stopProcess: async () => ({ stopped: false, reason: 'identity-unavailable' }),
+      spawnProcess: () => { spawned = true; }, waitReady: async () => {},
+      processStatus: async () => ({ running: true }),
+    });
+    assert.equal(spawned, false, action);
+    assert.equal(result.status, 409, action);
+  }
+});
+
 test('worker-status requires the capability token and returns identity without token', async () => {
   const token = 'x'.repeat(64);
   const lock = { pid: process.pid, bootId: 'b'.repeat(32), token };
@@ -266,4 +283,40 @@ test('invalid non-object config bodies fail before credential writes or worker c
   });
   assert.equal(result.status,400,input);assert.equal(result.json.code,'INVALID_CONFIG');assert.equal(saved,0);assert.equal(stopped,0);
  }
+});
+
+test('inject enforces loopback, origin, worker capability and input boundaries', async () => {
+  const url = '/api/im/dingtalk/inject';
+  const options = { method: 'POST', body: JSON.stringify({ text: '你好' }), isWorker: true,
+    readLock: () => ({ pid: process.pid, token: 'test' }) };
+  assert.equal((await call(url, { ...options, isLocal: false })).status, 403);
+  assert.equal((await call(url, { ...options, headers: { 'sec-fetch-site': 'cross-site' } })).status, 403);
+  assert.equal((await call(url, options)).status, 403);
+  options.headers = { 'x-cxv-im-token': 'test' };
+  for (const [body, status] of [[{ text: ' ' }, 400], [{ text: '中'.repeat(3000) }, 413],
+    [{ text: 'abc', target: [] }, 400], [{ text: 'abc', senderId: 'spoofed' }, 400]]) {
+    assert.equal((await call(url, { ...options, body: JSON.stringify(body) })).status, status);
+  }
+});
+
+test('main forwards UTF-8 through the live worker capability without exposing the token', async t => {
+  const { createServer } = await import('node:http');
+  const path = '/api/im/dingtalk/inject';
+  let received;
+  const lock = { platform: 'dingtalk', pid: process.pid, token: 't'.repeat(64), bootId: 'b'.repeat(32), startedAt: new Date().toISOString() };
+  const readLock = () => lock;
+  const bridge = {
+    getStatus: () => ({ running: true, connectionState: 'connected' }),
+    injectManual: text => { received = text; return { ok: true, msgId: 'manual-123' }; },
+  };
+  const server = createServer((req, res) => handleDingTalkImRoute(req, res, url(req.url),
+    { isLocal: true, isWorker: true, workerReady: true, bridge, readLock }));
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  lock.port = server.address().port;
+  const options = { method: 'POST', body: JSON.stringify({ text: '你好🌞' }), readLock };
+  const result = await call(path, options);
+  assert.deepEqual(result.json, { ok: true, msgId: 'manual-123' });
+  assert.equal(received, '你好🌞');
+  assert.equal((await call(path, { ...options, probe: async () => null })).status, 503);
 });

@@ -20,9 +20,9 @@ function SortableProjectTab({ id, children }) {
   const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id, attributes: { role: 'presentation', roleDescription: undefined, tabIndex: -1 },
   });
-  return <div ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition,
+  return <div ref={setNodeRef} className={styles.projectTabSlot} style={{ transform: CSS.Translate.toString(transform), transition,
     zIndex: isDragging ? 10 : undefined, opacity: isDragging ? 0.85 : undefined,
-    cursor: isDragging ? 'grabbing' : undefined, display: 'inline-flex' }} {...listeners}>{children}</div>;
+    cursor: isDragging ? 'grabbing' : undefined }} {...listeners}>{children}</div>;
 }
 
 function ProjectName({ session }) {
@@ -31,8 +31,8 @@ function ProjectName({ session }) {
 }
 
 // Shared original Header presentation; PTY and SDK keep their own transports.
-export default function SdkWorkspaceTabs({ onResumed, onNewProject, onResumeSession, sdkMode = true }) {
-  const [sessions, setSessions] = useState([]);
+export default function SdkWorkspaceTabs({ onResumed, onNewProject, onResumeSession, sdkMode = true, projectName }) {
+  const [sessions, setSessions] = useState(null);
   const [current, setCurrent] = useState(null);
   const [error, setError] = useState(null);
   const [historyOpen, setHistoryOpen] = useState(() => sdkMode && new URLSearchParams(window.location.search).get('resume') === '1');
@@ -44,8 +44,30 @@ export default function SdkWorkspaceTabs({ onResumed, onNewProject, onResumeSess
   const mounted = useRef(false);
   const seenInstance = useRef(null);
   const refresh = useRef(() => {});
-  const ordered = orderedSdkWorkspaces(sessions, order);
-  const labels = sdkWorkspaceLabels(sessions);
+  // The initial project is only a label until the registry provides its identity.
+  const live = sessions ?? (projectName ? [{ projectName, instanceKey: 'pending', pending: true }] : []);
+  const ordered = orderedSdkWorkspaces(live, order);
+  const labels = sdkWorkspaceLabels(live);
+  const stripRef = useRef(null);
+  const activeIndex = ordered.findIndex(session => session.instanceKey === current);
+  const hasTabs = ordered.length > 0;
+  React.useLayoutEffect(() => {
+    const root = stripRef.current?.closest('[data-workspace-root]');
+    if (!root || window.tabBridge) return;
+    root.setAttribute('data-web-tabs', '');
+    return () => root.removeAttribute('data-web-tabs');
+  }, [hasTabs]);
+  React.useLayoutEffect(() => {
+    const strip = stripRef.current;
+    const tab = tabRefs.current.get(current);
+    if (!strip || !tab) return;
+    const reveal = () => tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    reveal();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(reveal);
+    observer.observe(strip);
+    return () => observer.disconnect();
+  }, [current, activeIndex, ordered.length]);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
   useEffect(() => {
     const sync = event => {
@@ -123,7 +145,7 @@ export default function SdkWorkspaceTabs({ onResumed, onNewProject, onResumeSess
     window.history.replaceState(null, '', url.href);
   };
   const close = async key => {
-    if (!sessions.some(session => session.instanceKey === key)) return;
+    if (!sessions?.some(session => session.instanceKey === key)) return;
     const response = await fetch(apiUrl('/api/workspaces/close'), {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ instanceKey: key }),
@@ -144,50 +166,53 @@ export default function SdkWorkspaceTabs({ onResumed, onNewProject, onResumeSess
       <PlusOutlined />
     </button>
   </Tooltip>;
-  const selected = sessions.find(session => session.instanceKey === current);
+  const selected = sessions?.find(session => session.instanceKey === current);
   return <nav className={styles.switcher} aria-label={t('ui.sdkWorkspaces.title')}>
     {error && <Alert type="warning" showIcon message={error} />}
-    {ordered.length >= 2 ? <DndContext sensors={sensors} collisionDetection={closestCenter}
+    {hasTabs ? <DndContext sensors={sensors} collisionDetection={closestCenter}
       onDragEnd={({ active, over }) => { if (active && over) reorder(String(active.id), String(over.id)); }}
       modifiers={[restrictToHorizontalAxis, restrictToParentElement]}>
       <SortableContext items={ordered.map(session => session.instanceKey)} strategy={horizontalListSortingStrategy}>
-        <div className={styles.projectTabsStrip}>
-          {switching && <span className={`${styles.projectTabRingSpin} ${styles.projectTabRingActive} ${styles.projectTabsStripSpinner}`}
-            aria-hidden="true" title={t('ui.resume.switching')} />}
-          {ordered.map((session, index) => {
-            const key = session.instanceKey, active = key === current;
-            const label = labels.get(key) || session.projectName;
-            const suffix = label.slice(session.projectName.length);
-            return <SortableProjectTab key={key} id={key}>
-              <div className={`${styles.projectTab}${active ? ` ${styles.projectTabActive}` : ''}`}
-                data-sdk-workspace={key} role="button" tabIndex={0}
-                ref={node => { if (node) tabRefs.current.set(key, node); else tabRefs.current.delete(key); }}
-                aria-current={active ? 'page' : undefined} aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
-                onClick={() => navigate(key)} onKeyDown={event => {
-                  if (event.altKey && ['ArrowLeft', 'ArrowRight'].includes(event.key)) {
-                    event.preventDefault(); event.stopPropagation();
-                    reorder(key, ordered[index + (event.key === 'ArrowLeft' ? -1 : 1)]?.instanceKey, true);
-                  } else if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); navigate(key); }
-                }}>
-                {switching === key || session.busy ? (
-                  <span className={`${styles.projectTabRingSpin} ${active ? styles.projectTabRingActive : styles.projectTabRing}`}
-                    role={switching === key ? undefined : 'img'} aria-hidden={switching === key || undefined}
-                    title={switching === key ? undefined : t('ui.projectTabs.running')}
-                    aria-label={switching === key ? undefined : t('ui.projectTabs.running')} />
-                ) : <span className={`${styles.projectTabDot}${active ? '' : ` ${styles.projectTabDotIdle}`}`} aria-hidden="true" />}
-                <span className={styles.projectTabName} title={session.cwd}><ProjectName session={session} /></span>
-                {suffix && <span className={styles.projectTabIdx}>{suffix}</span>}
-                <Popconfirm title={t('ui.projectTabs.closeConfirm', { project: label })}
-                  description={session.cwd} okText={t('ui.ok')} cancelText={t('ui.cancel')}
-                  onConfirm={() => close(key)}>
-                  <button type="button" className={styles.projectTabClose} title={t('ui.projectTabs.closeTip')}
-                    aria-label={`${t('ui.projectTabs.closeTip')}: ${session.cwd}`} tabIndex={0}
-                    onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}
-                    onKeyDown={event => event.stopPropagation()}>{'\u00d7'}</button>
-                </Popconfirm>
-              </div>
-            </SortableProjectTab>;
-          })}
+        <div className={styles.projectTabsRow} data-project-tabs>
+          <div ref={stripRef} className={styles.projectTabsStrip}>
+            {switching && <span className={`${styles.projectTabRingSpin} ${styles.projectTabRingActive} ${styles.projectTabsStripSpinner}`}
+              aria-hidden="true" title={t('ui.resume.switching')} />}
+            {ordered.map((session, index) => {
+              const key = session.instanceKey, active = session.pending || key === current;
+              const label = labels.get(key) || session.projectName;
+              const suffix = label.slice(session.projectName.length);
+              return <SortableProjectTab key={key} id={key}>
+                <div className={`${styles.projectTab}${active ? ` ${styles.projectTabActive}` : ''}`}
+                  data-sdk-workspace={session.pending ? undefined : key} role="button" aria-disabled={session.pending} tabIndex={session.pending ? -1 : 0}
+                  ref={node => { if (node) tabRefs.current.set(key, node); else tabRefs.current.delete(key); }}
+                  aria-current={active ? 'page' : undefined} aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
+                  onClick={() => !session.pending && navigate(key)} onKeyDown={event => {
+                    if (session.pending) return;
+                    if (event.altKey && ['ArrowLeft', 'ArrowRight'].includes(event.key)) {
+                      event.preventDefault(); event.stopPropagation();
+                      reorder(key, ordered[index + (event.key === 'ArrowLeft' ? -1 : 1)]?.instanceKey, true);
+                    } else if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); navigate(key); }
+                  }}>
+                  {switching === key || session.busy ? (
+                    <span className={`${styles.projectTabRingSpin} ${active ? styles.projectTabRingActive : styles.projectTabRing}`}
+                      role={switching === key ? undefined : 'img'} aria-hidden={switching === key || undefined}
+                      title={switching === key ? undefined : t('ui.projectTabs.running')}
+                      aria-label={switching === key ? undefined : t('ui.projectTabs.running')} />
+                  ) : <span className={`${styles.projectTabDot}${active ? '' : ` ${styles.projectTabDotIdle}`}`} aria-hidden="true" />}
+                  <span className={styles.projectTabName} title={session.cwd}><ProjectName session={session} /></span>
+                  {suffix && <span className={styles.projectTabIdx}>{suffix}</span>}
+                  {!session.pending && <Popconfirm title={t('ui.projectTabs.closeConfirm', { project: label })}
+                    description={session.cwd} okText={t('ui.ok')} cancelText={t('ui.cancel')}
+                    onConfirm={() => close(key)}>
+                    <button type="button" className={styles.projectTabClose} title={t('ui.projectTabs.closeTip')}
+                      aria-label={`${t('ui.projectTabs.closeTip')}: ${session.cwd}`} tabIndex={0}
+                      onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}
+                      onKeyDown={event => event.stopPropagation()}>{'\u00d7'}</button>
+                  </Popconfirm>}
+                </div>
+              </SortableProjectTab>;
+            })}
+          </div>
           {newProject}
         </div>
       </SortableContext>

@@ -31,14 +31,14 @@ describe('shared preview kinds', () => {
   });
 
   it('routes only download-only kinds away from the text editor', () => {
-    for (const kind of ['video', 'font', 'pdf', 'binary']) assert.equal(isDownloadOnlyPreview(kind), true);
-    for (const kind of ['audio', 'archive', 'image', 'html', 'markdown', 'text', 'subtitle', null]) assert.equal(isDownloadOnlyPreview(kind), false);
+    for (const kind of ['video', 'font', 'binary']) assert.equal(isDownloadOnlyPreview(kind), true);
+    for (const kind of ['audio', 'archive', 'pdf', 'image', 'html', 'markdown', 'text', 'subtitle', null]) assert.equal(isDownloadOnlyPreview(kind), false);
   });
 
-  it('opens audio and download-only kinds in the file viewer, not the diff', () => {
-    for (const kind of ['audio', 'video', 'font', 'pdf', 'binary']) assert.equal(opensInFileViewer(kind), true);
+  it('opens archives, audio and download-only kinds in the file viewer, not the diff', () => {
+    for (const kind of ['archive', 'audio', 'video', 'font', 'pdf', 'binary']) assert.equal(opensInFileViewer(kind), true);
     // Subtitles are a normal preview: a GitChanges single-click still shows the text diff.
-    for (const kind of ['archive', 'image', 'html', 'markdown', 'text', 'subtitle', null]) assert.equal(opensInFileViewer(kind), false);
+    for (const kind of ['image', 'html', 'markdown', 'text', 'subtitle', null]) assert.equal(opensInFileViewer(kind), false);
   });
 
   it('keeps image classification aligned with preview routing', () => {

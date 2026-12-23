@@ -7,6 +7,7 @@ import {
   buildBracketPasteSubmitChunks,
 } from "@cxv/core/ptyChunkBuilder";
 import { rememberDingTalkImSender } from './dingtalk-im-senders.js';
+import { readLastInbound, replyTarget, writeLastInbound } from './dingtalk-im-last-inbound.js';
 import defaultAdapter from "../adapters/dingtalk-adapter.js";
 
 export const MAX_DINGTALK_INPUT_BYTES = 8 * 1024;
@@ -140,7 +141,13 @@ export function createDingTalkImBridge({
   let running = false;
   let starting = null;
   let lastError = null;
+  // Replacing only the transport must not invalidate an active turn or the dedup queue.
+  let transport = 0;
+  let poll = null;
+  let heal = null;
   let active = null;
+  let lastTarget = null;
+  let lastSenderName = null;
   let drainRetry = null;
   function clearDrainRetry() { if (drainRetry) clearTimeout(drainRetry); drainRetry = null; }
   const queue = [];
@@ -305,53 +312,130 @@ export function createDingTalkImBridge({
     arm(queue.shift(), context);
   }
 
-  function onInbound(inbound, raw, inboundGeneration) {
-    if (!running || inboundGeneration !== generation || !inbound) return;
-    adapter.ack?.(raw, client);
-    if (!remember(inbound.messageId)) return;
-    if (config.allowStaffIds.length > 0 && !config.allowStaffIds.includes(inbound.senderStaffId)) return;
+  function onInbound(inbound, raw, inboundGeneration, manual = false) {
+    if (!running || inboundGeneration !== generation || !inbound) return 'not_running';
+    if (!manual) adapter.ack?.(raw, client);
+    if (!remember(inbound.messageId)) return 'rejected';
+    if (config.allowStaffIds.length > 0 && !config.allowStaffIds.includes(inbound.senderStaffId)) return 'rejected';
     const text = sanitizeDingTalkInput(inbound.text);
     if (!text || Buffer.byteLength(text, 'utf8') > MAX_DINGTALK_INPUT_BYTES) {
-      if (text) void safeSend(inbound.target, `消息过长，最多 ${MAX_DINGTALK_INPUT_BYTES} 字节。`);
-      return;
+      if (text && !manual) void safeSend(inbound.target, `消息过长，最多 ${MAX_DINGTALK_INPUT_BYTES} 字节。`);
+      return text ? 'too_long' : 'empty';
     }
     if (queue.length >= Math.max(1, Math.min(MAX_DINGTALK_QUEUE, maxQueue))) {
-      void safeSend(inbound.target, 'CX Viewer 请求队列已满，请稍后重试。');
-      return;
+      if (!manual) void safeSend(inbound.target, 'CX Viewer 请求队列已满，请稍后重试。');
+      return 'queue_full';
+    }
+    // Only accepted messages can change the recipient for future manual sends.
+    if (!manual) {
+      lastTarget = replyTarget(inbound.target);
+      lastSenderName = inbound.senderName;
+      if (lastTarget) writeLastInbound(config.appKey, lastTarget);
     }
     queue.push({ target: inbound.target, text, messageId: inbound.messageId, senderName: inbound.senderName });
     drain();
+    return null;
+  }
+
+  function injectManual(text, override = null) {
+    if (!running || connectionState() !== 'connected') return { ok: false, error: 'not_running' };
+    const target = override ? replyTarget(override) : lastTarget || readLastInbound(config.appKey);
+    if (!target) return { ok: false, error: override ? 'bad_override' : 'no_target' };
+    // A self-check cannot impersonate a different app or create a new unrestricted recipient.
+    if (override && (target.robotCode !== config.appKey || target.conversationType !== '1'
+        || !config.allowStaffIds.includes(target.senderStaffId))) return { ok: false, error: 'rejected' };
+    const msgId = 'manual-' + randomBytes(18).toString('base64url');
+    const error = onInbound({
+      messageId: msgId, text, target, senderStaffId: target.senderStaffId,
+      senderName: override ? null : lastSenderName,
+    }, null, generation, true);
+    return error ? { ok: false, error } : { ok: true, msgId };
+  }
+
+  function connectionState() {
+    if (!running) return 'disconnected';
+    if (!client) return 'reconnecting';
+    try { return adapter.connectionState?.(client) || 'connected'; }
+    catch { return 'reconnecting'; }
+  }
+
+  async function openStream(epoch) {
+    const id = ++transport;
+    const next = await adapter.connect(config, {
+      onInbound(inbound, raw) {
+        if (id === transport && client) onInbound(inbound, raw, epoch);
+      },
+    });
+    if (epoch !== generation || id !== transport) {
+      await adapter.disconnect(next);
+      return false;
+    }
+    client = next;
+    lastError = null;
+    return true;
+  }
+
+  async function probe(epoch) {
+    const h = heal;
+    if (epoch !== generation || !running || h.busy) return;
+    if (connectionState() === 'connected') {
+      h.failed = 0;
+      if (++h.healthy >= 24) {
+        h.attempts = h.cooldown = 0;
+        h.exhausted = false;
+      }
+      return;
+    }
+    h.healthy = 0;
+    if (h.cooldown > 0) { h.cooldown--; return; }
+    if (++h.failed < 6) return;
+    const backoff = [2, 6, 12];
+    if (h.attempts >= backoff.length) { h.exhausted = true; return; }
+    h.busy = true;
+    h.failed = 0;
+    h.cooldown = backoff[h.attempts++];
+    const old = client;
+    client = null;
+    transport++;
+    try {
+      if (old) await adapter.disconnect(old);
+      if (epoch === generation) await openStream(epoch);
+    } catch {
+      if (epoch === generation) lastError = 'DingTalk reconnect failed';
+    } finally { h.busy = false; }
   }
 
   async function start() {
     if (running) return true;
     if (starting) return starting;
-    const nextGeneration = ++generation;
+    const epoch = ++generation;
     starting = (async () => {
-      const nextConfig = validateDingTalkBridgeConfig(getConfig());
-      const nextClient = await adapter.connect(nextConfig, {
-        onInbound: (inbound, raw) => onInbound(inbound, raw, nextGeneration),
-      });
-      if (nextGeneration !== generation) {
-        await adapter.disconnect(nextClient);
-        return false;
+      config = validateDingTalkBridgeConfig(getConfig());
+      heal = { busy: false, attempts: 0, exhausted: false, failed: 0, healthy: 0, cooldown: 0 };
+      try { await openStream(epoch); }
+      catch {
+        if (epoch === generation) lastError = 'DingTalk bridge failed to start';
       }
-      config = nextConfig;
-      client = nextClient;
+      if (epoch !== generation) return false;
       running = true;
-      lastError = null;
-      return true;
+      poll = setInterval(() => { void probe(epoch); }, 5000);
+      poll.unref?.();
+      return !!client;
     })().catch(() => {
-      // Do not retain raw SDK errors: some connection libraries include request options.
-      lastError = 'DingTalk bridge failed to start';
+      if (epoch === generation) lastError = 'DingTalk bridge failed to start';
       return false;
-    }).finally(() => { starting = null; });
+    }).finally(() => { if (epoch === generation) starting = null; });
     return starting;
   }
 
   async function stop() {
     generation++;
+    transport++;
     running = false;
+    starting = null;
+    clearInterval(poll);
+    poll = heal = null;
+    lastTarget = lastSenderName = null;
     clearDrainRetry();
     queue.length = 0;
     if (active) {
@@ -429,13 +513,15 @@ export function createDingTalkImBridge({
     start,
     stop,
     reload,
+    injectManual,
     notifyLogV2Commit,
     notifyAgentMessageDelta,
     notifyTurnTerminal,
     testConnection: (candidate = getConfig()) => adapter.testConnection(validateDingTalkBridgeConfig(candidate)),
     getStatus: () => Object.freeze({
       running,
-      connectionState: running ? adapter.connectionState?.(client) || 'connected' : 'disconnected',
+      connectionState: connectionState(),
+      selfHeal: { attempts: heal?.attempts || 0, exhausted: !!heal?.exhausted },
       queued: queue.length,
       pending: !!active,
       lastError,

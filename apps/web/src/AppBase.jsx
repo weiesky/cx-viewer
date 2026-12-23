@@ -899,8 +899,15 @@ class AppBase extends React.Component {
     // 全局键盘缩放监听(Cmd/Ctrl +/-/0)仅 Electron 注册——驱动原生 setZoomFactor 并与下拉同步。
     // 纯浏览器**不**注册,把 Cmd/Ctrl +/- 交还浏览器原生缩放(不拦截)。unmount 时按同一 ref 卸载。
     if (hasNativeZoom) window.addEventListener('keydown', this._onScaleKeydown);
+    // 拖拽被 Esc/失焦取消时 dragleave/drop 都不会触发，用 dragend/drop 兜底清掉
+    // 分区遮罩与全屏 overlay（FileExplorer 有同款兜底）；否则遮罩会卡到下一次拖拽。
+    // The drop reset runs in the capture phase: some controls inside the chat
+    // zone (e.g. ArchivePreview's 5px tree sash) stopPropagation() the drop to
+    // refuse an upload, which would also swallow a bubble-phase document
+    // listener and leave the zone mask stranded. Capture runs before the
+    // target's stopPropagation, so the reset still fires.
     document.addEventListener('dragend', this._resetDragFeedback);
-    document.addEventListener('drop', this._resetDragFeedback);
+    document.addEventListener('drop', this._resetDragFeedback, true);
     // codex-settings / preferences fetch 由 SettingsProvider 集中触发;
     // 这里仅订阅其 Promise,把字段同步到本地 state(沿用现有 13+ 个 setState 消费链路)。
     this.context._codexSettingsReady.then(data => {
@@ -1095,7 +1102,7 @@ class AppBase extends React.Component {
   componentWillUnmount() {
     window.removeEventListener('keydown', this._onScaleKeydown);
     document.removeEventListener('dragend', this._resetDragFeedback);
-    document.removeEventListener('drop', this._resetDragFeedback);
+    document.removeEventListener('drop', this._resetDragFeedback, true);
     if (Array.isArray(this._tabBridgeDisposers)) {
       for (const off of this._tabBridgeDisposers) {
         try { off(); } catch {}
@@ -3317,7 +3324,7 @@ class AppBase extends React.Component {
   }
 
   renderWorkspaces() {
-    return (this.state.sdkMode || this.state.ptyMode) ? <SdkWorkspaceTabs sdkMode={this.state.sdkMode} onResumeSession={this.handleResumeSession} onNewProject={() => this.setState({ newProjectOpen: true })} onResumed={data => this.handleSdkSessionResumed(data, true)} /> : null;
+    return (this.state.sdkMode || this.state.ptyMode) ? <SdkWorkspaceTabs projectName={this.state.projectName} sdkMode={this.state.sdkMode} onResumeSession={this.handleResumeSession} onNewProject={() => this.setState({ newProjectOpen: true })} onResumed={data => this.handleSdkSessionResumed(data, true)} /> : null;
   }
 
   /** Ant Design 主题配置 (dark/light)

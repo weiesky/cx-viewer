@@ -1,5 +1,43 @@
 import { randomUUID } from 'node:crypto';
 
+// dingtalk-stream@2.1.5 arms a NEW 8s heartbeat interval on every socket 'open' without
+// clearing the previous one; the leaked intervals share isAlive/socket, collide, and call
+// ping() on CONNECTING sockets — ws throws synchronously there and the uncaught throw used
+// to kill the whole worker process. keepAlive:false removes that path entirely; instead the
+// adapter pings the current socket itself (driven by the bridge poll,
+// so no extra timer exists) and treats any pong / inbound application frame as aliveness.
+// The DingTalk protocol has no server-frame cadence guarantee, hence the ACTIVE ping.
+const livenessTiming = { pingMs: 20_000, staleMs: 50_000, maxSwaps: 3, swapWindowMs: 30_000 };
+const liveness = new WeakMap(); // client → { sock, lastAliveAt, lastPingAt, swaps, firstSwapAt, churned }
+function livenessState(client, now) {
+  let st = liveness.get(client);
+  if (!st) { st = { sock: null, lastAliveAt: now, lastPingAt: 0, swaps: 0, firstSwapAt: 0, churned: false }; liveness.set(client, st); }
+  return st;
+}
+function trackClientLiveness(client) {
+  const now = Date.now();
+  const st = livenessState(client, now);
+  st.lastAliveAt = now;
+  // Every application frame (SYSTEM ping/KEEPALIVE/EVENT/CALLBACK) routes through onDownStream.
+  const origDown = client.onDownStream;
+  if (typeof origDown === 'function') {
+    client.onDownStream = function wrappedDownStream(data) {
+      st.lastAliveAt = Date.now();
+      return origDown.call(this, data);
+    };
+  }
+}
+
+async function closeStream(client) {
+  if (!client) return;
+  // Also neutralize timers that already captured connect.bind(client) in the SDK.
+  try { if (client.config) client.config.autoReconnect = false; } catch {}
+  try { client.connect = client._connect = async () => {}; } catch {}
+  try { await withTimeout(Promise.resolve(client.disconnect?.()), 5000); } catch {}
+  try { if (client.socket?.readyState !== 3) client.socket?.terminate?.(); } catch {}
+  liveness.delete(client);
+}
+
 const TOKEN_URL = 'https://api.dingtalk.com/v1.0/oauth2/accessToken';
 const GROUP_SEND_URL = 'https://api.dingtalk.com/v1.0/robot/groupMessages/send';
 const OTO_SEND_URL = 'https://api.dingtalk.com/v1.0/robot/oToMessages/batchSend';
@@ -218,24 +256,29 @@ export function createDingTalkAdapter({
       let client;
       let topic = '__cxv_test__';
       if (factory) {
-        client = await factory({ clientId: config.appKey, clientSecret: config.appSecret, keepAlive: true });
+        client = await factory({ clientId: config.appKey, clientSecret: config.appSecret, keepAlive: false });
       } else {
         const importer = streamImporter || testStreamImporter || (() => import('dingtalk-stream'));
         const imported = await importer();
         const DWClient = imported?.DWClient || imported?.default?.DWClient;
         topic = imported?.TOPIC_ROBOT || imported?.default?.TOPIC_ROBOT;
         if (typeof DWClient !== 'function' || !topic) throw new Error('Invalid dingtalk-stream module');
-        client = new DWClient({ clientId: config.appKey, clientSecret: config.appSecret, keepAlive: true });
+        client = new DWClient({ clientId: config.appKey, clientSecret: config.appSecret, keepAlive: false });
       }
       if (!client || typeof client.registerCallbackListener !== 'function') {
         throw new Error('DingTalk Stream client cannot register callbacks');
       }
       if (client.config && typeof client.config === 'object') client.config.autoReconnect = false;
       client.registerCallbackListener(topic, (raw) => onInbound(parseInbound(raw), raw));
-      await withTimeout(Promise.resolve(client.connect?.()));
-      if (client.connected !== true) {
-        await client.disconnect?.();
-        throw Object.assign(new Error('DingTalk Stream connection failed'), { code: 'DINGTALK_STREAM_CONNECT_FAILED' });
+      trackClientLiveness(client);
+      try {
+        await withTimeout(Promise.resolve(client.connect?.()));
+        if (client.connected !== true) {
+          throw Object.assign(new Error('DingTalk Stream connection failed'), { code: 'DINGTALK_STREAM_CONNECT_FAILED' });
+        }
+      } catch (error) {
+        await closeStream(client);
+        throw error;
       }
       return client;
     },
@@ -258,12 +301,36 @@ export function createDingTalkAdapter({
 
     async disconnect(client) {
       tokenCache = null;
-      try { await client?.disconnect?.(); } catch {}
+      await closeStream(client);
     },
 
     connectionState(client) {
       if (!client || client.userDisconnect) return 'disconnected';
-      return client.connected ? 'connected' : 'reconnecting';
+      if (!client.connected) return 'reconnecting';
+      const now = Date.now();
+      const st = livenessState(client, now);
+      const s = client.socket;
+      if (s && s !== st.sock) {
+        if (now - st.firstSwapAt > livenessTiming.swapWindowMs) {
+          st.firstSwapAt = now;
+          st.swaps = 0;
+        }
+        st.sock = s;
+        st.lastSwapAt = now;
+        st.lastAliveAt = now;
+        st.lastPingAt = 0;
+        if (++st.swaps > livenessTiming.maxSwaps) st.churned = true;
+        s.on?.('pong', () => { if (st.sock === s) st.lastAliveAt = Date.now(); });
+      }
+      if (s && s.readyState !== 1) return 'reconnecting';
+      if (s && now - st.lastPingAt >= livenessTiming.pingMs) {
+        st.lastPingAt = now;
+        try { s.ping(); } catch { return 'reconnecting'; }
+      }
+      // A stream of short-lived sockets must not keep resetting the failure counter.
+      if (st.churned && now - st.lastSwapAt < livenessTiming.swapWindowMs) return 'reconnecting';
+      st.churned = false;
+      return now - st.lastAliveAt > livenessTiming.staleMs ? 'reconnecting' : 'connected';
     },
 
     async sendText(config, target, text) {

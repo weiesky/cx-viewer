@@ -1,6 +1,6 @@
 {
   "name": "cx-viewer",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "description": "Codex Logger visualization management tool",
   "license": "MIT",
   "main": "server.js",
@@ -88,6 +88,7 @@
     "smol-toml": "1.9.1",
     "undici": "^7.22.0",
     "ws": "^8.19.0",
+    "yauzl": "^3.4.0",
     "@cxv/core": "0.0.0"
   },
   "packageManager": "pnpm@10.34.9",

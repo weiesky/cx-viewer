@@ -423,7 +423,7 @@ export function extractDisplayText(str, { archivePreview = false } = {}) {
  * 从 user message 的 content 数组中分类提取各类文本块。
  * @param {Array} content — message.content 数组
  * @returns {{ commands: string[], textBlocks: Array, skillBlocks: Array, teammateBlocks: Array, taskNotificationBlocks: Array }}
- *   commands              — 提取到的 slash command 名称（如 "/clear"）
+ *   commands              — 提取到的 slash command 及其参数（如 "/review fix"）
  *   textBlocks            — 过滤后的普通用户文本块（不含系统文本、command 块、skill 块）
  *   skillBlocks           — skill 加载的文本块
  *   teammateBlocks        — teammate-message 解析块
@@ -523,16 +523,21 @@ export function classifyUserContent(content) {
 
   const hasCommand = content.some(b => b.type === 'text' && /<command-message>/i.test(b.text || ''));
 
-  // 提取 slash command 名称
+  // 参数只取自同一命令块，保留换行和尖括号。
   const commands = [];
   if (hasCommand) {
     for (const b of content) {
       if (b.type !== 'text') continue;
-      const m = (b.text || '').match(/<command-name>\s*([^<]*)<\/command-name>/i);
-      if (m) {
-        const cmd = m[1].trim();
-        commands.push(cmd.startsWith('/') ? cmd : `/${cmd}`);
-      }
+      const blockText = b.text || '';
+      const m = blockText.match(/<command-name>\s*([^<]*)<\/command-name>/i);
+      if (!m) continue;
+      const cmd = m[1].trim();
+      const name = cmd.startsWith('/') ? cmd : `/${cmd}`;
+      // [\s\S]*? (not [^<]*) so args may contain "<" (e.g. "a < b", JSX/HTML);
+      // args end at the first </command-args> (a literal closing tag inside args is not supported).
+      const argsMatch = blockText.match(/<command-args>([\s\S]*?)<\/command-args>/i);
+      const args = argsMatch ? argsMatch[1].trim() : '';
+      commands.push(args ? `${name} ${args}` : name);
     }
   }
 

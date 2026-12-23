@@ -75,3 +75,14 @@ test('auth refresh rejects stale responses and distinguishes access denial from 
   assert.match(source, /loadStatus: 'error'/);
   assert.doesNotMatch(source, /makeAuthState\(\{ enabled: true/);
 });
+
+test('web tab styling follows the mounted strip without inspecting editor descendants', () => {
+  const tabs = readFileSync(new URL('../src/components/dashboard/SdkWorkspaceTabs.jsx', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../src/App.module.css', import.meta.url), 'utf8');
+  assert.match(tabs, /closest\('\[data-workspace-root\]'\)/);
+  assert.ok(tabs.includes("root.setAttribute('data-web-tabs', '')"));
+  assert.ok(tabs.includes("return () => root.removeAttribute('data-web-tabs')"));
+  assert.match(css, /\.layout\[data-web-tabs\]/);
+  assert.match(css, /\.layout\[data-electron-tab\]/);
+  assert.doesNotMatch(css, /\.layout:has\(/);
+});

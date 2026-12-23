@@ -16,6 +16,7 @@ import { homedir, platform, networkInterfaces } from 'node:os';
 import { execFile, exec, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import { Worker } from 'node:worker_threads';
+import { extractArchive } from './lib/archive-extract.js';
 import { isPathContained, readFileContent, writeFileContent, resolveFilePath, renameSyncWithRetry, ERROR_STATUS_MAP } from './lib/file-api.js';
 import { assertPublicFilePath, isPublicFilePath } from './lib/credential-file-policy.js';
 import { execWithStdin } from './lib/exec-with-stdin.js';
@@ -1121,6 +1122,7 @@ let _workspaceCodexArgs = [];
 let _workspaceCodexPath = null;
 let _workspaceIsNpmVersion = false;
 let _workspaceLaunched = false; // 工作区是否已经启动了会话
+let _dingtalkSupervisor = null;
 let _dingtalkImBridge = null;
 let _dingtalkImLock = null;
 let _dingtalkRuntimeContextProvider = null;
@@ -1170,7 +1172,8 @@ export async function initPostLaunch() {
     notifyStatsWorker();
     startStreamingStatusTimer();
     try {
-      const { reconcileDingTalkImProcess } = await import("./lib/im/dingtalk-im-process-manager.js");
+      const { reconcileDingTalkImProcess, startDingTalkSupervisor } = await import("./lib/im/dingtalk-im-process-manager.js");
+      if (!_viewerStopping) _dingtalkSupervisor ??= startDingTalkSupervisor();
       await reconcileDingTalkImProcess();
     } catch (error) {
       console.warn('[CX Viewer] DingTalk IM worker reconciliation failed:', error?.message || error);
@@ -1210,7 +1213,7 @@ export async function initPostLaunch() {
   appServerMod.setAppServerTurnTerminalListener((event) => _dingtalkImBridge?.notifyTurnTerminal(event));
   appServerMod.setAppServerAgentMessageDeltaListener((event) => _dingtalkImBridge?.notifyAgentMessageDelta(event));
   const connected = await _dingtalkImBridge.start();
-  if (!connected) {
+  if (!connected && !_dingtalkImBridge.getStatus().running) {
     lockMod.updateDingTalkImLock(_dingtalkImLock, {
       ready: false, connected: false, connectionState: 'failed', lastError: 'DingTalk bridge failed to start',
     });
@@ -1219,9 +1222,9 @@ export async function initPostLaunch() {
   lockMod.updateDingTalkImLock(_dingtalkImLock, {
     port: actualPort,
     ready: true,
-    connected: true,
+    connected,
     connectionState: _dingtalkImBridge.getStatus().connectionState,
-    lastError: null,
+    lastError: _dingtalkImBridge.getStatus().lastError,
   });
 }
 
@@ -1720,6 +1723,10 @@ function notifyStatsWorker(projectName = getActiveProjectContext().projectId) {
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.wasm': 'application/wasm',
+  '.bcmap': 'application/octet-stream',
+  '.pfb': 'application/octet-stream',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml',
@@ -4045,6 +4052,20 @@ async function handleViewerRequest(req, res) {
         res.end(JSON.stringify({ error: err.message }));
       }
     });
+    return;
+  }
+
+  if (url === '/api/extract-archive' && method === 'POST') {
+    try {
+      const body = await readStrictUtf8JsonBody(req, MAX_POST_BODY);
+      if (parsedUrl.searchParams.has('kind') || body?.target) return sendJson(res, 400, { error: 'Invalid target' });
+      const result = await extractArchive(requestProjectDir, body?.path);
+      sendJson(res, 200, { ok: true, ...result });
+    } catch (err) {
+      const status = err.status || ERROR_STATUS_MAP[err.code] || 500;
+      sendJson(res, status, { error: 'Archive extraction failed', code: status >= 500 ? 'EXTRACT_FAILED' : err.code,
+        conflicts: err.conflicts, totalConflicts: err.totalConflicts });
+    }
     return;
   }
 
@@ -6951,6 +6972,8 @@ export function stopViewer({ deadlineAt = Date.now() + SHUTDOWN_DEADLINE_MS } = 
 }
 async function _doStop(deadlineAt) {
   _viewerStopping = true;
+  _dingtalkSupervisor?.stop();
+  _dingtalkSupervisor = null;
   _imLogWatcher?.dispose();
   _imLogWatcher = null;
   try { await pluginRuntime.onServerStopping(); }

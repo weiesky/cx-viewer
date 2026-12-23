@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { createServer } from 'node:http';
 
 import { setLogDir } from '../findcx.js';
 import {
-  acquireDingTalkImLock, getDingTalkImLiveness, readDingTalkImLock,
+  acquireDingTalkImLock, defaultDingTalkImProbe, getDingTalkImLiveness, readDingTalkImLock,
   releaseDingTalkImLock, updateDingTalkImLock, getDingTalkImLockPath,
 } from '../lib/dingtalk-im-lock.js';
 
@@ -38,6 +39,26 @@ test('liveness requires a matching authenticated readiness probe', async () => {
   assert.equal(ready.state, 'ready');
   assert.equal(ready.connected, true);
   releaseDingTalkImLock(acquired.lock);
+});
+
+test('broken, oversized and trickling probes settle and leave the next probe usable', { timeout: 4000 }, async t => {
+  const { lock } = acquireDingTalkImLock({ isAlive: () => false });
+  let mode;
+  const server = createServer((req, res) => {
+    if (mode === 'truncated') res.writeHead(200, { 'Content-Length': 100 }).end('{');
+    if (mode === 'oversized') res.end(' '.repeat(65537));
+    if (mode === 'slow') {
+      const timer = setInterval(() => res.write(' '), 10);
+      res.on('close', () => clearInterval(timer));
+    }
+    if (mode === 'ok') res.end(JSON.stringify({ platform: 'dingtalk', pid: lock.pid, bootId: lock.bootId, ready: true }));
+  });
+  t.after(() => { server.close(); server.closeAllConnections(); releaseDingTalkImLock(lock); });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const probe = timeoutMs => defaultDingTalkImProbe({ ...lock, port: server.address().port }, { timeoutMs });
+  for (mode of ['truncated', 'oversized', 'slow']) assert.equal(await probe(150), null, mode);
+  mode = 'ok';
+  assert.equal((await probe(1500))?.ready, true);
 });
 
 test('an unreadable lock is protected during boot then becomes reclaimable', async () => {

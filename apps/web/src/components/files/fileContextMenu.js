@@ -17,9 +17,14 @@ import { t } from '../../i18n.js';
 // Write operations are always offered; the server enforces the write policy
 // (isWriteAllowed) and rejects what the location may not mutate, so no client-side
 // gating is needed here.
+export function isZipArchiveName(name) {
+  return String(name || '').toLowerCase().endsWith('.zip');
+}
+
 export function buildFileContextMenuItems({
   isDir,
   isRemote,
+  name = '',
   scope = 'node',
   isTarget = false,
   allowNewWorkspace = false,
@@ -55,6 +60,7 @@ export function buildFileContextMenuItems({
   return [
     { key: 'reveal', label: t('ui.contextMenu.revealInExplorer') },
     { key: 'copyPath', label: t('ui.contextMenu.copyFilePath') },
+    ...(!isTarget && isZipArchiveName(name) ? [{ key: 'extractArchive', label: t('ui.contextMenu.extractArchive') }] : []),
     // attach/insert-to-chat only make sense where a chat can receive the file —
     // the AGENTS.md/skill browser modal (isTarget) wires no such callback, so
     // showing them would be dead menu items. Omitted there.

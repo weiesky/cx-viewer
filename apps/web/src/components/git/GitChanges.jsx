@@ -433,7 +433,7 @@ export default function GitChanges({ style, onClose, onFileClick, onOpenFile, on
   const totalInsertionsCapped = !!repos?.some(r => r.insertionsCapped);
 
   return (
-    <div className={styles.gitChanges} style={style}>
+    <div className={styles.gitChanges} data-workspace-panel style={style}>
       <div className={styles.header}>
         <span className={styles.headerTitle}>
           {t('ui.gitChanges')}

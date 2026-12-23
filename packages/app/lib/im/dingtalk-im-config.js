@@ -354,6 +354,9 @@ function mutateCredentials(updater) {
   return result;
 }
 
+// A supervisor poll must not unlock or decode credentials.
+export function isDingTalkImEnabled() { return readStoredConfig().enabled === true; }
+
 export function loadDingTalkImConfig() { return decodeStoredConfig(readStoredConfig()); }
 
 export function loadDingTalkImState() {

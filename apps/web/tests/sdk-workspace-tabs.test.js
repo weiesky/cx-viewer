@@ -321,8 +321,7 @@ function fixture(t, { blocked = false, component = 'Component', props = {}, memo
     try { tree = (typeof component === 'function' ? component : components[component])({ onResumed() {}, ...props }); }
     finally { dispatcher.current = previous; }
     const element = React.Children.toArray(tree?.props?.children).find(child => child?.type === DndContext);
-    const rows = element ? React.Children.toArray(element.props.children.props.children.props.children)
-      .filter(child => child?.props?.id).map(child => child.props.children) : [];
+    const rows = element ? descendants(element, node => node.props?.['data-sdk-workspace']) : [];
     const tabs = { rows: new Map(rows.map(row => [row.props['data-sdk-workspace'], row])),
       ids: rows.map(row => row.props['data-sdk-workspace']),
       drag: event => element.props.onDragEnd(event) };
@@ -718,12 +717,21 @@ test('click and Enter/Space view the exact workspace; current click is inert; cl
   assert.equal(target.searchParams.get('token'), 'synthetic');
 });
 
-test('one live workspace uses the plain label and independent new-workspace button', async t => {
-  const f = fixture(t); f.live = [session('a')]; f.draw(); await f.tick();
-  assert.deepEqual(f.draw().ids, []);
-  const group = f.tree.props.children[1];
-  assert.equal(group.props.children[0].type, 'span');
-  assert.equal(group.props.children[1].props.children.type, 'button');
+test('the first live workspace keeps its tab and a non-scrolling new-workspace button', async t => {
+  const f = fixture(t, { props: { projectName: 'same' } });
+  f.live = [session('a')];
+  assert.deepEqual(f.draw().ids, [], 'the placeholder has no live identity');
+  assert.equal(descendants(f.tree, node => node.props?.['data-project-tabs']).length, 1);
+  await f.tick();
+  const tabs = f.draw();
+  assert.deepEqual(tabs.ids, ['a']);
+  assert.equal(tabs.rows.get('a').props['aria-current'], 'page');
+  const row = descendants(f.tree, node => node.props?.['data-project-tabs'])[0];
+  assert.equal(row.props.children[1].props.children.type, 'button');
+  f.live = []; await f.timers.get(1)();
+  assert.match(f.navigations.at(-1), /workspaces=1/);
+  f.reload(); await f.tick(); f.draw();
+  assert.equal(descendants(f.tree, node => node.props?.['data-project-tabs']).length, 0);
 });
 
 test('internal tab drags cannot invoke the AppBase file-upload overlay or drop path', t => {
@@ -3464,4 +3472,27 @@ test('exact native compact wins over a same-name skill and never cancels the cur
   assert.equal(prevented, 1); assert.equal(sent.length, 1); assert.equal(sent[0][0], '/compact');
   assert.equal(chat.state.pendingAsk.id, 'keep-this-question');
   assert.equal(chat._inputRef.current.value, '/compact', 'the real send/ack owns draft clearing');
+});
+
+test('extract here is ZIP-only, single-flight and keeps the original workspace', async t => {
+  const f = fixture(t), { message } = require('antd');
+  const keys = options => f.menuItems(options).map(item => item.key);
+  assert.ok(keys({ name: 'a.ZIP' }).includes('extractArchive'));
+  for (const options of [{ name: 'a.tar' }, { name: 'a.zip', isTarget: true }, { name: 'a.zip', isDir: true }]) {
+    assert.ok(!keys(options).includes('extractArchive'));
+  }
+  t.mock.method(message, 'loading', () => () => {});
+  t.mock.method(message, 'success', () => {});
+  const calls = [], changes = [];
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    calls.push([url, JSON.parse(options.body)]);
+    return { ok: true, json: async () => ({ ok: true, files: 1 }) };
+  });
+  const options = { path: 'dir/a.zip', instance: 'a', onFileRenamed: (...args) => changes.push(args) };
+  const handler = f.fileMenu(options);
+  const event = { key: 'extractArchive' };
+  await f.fileMenu({ ...options, target: { kind: 'skill' } })(event);
+  await Promise.all([handler(event), handler(event)]);
+  assert.deepEqual(calls, [['/api/extract-archive?instance=a&token=synthetic', { path: options.path }]]);
+  assert.deepEqual(changes, [[null, null]]);
 });
