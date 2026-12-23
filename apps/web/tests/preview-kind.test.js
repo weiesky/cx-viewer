@@ -31,8 +31,8 @@ describe('shared preview kinds', () => {
   });
 
   it('routes only download-only kinds away from the text editor', () => {
-    for (const kind of ['video', 'font', 'pdf', 'binary']) assert.equal(isDownloadOnlyPreview(kind), true);
-    for (const kind of ['audio', 'archive', 'image', 'html', 'markdown', 'text', 'subtitle', null]) assert.equal(isDownloadOnlyPreview(kind), false);
+    for (const kind of ['video', 'font', 'binary']) assert.equal(isDownloadOnlyPreview(kind), true);
+    for (const kind of ['audio', 'archive', 'pdf', 'image', 'html', 'markdown', 'text', 'subtitle', null]) assert.equal(isDownloadOnlyPreview(kind), false);
   });
 
   it('opens archives, audio and download-only kinds in the file viewer, not the diff', () => {
