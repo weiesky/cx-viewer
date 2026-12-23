@@ -301,6 +301,13 @@ class AppHeader extends React.Component {
     this._pushHeaderModel();
   };
 
+  // The native title bar uses unzoomed window coordinates. Mirror the
+  // navigation rail's breakpoint and convert its width to those units.
+  _nativeRailWidth() {
+    if (this._narrowRail?.matches) return 0;
+    return Math.round(40 * (this.props.displayScale || 100) / 100);
+  }
+
   _buildHeaderModel() {
     const { viewMode, themeColor, terminalVisible, cliMode, isLocalLog, activeProxyId, proxyProfiles } = this.props;
     const chip = getProxyChipView(this.props);
@@ -327,6 +334,8 @@ class AppHeader extends React.Component {
       approval: this._buildApprovalInfo(),
       theme: showThemeBlock ? { mode: themeColor === 'light' ? 'light' : 'dark', title: themeColor === 'light' ? t('ui.themeColor.light') : t('ui.themeColor.dark') } : null,
       terminal: (cliMode && viewMode === 'chat' && !isLocalLog) ? { active: !!terminalVisible, label: t('ui.terminal') } : null,
+      displayScale: this.props.displayScale || 100,
+      railWidth: this._nativeRailWidth(),
       viewMode: { mode: viewMode, label: viewMode === 'raw' ? t('ui.chatMode') : t('ui.rawMode') },
       im,
       pins,
@@ -347,6 +356,9 @@ class AppHeader extends React.Component {
 
   _setupHeaderBridge() {
     if (!this._isElectronTab()) return;
+    this._narrowRail = window.matchMedia('(max-width: 768px)');
+    this._onRailChange = () => this._pushHeaderModel();
+    this._narrowRail.addEventListener('change', this._onRailChange);
     if (this._headerActionDispose) { try { this._headerActionDispose(); } catch {} this._headerActionDispose = null; }
     try {
       this._headerActionDispose = window.tabBridge.onHeaderAction((payload) => this._handleHeaderAction(payload));
@@ -838,6 +850,7 @@ class AppHeader extends React.Component {
   }
 
   componentWillUnmount() {
+    this._narrowRail?.removeEventListener('change', this._onRailChange);
     if (this._headerActionDispose) { try { this._headerActionDispose(); } catch {} this._headerActionDispose = null; }
     document.removeEventListener('mousedown', this._onQrOutsidePointer);
     document.removeEventListener('keydown', this._onQrKeyDown);
@@ -1355,7 +1368,7 @@ class AppHeader extends React.Component {
               placement="bottomLeft"
               getPopupContainer={() => document.body}
             >
-              <span aria-hidden="true" style={{ position: 'fixed', top: 4, left: 74, width: 1, height: 1, pointerEvents: 'none' }} />
+              <span aria-hidden="true" style={{ position: 'fixed', top: 4, left: Math.max(0, (this._nativeRailWidth() || 40) / 2 - 16) / this._displayZoom(), width: 1, height: 1, pointerEvents: 'none' }} />
             </Dropdown>
           )}
           {/* win32 自定义标题栏的 File/Edit/View/Window 下拉:按钮在 tab bar(50px view 放不下下拉),
