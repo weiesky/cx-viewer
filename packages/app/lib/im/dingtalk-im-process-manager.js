@@ -98,8 +98,11 @@ export async function stopDingTalkImProcess(opts = {}) {
     clearDeadDingTalkImLock({ isAlive: alive });
     return { stopped: true, alreadyDead: true };
   }
-  const live = await getDingTalkImLiveness(opts);
+  const live = await getDingTalkImLiveness({ ...opts, timeoutMs: opts.probeTimeoutMs ?? opts.timeoutMs });
   if (live.lock?.bootId !== lock.bootId) return { stopped: false, reason: 'worker-changed' };
+  if (opts.expectedReason && restartReason(live) !== opts.expectedReason) {
+    return { stopped: false, reason: 'worker-state-changed' };
+  }
   const capabilityVerified = live.state === 'ready'
     || (live.state === 'booting' && Number.isInteger(lock.port));
   if (!capabilityVerified) {
@@ -192,7 +195,7 @@ async function reconcile(opts) {
   if (!config.enabled) return { action: 'none', state: live.state };
   validateDingTalkImConfig(config, { requireEnabled: true });
   if (live.state === 'hung') {
-    const stopped = await stopDingTalkImProcess({ ...opts, expectedBootId: live.lock?.bootId });
+    const stopped = await stopDingTalkImProcess({ ...opts, expectedBootId: live.lock?.bootId, expectedReason: 'hung' });
     if (!stopped.stopped) return { action: 'none', state: live.state, reason: stopped.reason };
     return { action: 'restarted', ...spawnDingTalkImProcess({ ...opts, config }) };
   }
@@ -222,7 +225,8 @@ function restartReason(live) {
 export function startDingTalkSupervisor(opts = {}) {
   const enabled = opts.enabled || isDingTalkImEnabled;
   const now = opts.now || Date.now;
-  const probe = () => getDingTalkImLiveness({ ...opts, timeoutMs: 3000 });
+  const probeTimeoutMs = 3000;
+  const probe = () => getDingTalkImLiveness({ ...opts, timeoutMs: probeTimeoutMs });
   let stopped = false, probing = false;
   let previous = null, consecutive = 0, healthy = 0, restarts = 0, cooldownUntil = 0;
   const active = () => !stopped && managed && enabled();
@@ -245,7 +249,9 @@ export function startDingTalkSupervisor(opts = {}) {
         if (!config.enabled) return;
         validateDingTalkImConfig(config, { requireEnabled: true });
         if (reason !== 'dead') {
-          const result = await stopDingTalkImProcess({ ...opts, expectedBootId: current.lock?.bootId });
+          const result = await stopDingTalkImProcess({
+            ...opts, expectedBootId: current.lock?.bootId, expectedReason: reason, probeTimeoutMs,
+          });
           if (!result.stopped) return;
         } else clearDeadDingTalkImLock(opts);
         // Re-read persisted user intent after any waits, including a stop in another viewer.

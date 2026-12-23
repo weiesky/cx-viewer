@@ -142,7 +142,7 @@ test('supervisor rechecks exhaustion before signalling a worker and stands down 
   let probes = 0, killed = 0, started = 0;
   const supervisor = startDingTalkSupervisor({
     enabled: () => true, loadConfig: () => validConfig, isAlive: () => true,
-    probe: async () => ({ ready: true, connected: ++probes === 2, restartRecommended: true }),
+    probe: async () => ({ ready: true, connected: [2, 5].includes(++probes), restartRecommended: true }),
     killImpl() { killed++; releaseDingTalkImLock(lock); },
     spawnImpl() { started++; return { pid: 9999 }; }, pollIntervalMs: 1,
   });
@@ -150,6 +150,8 @@ test('supervisor rechecks exhaustion before signalling a worker and stands down 
   t.after(() => { supervisor.stop(); setDingTalkManaged(false); releaseDingTalkImLock(lock); });
   await supervisor.tick();
   assert.equal(killed, 0);
+  await supervisor.tick();
+  assert.equal(killed, 0, 'recovered on the final probe inside stop');
   assert.equal(await supervisor.tick(), 'exhausted');
   assert.equal(killed, 1);
   assert.equal(started, 1);
