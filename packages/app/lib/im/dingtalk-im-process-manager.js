@@ -4,7 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
-  ensureDingTalkPrivateDirectory, getDingTalkImWorkerDir, loadDingTalkImConfig, validateDingTalkImConfig,
+  ensureDingTalkPrivateDirectory, getDingTalkImWorkerDir, isDingTalkImEnabled, loadDingTalkImConfig, validateDingTalkImConfig,
 } from './dingtalk-im-config.js';
 import {
   clearDeadDingTalkImLock, getDingTalkImLiveness, isProcessAlive, readDingTalkImLock,
@@ -92,12 +92,14 @@ function defaultKill(pid, signal) {
 
 export async function stopDingTalkImProcess(opts = {}) {
   const lock = readDingTalkImLock();
+  if (opts.expectedBootId && lock?.bootId !== opts.expectedBootId) return { stopped: false, reason: 'worker-changed' };
   const alive = opts.isAlive || isProcessAlive;
   if (!lock || !alive(lock.pid)) {
     clearDeadDingTalkImLock({ isAlive: alive });
     return { stopped: true, alreadyDead: true };
   }
   const live = await getDingTalkImLiveness(opts);
+  if (live.lock?.bootId !== lock.bootId) return { stopped: false, reason: 'worker-changed' };
   const capabilityVerified = live.state === 'ready'
     || (live.state === 'booting' && Number.isInteger(lock.port));
   if (!capabilityVerified) {
@@ -117,6 +119,7 @@ export async function stopDingTalkImProcess(opts = {}) {
       return { stopped: true, stale: true, reason: 'identity-mismatch' };
     }
   }
+  if (readDingTalkImLock()?.bootId !== lock.bootId) return { stopped: false, reason: 'worker-changed' };
   const kill = opts.killImpl || defaultKill;
   kill(lock.pid, 'SIGTERM');
   const deadline = Date.now() + (opts.timeoutMs ?? 8000);
@@ -149,6 +152,7 @@ export async function getDingTalkImProcessStatus(opts = {}) {
     connected: live.state === 'ready' && live.connected === true,
     connectionState: live.connectionState || 'disconnected',
     lastError: live.lastError ?? null,
+    restartRecommended: live.restartRecommended === true,
     pid: live.lock?.pid ?? null,
     port: live.lock?.port ?? null,
     bootId: live.lock?.bootId ?? null,
@@ -177,17 +181,85 @@ export async function waitForDingTalkImReady(opts = {}) {
   });
 }
 
-export async function reconcileDingTalkImProcess(opts = {}) {
+export function reconcileDingTalkImProcess(opts = {}) {
+  return serializeDingTalkLifecycle(() => reconcile(opts));
+}
+
+async function reconcile(opts) {
   const config = loadDingTalkImConfig();
   const live = await getDingTalkImLiveness(opts);
+  setDingTalkManaged(config.enabled);
   if (!config.enabled) return { action: 'none', state: live.state };
   validateDingTalkImConfig(config, { requireEnabled: true });
   if (live.state === 'hung') {
-    const stopped = await stopDingTalkImProcess(opts);
+    const stopped = await stopDingTalkImProcess({ ...opts, expectedBootId: live.lock?.bootId });
     if (!stopped.stopped) return { action: 'none', state: live.state, reason: stopped.reason };
     return { action: 'restarted', ...spawnDingTalkImProcess({ ...opts, config }) };
   }
   if (live.state !== 'dead') return { action: 'none', state: live.state };
   clearDeadDingTalkImLock(opts);
   return { action: 'spawned', ...spawnDingTalkImProcess({ ...opts, config }) };
+}
+
+// UI commands and recovery share one operation queue. A status read never changes ownership.
+let lifecycle = Promise.resolve();
+let operations = 0;
+let managed = false;
+export function setDingTalkManaged(value) { managed = value === true; }
+export function serializeDingTalkLifecycle(operation) {
+  operations++;
+  const next = lifecycle.then(operation).finally(() => { operations--; });
+  lifecycle = next.catch(() => {});
+  return next;
+}
+
+function restartReason(live) {
+  if (live.state === 'dead' || live.state === 'hung') return live.state;
+  if (live.state === 'ready' && !live.connected && live.restartRecommended) return 'exhausted';
+  return null;
+}
+
+export function startDingTalkSupervisor(opts = {}) {
+  const enabled = opts.enabled || isDingTalkImEnabled;
+  const now = opts.now || Date.now;
+  const probe = () => getDingTalkImLiveness({ ...opts, timeoutMs: 3000 });
+  let stopped = false, probing = false;
+  let previous = null, consecutive = 0, healthy = 0, restarts = 0, cooldownUntil = 0;
+  const active = () => !stopped && managed && enabled();
+  async function tick() {
+    if (operations || probing || !active()) return;
+    probing = true;
+    try {
+      const live = await probe();
+      const reason = restartReason(live);
+      healthy = live.connected && !live.restartRecommended ? healthy + 1 : 0;
+      if (healthy >= 4) restarts = cooldownUntil = 0;
+      consecutive = reason === previous ? consecutive + 1 : 1;
+      previous = reason;
+      if (!reason || consecutive < { dead: 2, hung: 3, exhausted: 1 }[reason]
+          || now() < cooldownUntil || operations || !active()) return;
+      return await serializeDingTalkLifecycle(async () => {
+        const current = await probe();
+        if (!active() || current.lock?.bootId !== live.lock?.bootId || restartReason(current) !== reason) return;
+        const config = (opts.loadConfig || loadDingTalkImConfig)();
+        if (!config.enabled) return;
+        validateDingTalkImConfig(config, { requireEnabled: true });
+        if (reason !== 'dead') {
+          const result = await stopDingTalkImProcess({ ...opts, expectedBootId: current.lock?.bootId });
+          if (!result.stopped) return;
+        } else clearDeadDingTalkImLock(opts);
+        // Re-read persisted user intent after any waits, including a stop in another viewer.
+        if (!active() || readDingTalkImLock()) return;
+        consecutive = 0;
+        cooldownUntil = now() + [60000, 120000, 300000][Math.min(restarts++, 2)];
+        spawnDingTalkImProcess({ ...opts, config });
+        return reason;
+      });
+    } finally { probing = false; }
+  }
+  const timer = setInterval(() => {
+    tick().catch(() => console.warn('[CX Viewer] DingTalk worker health check failed'));
+  }, 30000);
+  timer.unref?.();
+  return { tick, stop() { stopped = true; clearInterval(timer); } };
 }

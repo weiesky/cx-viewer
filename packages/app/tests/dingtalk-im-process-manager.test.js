@@ -109,3 +109,48 @@ test('stop refuses to signal a reused PID whose stable identity no longer matche
   assert.equal(killed, false);
   releaseDingTalkImLock(acquired.lock);
 });
+
+test('supervisor serializes lifecycle commands, respects stop, cooldown and shutdown', async t => {
+  const { setDingTalkManaged, serializeDingTalkLifecycle, startDingTalkSupervisor } = await import('../lib/dingtalk-im-process-manager.js');
+  let now = 0, spawned = 0, enabled = true;
+  const supervisor = startDingTalkSupervisor({
+    now: () => now, enabled: () => enabled, loadConfig: () => validConfig,
+    spawnImpl: () => { spawned++; return { pid: 5999 }; },
+  });
+  setDingTalkManaged(true);
+  t.after(() => { supervisor.stop(); setDingTalkManaged(false); });
+  await serializeDingTalkLifecycle(() => supervisor.tick());
+  await supervisor.tick();
+  assert.equal(spawned, 0);
+  assert.equal(await supervisor.tick(), 'dead');
+  await supervisor.tick();
+  await supervisor.tick();
+  assert.equal(spawned, 1);
+  now += 61000;
+  enabled = false;
+  await supervisor.tick();
+  enabled = true;
+  supervisor.stop();
+  await supervisor.tick();
+  assert.equal(spawned, 1);
+});
+
+test('supervisor rechecks exhaustion before signalling a worker and stands down if it recovers', async t => {
+  const { setDingTalkManaged, startDingTalkSupervisor } = await import('../lib/dingtalk-im-process-manager.js');
+  const { lock } = acquireDingTalkImLock({ pid: 5432, isAlive: () => false });
+  updateDingTalkImLock(lock, { port: 7179 });
+  let probes = 0, killed = 0, started = 0;
+  const supervisor = startDingTalkSupervisor({
+    enabled: () => true, loadConfig: () => validConfig, isAlive: () => true,
+    probe: async () => ({ ready: true, connected: ++probes === 2, restartRecommended: true }),
+    killImpl() { killed++; releaseDingTalkImLock(lock); },
+    spawnImpl() { started++; return { pid: 9999 }; }, pollIntervalMs: 1,
+  });
+  setDingTalkManaged(true);
+  t.after(() => { supervisor.stop(); setDingTalkManaged(false); releaseDingTalkImLock(lock); });
+  await supervisor.tick();
+  assert.equal(killed, 0);
+  assert.equal(await supervisor.tick(), 'exhausted');
+  assert.equal(killed, 1);
+  assert.equal(started, 1);
+});

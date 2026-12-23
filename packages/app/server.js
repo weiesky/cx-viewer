@@ -1122,6 +1122,7 @@ let _workspaceCodexArgs = [];
 let _workspaceCodexPath = null;
 let _workspaceIsNpmVersion = false;
 let _workspaceLaunched = false; // 工作区是否已经启动了会话
+let _dingtalkSupervisor = null;
 let _dingtalkImBridge = null;
 let _dingtalkImLock = null;
 let _dingtalkRuntimeContextProvider = null;
@@ -1171,7 +1172,8 @@ export async function initPostLaunch() {
     notifyStatsWorker();
     startStreamingStatusTimer();
     try {
-      const { reconcileDingTalkImProcess } = await import("./lib/im/dingtalk-im-process-manager.js");
+      const { reconcileDingTalkImProcess, startDingTalkSupervisor } = await import("./lib/im/dingtalk-im-process-manager.js");
+      if (!_viewerStopping) _dingtalkSupervisor ??= startDingTalkSupervisor();
       await reconcileDingTalkImProcess();
     } catch (error) {
       console.warn('[CX Viewer] DingTalk IM worker reconciliation failed:', error?.message || error);
@@ -6970,6 +6972,8 @@ export function stopViewer({ deadlineAt = Date.now() + SHUTDOWN_DEADLINE_MS } = 
 }
 async function _doStop(deadlineAt) {
   _viewerStopping = true;
+  _dingtalkSupervisor?.stop();
+  _dingtalkSupervisor = null;
   _imLogWatcher?.dispose();
   _imLogWatcher = null;
   try { await pluginRuntime.onServerStopping(); }

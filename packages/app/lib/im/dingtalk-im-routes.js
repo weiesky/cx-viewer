@@ -19,6 +19,7 @@ import {
 import { readDingTalkImLock } from './dingtalk-im-lock.js';
 import {
   getDingTalkImProcessStatus,
+  serializeDingTalkLifecycle, setDingTalkManaged,
   spawnDingTalkImProcess,
   stopDingTalkImProcess,
   waitForDingTalkImReady,
@@ -175,6 +176,7 @@ function workerIdentityResponse(deps) {
     connected: connection.connected,
     connectionState: connection.connectionState,
     lastError: connection.lastError,
+    restartRecommended: deps.bridge?.getStatus?.().selfHeal?.exhausted === true,
   };
 }
 
@@ -316,17 +318,20 @@ export async function handleDingTalkImRoute(req, res, parsedUrl, { isLocal = fal
       if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) {
         throw Object.assign(new Error('Configuration must be a JSON object'), { status: 400, code: 'INVALID_CONFIG' });
       }
-      const saved = deps.saveConfig(incoming);
-      if (incoming.applyProcess !== false) {
-        if (saved.enabled) await stopAndStart(deps, saved);
-        else await deps.stopProcess();
-      }
-      const processInfo = await deps.processStatus();
-      sendJson(res, 200, {
-        ok: true,
-        ...deps.loadState(),
-        connection: connectionFromProcess(processInfo),
-        process: processInfo,
+      await serializeDingTalkLifecycle(async () => {
+        const saved = deps.saveConfig(incoming);
+        if (incoming.applyProcess !== false) {
+          setDingTalkManaged(saved.enabled);
+          if (saved.enabled) await stopAndStart(deps, saved);
+          else await deps.stopProcess();
+        }
+        const processInfo = await deps.processStatus();
+        sendJson(res, 200, {
+          ok: true,
+          ...deps.loadState(),
+          connection: connectionFromProcess(processInfo),
+          process: processInfo,
+        });
       });
       return true;
     }
@@ -349,29 +354,33 @@ export async function handleDingTalkImRoute(req, res, parsedUrl, { isLocal = fal
       if (!localOnly(res, isLocal)) return true;
       if (deps.isWorker) throw Object.assign(new Error('Process control is only available in the main process'), { status: 409, code: 'WORKER_PROCESS_CONTROL' });
       const incoming = await deps.readJson(req, JSON_BODY_LIMIT);
-      const processAction = incoming?.action;
-      let config = deps.loadConfig();
-      if (processAction === 'stop') {
-        config = deps.saveConfig({ enabled: false });
-        await deps.stopProcess();
-      } else if (processAction === 'start' || processAction === 'restart') {
-        config = validateDingTalkImConfig({ ...config, enabled: true }, { requireEnabled: true });
-        config = deps.saveConfig(config);
-        if (processAction === 'restart') await deps.stopProcess();
-        else {
-          const status = await deps.processStatus();
-          if (status.running) throw Object.assign(new Error('DingTalk IM worker is already running'), { status: 409, code: 'DINGTALK_WORKER_RUNNING' });
+      await serializeDingTalkLifecycle(async () => {
+        const processAction = incoming?.action;
+        let config = deps.loadConfig();
+        if (processAction === 'stop') {
+          config = deps.saveConfig({ enabled: false });
+          setDingTalkManaged(false);
+          await deps.stopProcess();
+        } else if (processAction === 'start' || processAction === 'restart') {
+          config = validateDingTalkImConfig({ ...config, enabled: true }, { requireEnabled: true });
+          config = deps.saveConfig(config);
+          setDingTalkManaged(true);
+          if (processAction === 'restart') await deps.stopProcess();
+          else {
+            const status = await deps.processStatus();
+            if (status.running) throw Object.assign(new Error('DingTalk IM worker is already running'), { status: 409, code: 'DINGTALK_WORKER_RUNNING' });
+          }
+          const spawned = deps.spawnProcess({ config });
+          if (spawned?.blockedByTestGuard || (spawned && Object.hasOwn(spawned, 'pid') && !Number.isInteger(spawned.pid))) {
+            throw Object.assign(new Error('DingTalk worker did not start'), { code: 'DINGTALK_WORKER_EXITED' });
+          }
+          try { await deps.waitReady(); }
+          catch (error) { await deps.stopProcess(); throw error; }
+        } else {
+          throw Object.assign(new Error('action must be start|stop|restart'), { status: 400, code: 'INVALID_PROCESS_ACTION' });
         }
-        const spawned = deps.spawnProcess({ config });
-        if (spawned?.blockedByTestGuard || (spawned && Object.hasOwn(spawned, 'pid') && !Number.isInteger(spawned.pid))) {
-          throw Object.assign(new Error('DingTalk worker did not start'), { code: 'DINGTALK_WORKER_EXITED' });
-        }
-        try { await deps.waitReady(); }
-        catch (error) { await deps.stopProcess(); throw error; }
-      } else {
-        throw Object.assign(new Error('action must be start|stop|restart'), { status: 400, code: 'INVALID_PROCESS_ACTION' });
-      }
-      sendJson(res, 200, { ok: true, process: await deps.processStatus() });
+        sendJson(res, 200, { ok: true, process: await deps.processStatus() });
+      });
       return true;
     }
 

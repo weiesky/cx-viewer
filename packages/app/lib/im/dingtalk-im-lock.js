@@ -188,5 +188,6 @@ export async function getDingTalkImLiveness(opts = {}) {
     ready: status.ready === true, connected: status.connected === true,
     connectionState: status.connectionState || (status.connected ? 'connected' : 'disconnected'),
     lastError: status.lastError ?? null,
+    restartRecommended: status.restartRecommended === true,
   };
 }
