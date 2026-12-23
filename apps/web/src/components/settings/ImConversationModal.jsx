@@ -5,13 +5,12 @@ import { ReloadOutlined, SettingOutlined } from '@ant-design/icons';
 import ChatMessage from '../chat/ChatMessage';
 import { cachedBuildToolResultMap } from '../../utils/toolResultBuilder';
 import { classifyUserContent, isSystemText, isMainAgent, extractDisplayText } from "@cxv/core/contentFilter";
-import { mergeMainAgentSessions } from '../../utils/sessionMerge';
 import { normalizeConversationEntry, shouldExcludeFromConversation } from '../../utils/conversationEntryNormalize';
 import { fetchLogV2Snapshot } from '../../utils/logV2Transport';
 import { LogV2Archive, isV2ConversationCandidate } from '../../utils/logV2Archive';
 import { reconstructEntries } from "@cxv/core/delta-reconstructor";
 import { apiUrl } from '../../utils/apiUrl';
-import { lastReplyBlocks, isMergeBlockedForImHistory, injectErrorKey } from '../../utils/imLastReply';
+import { mergeImHistoryEntry, lastReplyBlocks, isMergeBlockedForImHistory, injectErrorKey } from '../../utils/imLastReply';
 import { IM_PLATFORMS } from './imPlatforms';
 import { t } from '../../i18n';
 import { imTr } from '../../utils/imTr';
@@ -37,7 +36,7 @@ function buildSessionsFromEntries(entries) {
           && (conversationEntry._codexConversationProjection || conversationEntry._sdkSource || conversationEntry._appServerSource)) {
         projected.add(conversationEntry.response);
       }
-      sessions = mergeMainAgentSessions(sessions, conversationEntry);
+      sessions = mergeImHistoryEntry(sessions, conversationEntry);
     }
   }
   const last = sessions.at(-1);

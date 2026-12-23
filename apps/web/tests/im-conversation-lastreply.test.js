@@ -10,7 +10,7 @@
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { lastReplyBlocks, injectErrorKey } from '../src/utils/imLastReply.js';
+import { isMergeBlockedForImHistory, mergeImHistoryEntry, lastReplyBlocks, injectErrorKey } from '../src/utils/imLastReply.js';
 
 const REPLY_TEXT = '你好！👋\n\n我是这台服务器上的 ccv 项目助手，可以帮你：…';
 
@@ -153,9 +153,6 @@ describe('injectErrorKey (composer error-code → i18n mapping)', () => {
   });
 });
 
-import { isMergeBlockedForImHistory } from '../src/utils/imLastReply.js';
-import { mergeMainAgentSessions } from '../src/utils/sessionMerge.js';
-
 describe('native and legacy IM history', () => {
   it('blocks incomplete deltas, retains V2 and full checkpoints, and refuses corrupt slices', () => {
     const entry = { inProgress: true, body: { input: [{ role: 'user', content: 'hi' }] } };
@@ -166,9 +163,9 @@ describe('native and legacy IM history', () => {
   });
   it('keeps the previous response until a subsequent turn completes', () => {
     const first = { body: { input: [{ role: 'user', content: 'hi' }] }, response: { body: { content: [{ type: 'text', text: 'hi' }] } } };
-    let sessions = mergeMainAgentSessions([], first);
+    let sessions = mergeImHistoryEntry([], first);
     const next = { body: { input: [...first.body.input, { role: 'user', content: 'hello' }] }, inProgress: true, response: null };
-    sessions = mergeMainAgentSessions(sessions, next, { skipTransientFilter: true });
+    sessions = mergeImHistoryEntry(sessions, next);
     assert.equal(sessions.length, 1);
     assert.equal(sessions[0].response, first.response);
   });

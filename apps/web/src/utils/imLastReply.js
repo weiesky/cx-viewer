@@ -1,3 +1,12 @@
+import { mergeMainAgentSessions } from './sessionMerge.js';
+
+// Only IM batch placeholders use null for a missing reply. The live Codex
+// conversation treats an explicit null as authoritative, including on rewind.
+export function mergeImHistoryEntry(sessions, entry) {
+  return mergeMainAgentSessions(sessions, entry.inProgress && entry.response === null
+    ? { ...entry, response: undefined } : entry);
+}
+
 // V2 projections are complete. The legacy reconstructor skips in-flight slices.
 export function isMergeBlockedForImHistory(entry) {
   if (!entry || entry._staleReorder || entry._reconstructBroken) return true;
