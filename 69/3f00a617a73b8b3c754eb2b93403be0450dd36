@@ -1,0 +1,39 @@
+packages/app/lib/sdk-adapter.js
+  s_facc16f9512091::t_cb094a72e8dbb0 146
+packages/app/lib/sdk-appserver-transport.js
+  s_facc16f9512091::t_cb094a72e8dbb0 242-243
+packages/app/tests/sdk-live-tools.test.js
+  s_facc16f9512091::t_1e437a2dc1ac80 65-67,70,74-76,90-92,140-142,153-155,159
+apps/web/src/components/chat/ChatMessage.jsx
+  s_facc16f9512091::t_0a45207ff50c91 146,317,323-324,329,331,333-337,406-418,1076,1078,1174-1177,1179-1181,1184-1189,1192-1199,1201-1229,1266-1270,1297-1298,1336,1644-1647
+  s_facc16f9512091::t_0c3cca9304003a 325-328,332,1075,1182-1183,1190-1191,1200
+  s_facc16f9512091::t_434c9e2d772b28 330
+  s_facc16f9512091::t_c09ff02d500cbc 1178
+apps/web/src/components/chat/ChatMessage.module.css
+  s_facc16f9512091::t_f35312a138f96e 425-428,475-480
+  s_facc16f9512091::t_4877eec90f0815 429-451
+.changeset/shell-command-timing.md
+  s_facc16f9512091::t_f35312a138f96e 1-5
+apps/web/tests/sdk-workspace-tabs.test.js
+  s_facc16f9512091::t_434c9e2d772b28 1359-1360
+  s_facc16f9512091::t_8dc5a4f64b5572 1294-1358,1361-1365
+packages/app/lib/sdk-manager.js
+  s_facc16f9512091::t_cb094a72e8dbb0 1126,1131,1171,1181-1188
+  s_facc16f9512091::t_5c786f8c9aed0c 1189-1190
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "693f00a617a73b8b3c754eb2b93403be0450dd36",
+  "prompts": {},
+  "sessions": {
+    "s_facc16f9512091": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a62a-3ebe-7fd0-b315-391476d44463",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  }
+}
