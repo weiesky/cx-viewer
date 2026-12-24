@@ -79,6 +79,28 @@ export function groupActiveSkillsByScope(skills) {
   return groups;
 }
 
+// Group only for display, after merging and counting. Keep the full names for
+// descriptions, including any additional colons after the plugin prefix.
+export function groupPluginSkills(skills) {
+  const chips = [];
+  const groups = new Map();
+  for (const skill of skills) {
+    const split = skill.name.indexOf(':');
+    if (split <= 0 || split === skill.name.length - 1) {
+      chips.push(skill);
+      continue;
+    }
+    const prefix = skill.name.slice(0, split);
+    if (!groups.has(prefix)) {
+      const group = { prefix, members: [] };
+      groups.set(prefix, group);
+      chips.push(group);
+    }
+    groups.get(prefix).members.push(skill);
+  }
+  return chips;
+}
+
 // Context-pollution warnings are actionable only for skills the user controls
 // directly. Plugin and builtin skills remain visible in the total chip list but
 // do not count toward the warning thresholds.

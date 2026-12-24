@@ -494,3 +494,43 @@
   color: var(--text-muted);
   user-select: none;
 }
+
+.pluginGroup {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.pluginList {
+  width: max-content;
+  max-width: 100%;
+  max-height: clamp(120px, 50vh - 86px, 360px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+button.pluginMember {
+  display: block;
+}
+
+.pluginMember {
+  width: 100%;
+  box-sizing: border-box;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  padding: 5px 8px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text-secondary);
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.pluginMember:hover,
+.pluginMember:focus-visible,
+.pluginGroup:hover,
+.pluginGroup:focus-visible {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}

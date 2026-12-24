@@ -2711,15 +2711,29 @@ test('active skills preserve authoritative scoped rows and exclude disabled or b
   const f = fixture(t, { component: 'CachePopoverContent', props: { requests: [], memory: null, codexMd: null, fsSkills: [
     { name: 'global-fixture', source: 'user', enabled: true },
     { name: 'project-fixture', source: 'project', enabled: true },
-    { name: 'plugin-fixture', source: 'plugin', pluginName: 'fixture@bundled', enabled: true },
+    { name: 'plugin-fixture', source: 'plugin', pluginName: 'fixture@bundled', enabled: true, description: 'First skill' },
+    { name: 'second', source: 'plugin', pluginName: 'fixture@bundled', enabled: true },
+    { name: 'skipped', source: 'plugin', pluginName: 'fixture@bundled', enabled: false },
     { name: 'disabled-fixture', source: 'user', enabled: false },
     { name: 'builtin-fixture', source: 'builtin', enabled: true },
   ] } }); f.draw();
   const React = require('react'), exports = require(output);
   const labels = descendants(f.tree, node => node.type === 'span').map(node => React.Children.toArray(node.props.children).join(''));
   for (const scope of ['global', 'project', 'plugin']) assert.ok(labels.includes(exports.translate('ui.skillScopeRow.' + scope) + ':'));
-  for (const name of ['global-fixture', 'project-fixture', 'fixture:plugin-fixture']) assert.ok(labels.includes(name));
+  for (const name of ['global-fixture', 'project-fixture']) assert.ok(labels.includes(name));
   assert.ok(!labels.includes('disabled-fixture')); assert.ok(!labels.includes('builtin-fixture'));
+  assert.ok(!labels.includes('fixture:plugin-fixture'));
+  const { Popover } = require('antd');
+  const groups = descendants(f.tree, node => node.type === Popover && node.props.title === 'fixture (2)');
+  assert.equal(groups.length, 1);
+  assert.equal(groups[0].props.children.props.children, 'fixture (2)');
+  assert.ok(groups[0].props.trigger.includes('hover'));
+  const members = descendants(groups[0].props.content(), node => node.type === Popover);
+  assert.deepEqual(members.map(member => member.props.children.props.children), ['plugin-fixture', 'second']);
+  assert.ok(members.every(member => member.props.trigger.includes('hover')));
+  assert.equal(members[0].props.title, 'fixture:plugin-fixture');
+  assert.equal(members[0].props.content.props.children, 'First skill');
+  assert.equal(members[1].props.content.props.children, exports.translate('ui.noDescription'));
 });
 
 test('slash menu keyboard selection fills native dollar invocation without sending, and IME or hidden layouts fall through', t => {
