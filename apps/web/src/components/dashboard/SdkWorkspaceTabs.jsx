@@ -31,9 +31,10 @@ function ProjectName({ session }) {
 }
 
 // Shared original Header presentation; PTY and SDK keep their own transports.
-export default function SdkWorkspaceTabs({ onResumed, onNewProject, onResumeSession, sdkMode = true, projectName }) {
-  const [sessions, setSessions] = useState(null);
-  const [current, setCurrent] = useState(null);
+export default function SdkWorkspaceTabs({ onResumed, onNewProject, onResumeSession, sdkMode = true, projectName,
+  initialWorkspace, workspaceLayoutRef, onWorkspaceTabsChange }) {
+  const [sessions, setSessions] = useState(initialWorkspace?.sessions ?? null);
+  const [current, setCurrent] = useState(initialWorkspace?.target.instanceKey ?? null);
   const [error, setError] = useState(null);
   const [historyOpen, setHistoryOpen] = useState(() => sdkMode && new URLSearchParams(window.location.search).get('resume') === '1');
   const [order, setOrder] = useState(readSdkWorkspaceOrder);
@@ -42,7 +43,7 @@ export default function SdkWorkspaceTabs({ onResumed, onNewProject, onResumeSess
   const tabRefs = useRef(new Map());
   const focusAfterMove = useRef(null);
   const mounted = useRef(false);
-  const seenInstance = useRef(null);
+  const seenInstance = useRef(initialWorkspace?.target.instanceKey ?? null);
   const refresh = useRef(() => {});
   // The initial project is only a label until the registry provides its identity.
   const live = sessions ?? (projectName ? [{ projectName, instanceKey: 'pending', pending: true }] : []);
@@ -57,6 +58,12 @@ export default function SdkWorkspaceTabs({ onResumed, onNewProject, onResumeSess
     root.setAttribute('data-web-tabs', '');
     return () => root.removeAttribute('data-web-tabs');
   }, [hasTabs]);
+  React.useLayoutEffect(() => {
+    const strip = stripRef.current;
+    if (!strip || !workspaceLayoutRef) return;
+    strip.scrollLeft = workspaceLayoutRef.current.scrollLeft;
+    return () => { workspaceLayoutRef.current.scrollLeft = strip.scrollLeft; };
+  }, [hasTabs, workspaceLayoutRef]);
   React.useLayoutEffect(() => {
     const strip = stripRef.current;
     const tab = tabRefs.current.get(current);
@@ -91,6 +98,7 @@ export default function SdkWorkspaceTabs({ onResumed, onNewProject, onResumeSess
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || t('ui.sdkWorkspaces.failed'));
         if (!mounted.current) return;
+        onWorkspaceTabsChange?.(data);
         const params = new URLSearchParams(window.location.search);
         const requested = params.get('instance');
         if (requested && (data.sessions || []).some(session => session.instanceKey === requested)) {
@@ -157,6 +165,9 @@ export default function SdkWorkspaceTabs({ onResumed, onNewProject, onResumeSess
     }
     const viewed = new URLSearchParams(window.location.search).get('instance') || current;
     const next = sdkWorkspaceAfterClose(viewed, key, result.reattachedTo);
+    if (mounted.current) onWorkspaceTabsChange?.({
+      sessions: sessions.filter(session => session.instanceKey !== key), sdkMode, ptyMode: !sdkMode,
+    });
     if (next !== undefined) navigateSdkWorkspace(next);
     else if (mounted.current) void refresh.current();
   };

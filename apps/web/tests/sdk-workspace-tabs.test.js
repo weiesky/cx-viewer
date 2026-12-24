@@ -959,6 +959,54 @@ test('workspace history navigation remounts the scoped provider and supports bac
   f.cleanup(); assert.equal(f.windowEvents.has('popstate'), false);
 });
 
+test('live tab switches paint the exact target immediately without reusing session or approval data', async t => {
+  const React = require('react');
+  const root = fixture(t, { component: 'WorkspaceRoot', props: { children: React.createElement('view') } });
+  const go = search => {
+    window.location.search = search;
+    root.windowEvents.get('popstate')();
+    root.draw();
+    return new root.AppBase(root.tree.props.children.props);
+  };
+  root.draw();
+  const publish = root.tree.props.children.props.onWorkspaceTabsChange;
+  const sessions = [session('a'), { ...session('b', true), sessionId: 'private', extra: 'unused' }];
+  publish({ sessions, sdkMode: true });
+  const b = go('?instance=b');
+  assert.equal(b.state.viewMode, 'chat');
+  assert.equal(b.state.projectName, 'same');
+  assert.equal(b.state.themeColor, 'dark');
+  assert.ok(b.state.cliMode && b.state.sdkMode && !b.state.ptyMode);
+  assert.deepEqual(b.state.requests, []);
+  assert.equal(b.state.approvalGlobal.ask, null);
+  assert.deepEqual(b.props.initialWorkspace.target, session('b', true));
+  publish({ sessions: [], sdkMode: true }); // retired A response
+  assert.equal(go('?instance=a').props.initialWorkspace.target.instanceKey, 'a');
+  for (const search of ['?instance=unknown', '?instance=b&logfile=archive', '?workspaces=1', '?instance=a&workspaces=1']) {
+    assert.equal(go(search).props.initialWorkspace, undefined);
+  }
+  go('?instance=a').props.onWorkspaceTabsChange({ sessions, ptyMode: true });
+  const pty = go('?instance=b');
+  assert.ok(pty.state.ptyMode && !pty.state.sdkMode && !pty.state.ptyQueueAvailable);
+  assert.equal(pty.state.viewMode, 'chat');
+  const previous = pty.state;
+  pty.state = { ...previous, viewMode: 'raw' };
+  pty.componentDidUpdate(pty.props, previous);
+  assert.equal(go('?instance=a').state.viewMode, 'raw', 'keep an explicitly selected network view');
+  root.reload();
+  assert.equal(root.tree.props.children.props.initialWorkspace, undefined);
+
+  const f = fixture(t, { props: b.renderWorkspaces().props });
+  window.location.search = '?instance=b';
+  f.live = [session('b'), session('c')];
+  const first = f.draw();
+  assert.deepEqual(first.ids, ['a', 'b']);
+  assert.equal(first.rows.get('b').props['aria-current'], 'page');
+  assert.equal(first.rows.get('a').props['aria-current'], undefined);
+  await f.tick();
+  assert.deepEqual(f.draw().ids, ['b', 'c'], 'the fresh registry replaces the initial tab strip');
+});
+
 test('a retired settings provider cannot overwrite global language with a late workspace response', async t => {
   const f = fixture(t, { component: 'SettingsProvider' }), { getLang } = require(output);
   const previous = getLang(); let settle;

@@ -120,10 +120,11 @@ class AppBase extends React.Component {
 
   constructor(props) {
     super(props);
+    const workspace = props.initialWorkspace;
     this.state = {
       requests: [],
       selectedIndex: null,
-      viewMode: 'raw',
+      viewMode: workspace?.viewMode ?? 'raw',
       mainAgentSessions: [], // [{ messages, response }]
       // 「仅展示当前会话」锁定的会话稳定 id（= 会话起点 ts）；null = 未锁定。
       // “仅展示当前会话”的本地稳定 id（= 会话起点 ts）。
@@ -138,14 +139,14 @@ class AppBase extends React.Component {
       showAll: false,
       lang: getLang(),
       userProfile: null,    // { name, avatar }
-      projectName: '',      // 当前监控的项目名称
+      projectName: workspace?.target.projectName || '',
       // codex 自己存的项目偏好 model（~/.codex.json projects[cwd].lastModelUsage 推断），
       // 用作 AppHeader 血条 calibration 'auto' 启动期的回落 hint（避 haiku init ping 误判 200K）。
       // 初值 null = 还没拿到；/api/codex-settings 与 workspace_started SSE 都会塞值。
       codexProjectModel: null,
       approvalsReviewer: APPROVALS_REVIEWER_DEFAULT,
       logDir: '',
-      themeColor: /Windows/i.test(navigator.userAgent) ? 'dark' : 'light',
+      themeColor: workspace ? document.documentElement.getAttribute('data-theme') : (/Windows/i.test(navigator.userAgent) ? 'dark' : 'light'),
       displayScale: 100, // 整体显示缩放百分比(100=原始大小),仅 Electron 桌面经 webFrame.setZoomFactor 原生缩放;浏览器交由原生快捷键
 
       codexMissing: false,
@@ -155,9 +156,9 @@ class AppBase extends React.Component {
       isDragging: false,
       dragZone: null,
       selectedLogs: new Set(),   // Set<file>
-      cliMode: false,
-      sdkMode: false,
-      ptyMode: false, ptyQueueAvailable: false,
+      cliMode: !!workspace,
+      sdkMode: !!workspace?.sdkMode,
+      ptyMode: !!workspace?.ptyMode, ptyQueueAvailable: false,
       sdkModel: null, sdkReasoningEffort: null, sdkServiceTier: null,
       sdkResumeId: null,
       workspaceMode: false,
@@ -499,6 +500,10 @@ class AppBase extends React.Component {
   // App / Mobile 子类的 componentDidUpdate 都 `super.componentDidUpdate(...)`，故 pin 维护集中在此。
   componentDidUpdate(prevProps, prevState) {
     if (this._unmounted) return;
+    if (this.props.workspaceLayoutRef && this.state.cliMode && !this._isLocalLog && !this.state.workspaceMode
+        && (prevState?.viewMode !== this.state.viewMode || !prevState?.cliMode)) {
+      this.props.workspaceLayoutRef.current.viewMode = this.state.viewMode;
+    }
     if (prevState && prevState.approvalDismissedIds !== this.state.approvalDismissedIds) {
       this.props.onApprovalDismissedIdsChange?.(this.state.approvalDismissedIds);
     }
@@ -1086,7 +1091,8 @@ class AppBase extends React.Component {
         if (data.workspaceMode || ((data.sdkMode || data.ptyMode) && params.get('workspaces') === '1')) {
           this.setState({ cliMode: true, sdkMode: !!data.sdkMode, ptyMode: !!data.ptyMode, ptyQueueAvailable: !!data.ptyQueueAvailable, workspaceMode: true, isWorkspaceServer: true });
         } else if (data.cliMode) {
-          this.setState({ cliMode: true, sdkMode: !!data.sdkMode, ptyMode: !!data.ptyMode, ptyQueueAvailable: !!data.ptyQueueAvailable, viewMode: 'chat' });
+          this.setState({ cliMode: true, sdkMode: !!data.sdkMode, ptyMode: !!data.ptyMode, ptyQueueAvailable: !!data.ptyQueueAvailable,
+            ...(!this.props.initialWorkspace && { viewMode: 'chat' }) });
         }
       })
       .catch(() => { });
@@ -1095,7 +1101,9 @@ class AppBase extends React.Component {
     if (logfile) {
       this.loadLocalLogFile(logfile);
     } else {
-      this._scheduleInitSSE();
+      // Switching an already loaded app needn't wait for the cold-boot idle callback.
+      if (this.props.initialWorkspace) this.initSSE();
+      else this._scheduleInitSSE();
     }
   }
 
@@ -3324,7 +3332,11 @@ class AppBase extends React.Component {
   }
 
   renderWorkspaces() {
-    return (this.state.sdkMode || this.state.ptyMode) ? <SdkWorkspaceTabs projectName={this.state.projectName} sdkMode={this.state.sdkMode} onResumeSession={this.handleResumeSession} onNewProject={() => this.setState({ newProjectOpen: true })} onResumed={data => this.handleSdkSessionResumed(data, true)} /> : null;
+    return (this.state.sdkMode || this.state.ptyMode) ? <SdkWorkspaceTabs
+      initialWorkspace={this.props.initialWorkspace} workspaceLayoutRef={this.props.workspaceLayoutRef}
+      onWorkspaceTabsChange={this.props.onWorkspaceTabsChange}
+      projectName={this.state.projectName} sdkMode={this.state.sdkMode} onResumeSession={this.handleResumeSession}
+      onNewProject={() => this.setState({ newProjectOpen: true })} onResumed={data => this.handleSdkSessionResumed(data, true)} /> : null;
   }
 
   /** Ant Design 主题配置 (dark/light)

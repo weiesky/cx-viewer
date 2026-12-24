@@ -27,6 +27,7 @@ the agent stops at the first rung that holds:
 
 ## cc-viewer 功能对齐进度
 
+- 工作区切换维护（2026-12-24）已修复已知实例切换期间标签栏消失和误闪网络页，保留原有实例连接隔离。隔离 Chrome 下 SDK、PTY 快速连切及前进后退通过，详情见[台账](cc-viewer-alignment/cc-viewer-alignment-commit-ledger.md)。未迁移后台常驻通道，目标对话仍需加载。活动实例 GUI、移动端和 Electron 未验，第三阶段后续安排不变。
 - 当前对齐（2026-12-23）已核对 `274b5e09..8cf98de2`（cc-viewer 1.9.49 至 1.9.54，19 笔）。[PR #40](https://github.com/weiesky/cx-viewer/pull/40) 对应 cx-viewer 1.2.4，版本提交 `de1e136`，指定 Git 标签 `1.2.4` 不触发 npm 发布。[增量映射与验收](cc-viewer-alignment/upstream-delta-plan-2026-12-23.md)记录首项目标签、Markdown 样式、Git 与压缩包、PDF 预览、代码高亮、斜杠参数及钉钉恢复和会话发送。CR 修正 ZIP 校验与解压位置、钉钉探测超时、误重启和消息目标。保留 Codex 原生压缩与工具目录。本地 3,132 项测试、1,225 个包文件核验通过。未重启活动实例。下一步继续第三阶段的 IM、受鉴权外部入口和工作区生命周期。B14 权限范围和 B19 D2 会话模型待产品选择，B16 依赖 B14。活动 GUI、真实钉钉与外部模型、完整 Electron 客户端、Windows 客户端和真机尚待验收。此前阶段见[上一轮记录](cc-viewer-alignment/upstream-delta-plan-2026-12-13.md)。
 - 最近 npm 交付（2026-12-21）已发布 cx-viewer@1.2.3，npm latest=1.2.3。修复归档摘要重建阻塞实时请求、代理拒绝 WebSocket 升级时因 EPIPE 退出的问题。[PR #39](https://github.com/weiesky/cx-viewer/pull/39) 经 10 项 CI 合并至 355d549，v1.2.3 指向该提交。本地 3,014 项测试、合并后 5 项 CI、三版 Node 验证及 OIDC 发布通过。见[1.2.3 发布回执](cc-viewer-alignment/release-1.2.3-2026-12-21.md)和[1.2.2 发布回执](cc-viewer-alignment/release-1.2.2-2026-12-08.md)。本次为独立维护，上述阶段 3 任务和待验范围不变。未执行全局安装、重启活动实例或修改全局 Codex 配置，已运行的后端须正常重启后加载修复。
 - 源码优先迁移约束（2026-11-19 用户明确）：这是基线对齐，不是重新设计。每笔实施前先读固定基线 PR 的实际 diff、完整组件/调用链与 CSS，核对后续修复/回退；规划文档不能替代代码依据。保持上游布局、样式与交互，Codex 差异仅作有证据的最小必要适配；不得自行新增或重排界面。已偏离的实现须恢复待纠偏状态，测试通过不等于视觉对齐。详见[源码优先迁移规范](cc-viewer-alignment/migration-code-first.md)。
