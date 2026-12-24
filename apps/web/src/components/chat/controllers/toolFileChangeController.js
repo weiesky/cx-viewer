@@ -1,6 +1,6 @@
 // 工具文件变更监听控制器（从 ChatView 抽出，纯逻辑、可单测）。
 //
-// 扫描 mainAgentSessions + requests 里的 tool_result，反查 tool_use 索引拿 toolName/input，
+// 扫描 SDK 独立 TOOL 完成记录，以及 mainAgentSessions + requests 里的 tool_result，
 // 判断是否有文件改动 → 防抖触发 FileExplorer / Git 面板 / 当前文件内容刷新。
 // 用 FIFO LRU 去重已处理的 tool_use_id。state 留 ChatView，经 host 读写。
 //
@@ -34,6 +34,15 @@ const PROCESSED_TOOL_IDS_KEEP = 15000;
 
 // tool_use_id 防御性长度上限；防御异常长 id 占用内存（正常 toolu_xxx 长度 ~30 字符）
 const TOOL_USE_ID_MAX_LEN = 256;
+
+// 包装脚本可能隐藏 git 命令，且 commit 成功后同一 shell 里的下一条命令仍可能失败。
+// 只认 Git 输出的提交摘要行（包括 root-commit 和 detached HEAD）。
+const COMMIT_SUMMARY = /^\[[^\]\r\n]+ [0-9a-f]{7,64}\](?:[ \t]|$)/m;
+
+function shellChangedFiles(command, success, output) {
+  return (success && typeof command === 'string' && isMutatingCommand(command)) ||
+    (typeof output === 'string' && COMMIT_SUMMARY.test(output));
+}
 
 // 收集 tool_use 块到 toolUseMap（id → {name, input}）的纯函数。
 export function collectToolUseBlocks(blocks, toolUseMap) {
@@ -86,32 +95,59 @@ export class ToolFileChangeController {
     this._reqScanned = new WeakMap();
   }
 
+  _markProcessed(id) {
+    if (this._processedToolIds.has(id)) return false;
+    this._processedToolIds.add(id);
+    this._processedToolIdQueue.push(id);
+    return true;
+  }
+
+  _processSdkShell(req, flags) {
+    if (this._reqScanned.has(req)) return;
+    const { _callId: id, tool_input: input, status, raw_item: item } = req.body;
+    if (typeof id !== 'string' || !id || id.length > TOOL_USE_ID_MAX_LEN) return;
+    if (status !== 'completed' && status !== 'failed') return;
+    if (!req.response?.status || typeof req.timestamp !== 'string' || req.timestamp.length > 64) return;
+    // TOOL 是独立的完成快照，没有需要回扫的消息尾部。
+    this._reqScanned.set(req, true);
+    // SDK 每轮都可能从 item_0 重新编号。独立 TOOL 在命令结束时到达，
+    // 最终对话里同一条 tool_result 仍按原 id 去重，避免再刷一次。
+    if (!this._markProcessed(`sdk-shell:${req.timestamp}:${id}`)) return;
+    this._markProcessed(id);
+    const result = req.response?.body?.output;
+    const exitCode = result?.exit_code ?? item?.exit_code ?? item?.exitCode;
+    const success = status === 'completed' && req.response.status === 200 && !exitCode;
+    const output = result?.output ?? item?.aggregated_output ?? item?.aggregatedOutput;
+    if (shellChangedFiles(input?.command, success, output)) {
+      flags.needFileRefresh = true;
+      flags.needGitRefresh = true;
+    }
+  }
+
   _processToolResult(block, toolUseMap, flags) {
     if (block.type !== 'tool_result' || !block.tool_use_id) return;
     // 防御性长度上限，防止异常 id 污染内存（正常 toolu_xxx ~30 字符）
     if (typeof block.tool_use_id !== 'string' || block.tool_use_id.length > TOOL_USE_ID_MAX_LEN) return;
-    if (this._processedToolIds.has(block.tool_use_id)) return;
-    // 即使失败 / 无 meta 也要标记为已处理，避免后续 cdU 重复扫
-    this._processedToolIds.add(block.tool_use_id);
-    this._processedToolIdQueue.push(block.tool_use_id);
+    if (!this._markProcessed(block.tool_use_id)) return;
 
-    if (block.is_error) return;
     const meta = toolUseMap.get(block.tool_use_id);
     if (!meta) return;
     const { name: toolName, input } = meta;
+    if (toolName === 'shell_command') {
+      if (shellChangedFiles(input?.command, !block.is_error, block.content)) {
+        flags.needFileRefresh = true;
+        flags.needGitRefresh = true;
+      }
+      return;
+    }
+    if (block.is_error) return;
 
     const patchOperations = getToolPatchOperations(toolName, input);
-    if (FILE_MUTATING_TOOLS.has(toolName) || patchOperations.length > 0) {
-      flags.needFileRefresh = true;
-      flags.needGitRefresh = true;
-    } else if (toolName === 'shell_command' && input && input.command && isMutatingCommand(input.command)) {
-      flags.needFileRefresh = true;
-      flags.needGitRefresh = true;
-    }
-
     // Auto-refresh FileContentView when the currently open file is modified.
     // 仅文件修改类工具才读 currentFile —— 保持原短路：只读工具（占多数）不触碰 host.getState。
     if (FILE_MUTATING_TOOLS.has(toolName) || patchOperations.length > 0) {
+      flags.needFileRefresh = true;
+      flags.needGitRefresh = true;
       const currentFile = this.host.getState().currentFile;
       if (currentFile) {
         const paths = patchOperations.length > 0
@@ -178,6 +214,7 @@ export class ToolFileChangeController {
     // 新 block 合进尾部那条已扫 message（message 数不变、content 增长），尾部重扫以 O(尾部
     // 一条) 的代价覆盖该情形，其余 message 纯增量。_processedToolIds 幂等兜底重复 block。 ──
 
+    const flags = { needFileRefresh: false, needGitRefresh: false, needContentRefresh: false };
     // 阶段 1：收集增量 tool_use（assistant messages + response.content）
     for (const session of sessions) {
       if (session.response?.body?.content) collectToolUseBlocks(session.response.body.content, toolUseMap);
@@ -195,6 +232,10 @@ export class ToolFileChangeController {
       }
     }
     for (const req of requests) {
+      if (req.method === 'TOOL' && req.body?.tool_name === 'shell_command') {
+        this._processSdkShell(req, flags);
+        continue;
+      }
       if (req.response?.body?.content) collectToolUseBlocks(req.response.body.content, toolUseMap);
       if (Array.isArray(req.body?.input)) {
         const msgs = req.body.input;
@@ -209,7 +250,6 @@ export class ToolFileChangeController {
     }
 
     // 阶段 2：扫增量 tool_result（user messages）触发刷新；游标在此推进
-    const flags = { needFileRefresh: false, needGitRefresh: false, needContentRefresh: false };
     for (const session of sessions) {
       if (!Array.isArray(session.messages)) continue;
       const msgs = session.messages;

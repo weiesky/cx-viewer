@@ -40,12 +40,18 @@ export function isImageFile(path) {
  *   isMutatingCommand('git status')                    // false
  *   isMutatingCommand('echo hello')                    // false
  */
-const MUTATING_CMD_RE = /\b(rm|rmdir|unlink|mkdir|mv|cp|touch|chmod|chown|ln|git\s+(checkout|commit|reset|stash|merge|rebase|cherry-pick|restore|clean|rm)|npm\s+(install|uninstall|ci)|yarn\s+(add|remove)|pnpm\s+(add|remove|install)|pip\s+install|tar|unzip|curl\s+-[^\s]*o|wget)\b|\bfind\b[^|;&\n]*-delete\b|[^>]>(?!>)|>>/;
+const MUTATING_CMD_RE = /\b(rm|rmdir|unlink|mkdir|mv|cp|touch|chmod|chown|ln|npm\s+(install|uninstall|ci)|yarn\s+(add|remove)|pnpm\s+(add|remove|install)|pip\s+install|tar|unzip|curl\s+-[^\s]*o|wget)\b|\bfind\b[^|;&\n]*-delete\b|[^>]>(?!>)|>>/;
+
+// Git 的全局参数位于子命令之前。只跳过已知选项及其值，避免把
+// git log --grep commit、git status; echo commit 的参数当成子命令。
+const GIT_ARG = String.raw`(?:[^\s'"\\|;&]|\\.|"[^"\n]*"|'[^'\n]*')+`;
+const GIT_OPTION = String.raw`(?:(?:-[Cc]\s*|--(?:git-dir|work-tree|namespace|config-env|exec-path)(?:=|\s+))${GIT_ARG}|-p|-P|--(?:no-pager|paginate|bare|no-optional-locks|no-replace-objects))`;
+const GIT_MUTATING_RE = new RegExp(String.raw`\bgit(?:\.exe)?\s+(?:${GIT_OPTION}\s+)*(?:checkout|commit|reset|stash|merge|rebase|cherry-pick|restore|clean|rm)\b`);
 
 /**
  * @param {string} cmd  shell 命令字符串
  * @returns {boolean}   true 表示命令可能修改文件树或 git 状态
  */
 export function isMutatingCommand(cmd) {
-  return MUTATING_CMD_RE.test(cmd);
+  return MUTATING_CMD_RE.test(cmd) || GIT_MUTATING_RE.test(cmd);
 }
