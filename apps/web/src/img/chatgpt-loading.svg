@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="cxv-chatgpt-loading" viewBox="0 0 26 26" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.72" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      .cxv-chatgpt-loading { --cxv-weave-period: 2.9s; }
+      .cxv-chatgpt-loading > g {
+        transform-origin: 13px 13px;
+        animation: cxv-weave var(--cxv-weave-period) infinite;
+      }
+      .cxv-chatgpt-loading path {
+        animation: cxv-bloom var(--cxv-weave-period) infinite;
+      }
+
+      /* One sixth of a turn lands on the same silhouette. */
+      @keyframes cxv-weave {
+        0% { transform: rotate(0deg) scale(1); animation-timing-function: cubic-bezier(.38,0,.59,1); }
+        23% { transform: rotate(-7deg) scale(.94); animation-timing-function: cubic-bezier(.44,0,.16,1); }
+        77% { transform: rotate(63deg) scale(1); animation-timing-function: cubic-bezier(.29,0,.46,1); }
+        100% { transform: rotate(60deg) scale(1); }
+      }
+      /* Each strand ends on the next arc throughout the four matching Bézier curves.
+         Settle before the loop boundary so even the last strand can catch up. */
+      @keyframes cxv-bloom {
+        0%, 90%, 100% {
+          d: path("M0 3.695 C-2.13 2.46 -4.27 1.23 -6.4 0 C-6.4 -2.07 -6.4 -4.13 -6.4 -6.2 C-6.4 -9.13 -4.03 -11.5 -1.1 -11.5 C.7 -11.5 2.39 -10.59 3.31 -9.13");
+          stroke-width: 1.72;
+          animation-timing-function: cubic-bezier(.44,0,.59,1);
+        }
+        18% {
+          d: path("M-.05 2.43 C-2.14 2.35 -5.09 1.05 -5.77 -.38 C-6.5 -1.92 -6.1 -4.48 -6.04 -5.84 C-5.92 -8.8 -3.87 -10.55 -1.16 -10.55 C.5 -10.55 1.97 -9.85 3.17 -8.61");
+          stroke-width: 1.94;
+          animation-timing-function: cubic-bezier(.4,0,.31,1);
+        }
+        44% {
+          d: path("M-4.58 2.53 C-5.84 1.85 -7.16 .14 -7.36 -1.85 C-7.54 -3.64 -7.34 -5.64 -6.36 -7.43 C-4.96 -9.97 -2.37 -11.79 .36 -11.59 C2.28 -11.45 3.86 -10.62 4.51 -9.16");
+          stroke-width: 1.62;
+          animation-timing-function: cubic-bezier(.43,0,.24,1);
+        }
+        70% {
+          d: path("M-.08 4.15 C-2.39 3.02 -6.08 1.39 -6.66 .26 C-7.23 -.86 -6.86 -4.71 -6.76 -6.47 C-6.59 -9.48 -4.01 -11.96 -.96 -11.96 C.99 -11.96 2.71 -11.02 3.43 -9.53");
+          stroke-width: 1.75;
+          animation-timing-function: cubic-bezier(.36,0,.39,1);
+        }
+      }
+    }
+  </style>
+  <g>
+    <path transform="translate(13 13) rotate(0)" d="M0 3.695 C-2.13 2.46 -4.27 1.23 -6.4 0 C-6.4 -2.07 -6.4 -4.13 -6.4 -6.2 C-6.4 -9.13 -4.03 -11.5 -1.1 -11.5 C.7 -11.5 2.39 -10.59 3.31 -9.13"/>
+    <path transform="translate(13 13) rotate(60)" style="animation-delay: 48ms" d="M0 3.695 C-2.13 2.46 -4.27 1.23 -6.4 0 C-6.4 -2.07 -6.4 -4.13 -6.4 -6.2 C-6.4 -9.13 -4.03 -11.5 -1.1 -11.5 C.7 -11.5 2.39 -10.59 3.31 -9.13"/>
+    <path transform="translate(13 13) rotate(120)" style="animation-delay: 114ms" d="M0 3.695 C-2.13 2.46 -4.27 1.23 -6.4 0 C-6.4 -2.07 -6.4 -4.13 -6.4 -6.2 C-6.4 -9.13 -4.03 -11.5 -1.1 -11.5 C.7 -11.5 2.39 -10.59 3.31 -9.13"/>
+    <path transform="translate(13 13) rotate(180)" style="animation-delay: 162ms" d="M0 3.695 C-2.13 2.46 -4.27 1.23 -6.4 0 C-6.4 -2.07 -6.4 -4.13 -6.4 -6.2 C-6.4 -9.13 -4.03 -11.5 -1.1 -11.5 C.7 -11.5 2.39 -10.59 3.31 -9.13"/>
+    <path transform="translate(13 13) rotate(240)" style="animation-delay: 114ms" d="M0 3.695 C-2.13 2.46 -4.27 1.23 -6.4 0 C-6.4 -2.07 -6.4 -4.13 -6.4 -6.2 C-6.4 -9.13 -4.03 -11.5 -1.1 -11.5 C.7 -11.5 2.39 -10.59 3.31 -9.13"/>
+    <path transform="translate(13 13) rotate(300)" style="animation-delay: 48ms" d="M0 3.695 C-2.13 2.46 -4.27 1.23 -6.4 0 C-6.4 -2.07 -6.4 -4.13 -6.4 -6.2 C-6.4 -9.13 -4.03 -11.5 -1.1 -11.5 C.7 -11.5 2.39 -10.59 3.31 -9.13"/>
+  </g>
+</svg>

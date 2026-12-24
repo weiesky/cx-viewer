@@ -62,6 +62,21 @@ describe('isMutatingCommand — git mutating subset', () => {
     assert.equal(isMutatingCommand('git commit -m "update files"'), true);
   });
 
+  it('matches commits after Git global options inside shell commands', () => {
+    for (const command of [
+      `/bin/zsh -lc 'git -C "/tmp/my repo" -c commit.gpgsign=false commit --amend --no-edit'`,
+      `cd src && /usr/bin/git -c user.name="Dev Test" commit -m "update"`,
+      String.raw`git -C /tmp/my\ repo commit -F -`,
+      `git --no-pager --git-dir='.git' --work-tree=. commit -m test`,
+      'git --git-dir .git --work-tree . commit --amend',
+      'git -C . status && git -C . commit -m test',
+    ]) assert.equal(isMutatingCommand(command), true, command);
+    for (const command of [
+      'git -C . log --grep commit', 'git -c color.ui=false status; echo commit',
+      'git -C "my commit folder" diff', 'git -C commit status',
+    ]) assert.equal(isMutatingCommand(command), false, command);
+  });
+
   it('matches git checkout / reset / stash / merge / rebase / cherry-pick / restore / clean / rm', () => {
     assert.equal(isMutatingCommand('git checkout main'), true);
     assert.equal(isMutatingCommand('git reset --hard HEAD'), true);

@@ -5,7 +5,7 @@ import { ReloadOutlined, PlusOutlined, FolderOpenOutlined, FileZipOutlined, File
 import { parseToolXmlList, extractLoadedSkills } from '../../utils/helpers';
 import { extractLoadedTools } from '../../utils/requestTools';
 import { contextSeverityColor } from '../../utils/formatters';
-import { BUILTIN_SKILL_NAMES, countSkillWarningCandidates, mergeActiveSkills, groupActiveSkillsByScope } from '../../utils/skillsParser';
+import { BUILTIN_SKILL_NAMES, countSkillWarningCandidates, mergeActiveSkills, groupActiveSkillsByScope, groupPluginSkills } from '../../utils/skillsParser';
 import { t } from '../../i18n';
 import { apiUrl } from '../../utils/apiUrl';
 import { renderMemoryMarkdown } from '../../utils/markdown';
@@ -30,7 +30,7 @@ import sharedChrome from '../common/sharedChrome.module.css';
 const SUPPORTS_DIRECTORY_UPLOAD = typeof document !== 'undefined'
   && 'webkitdirectory' in document.createElement('input');
 
-// 头部 token 血条 hover/click 弹层的纯展示组件。父级负责：
+// 桌面端血条悬停弹层与移动端点按抽屉的纯展示组件。父级负责：
 // (a) 用 isOpen 条件挂载（父级把 popover/抽屉的 open 状态映射到是否渲染本组件 vs 占位 div），
 //     以保留 commit 0914cc5 的"hover 才解析 200 条 system-reminder"性能修复；
 // (b) 提供 fsSkills / memory 数据 props（父级 fetch + state 三态契约 null/false/数据）；
@@ -123,7 +123,7 @@ export default function CachePopoverContent({
       message.error(t('ui.skills.uploadFailed', { reason: err?.message || 'pack failed' }));
     }
   };
-  // 手机端 chip 描述 Modal 的当前条目；null = 关。{ title, description } 形态由 chip render 函数填入。
+  // 手机端共用弹窗显示单项描述或插件组列表。
   const [chipModal, setChipModal] = useState(null);
   const lastToolsRef = useRef(null);
   const lastParsedTools = useRef(null);
@@ -248,6 +248,64 @@ export default function CachePopoverContent({
     );
   };
 
+  const renderPluginList = ({ prefix, members }) => (
+    <div className={styles.pluginList}>
+      {members.map(({ name, description }) => {
+        const label = name.slice(prefix.length + 1);
+        if (isMobile) {
+          return (
+            <details key={name}>
+              <summary className={styles.pluginMember}>{label}</summary>
+              {renderChipPopoverContent(description)}
+            </details>
+          );
+        }
+        return (
+          <Popover
+            key={name}
+            title={name}
+            content={renderChipPopoverContent(description)}
+            placement="right"
+            trigger={['hover', 'focus']}
+            overlayStyle={{ maxWidth: 'min(480px, 32vw - 16px)', overflowWrap: 'anywhere' }}
+            mouseEnterDelay={0.2}
+          >
+            <button type="button" className={styles.pluginMember}>{label}</button>
+          </Popover>
+        );
+      })}
+    </div>
+  );
+
+  const renderPluginChips = (items) => groupPluginSkills(items).map(group => {
+    if (!group.members) return renderSkillChip(group);
+    const title = `${group.prefix} (${group.members.length})`;
+    const key = `plugin:${group.prefix}`;
+    const chip = (
+      <button
+        key={key}
+        type="button"
+        className={`${sharedChrome.cacheToolChip} ${styles.pluginGroup}`}
+        onClick={isMobile ? () => setChipModal({ title, group }) : undefined}
+      >
+        {title}
+      </button>
+    );
+    if (isMobile) return chip;
+    return (
+      <Popover
+        key={key}
+        title={title}
+        content={() => renderPluginList(group)}
+        trigger={['hover', 'focus']}
+        overlayStyle={{ maxWidth: 'min(424px, 36vw)', overflowWrap: 'anywhere' }}
+        mouseLeaveDelay={0.2}
+      >
+        {chip}
+      </Popover>
+    );
+  });
+
   // 拦截记忆区块内的 <a> 点击：仅对 memories root 内的生成 Markdown 触发明细 Modal。
   const handleMemoryLinkClick = (e) => {
     const a = e.target.closest('a');
@@ -274,10 +332,10 @@ export default function CachePopoverContent({
   );
   // Scoped rows: when fsSkills is available, split chips into global / project / plugin
   // rows. The historical fallback (mergedSkills === null) has no source info, so it keeps
-  // the original single merged row.
+  // a single row and recognizes plugin prefixes from the display names.
   const skillsBody = (() => {
     if (mergedSkills === null) {
-      return <div className={sharedChrome.toolChipGrid}>{skills.map(renderSkillChip)}</div>;
+      return <div className={sharedChrome.toolChipGrid}>{renderPluginChips(skills)}</div>;
     }
     const groups = groupActiveSkillsByScope(mergedSkills);
     const rows = [
@@ -291,7 +349,7 @@ export default function CachePopoverContent({
         {rows.map(row => (
           <div key={row.key} className={styles.skillScopeRow}>
             <span className={styles.skillScopeLabel}>{t(row.labelKey)}:</span>
-            {row.items.map(renderSkillChip)}
+            {row.key === 'plugin' ? renderPluginChips(row.items) : row.items.map(renderSkillChip)}
           </div>
         ))}
       </div>
@@ -572,9 +630,7 @@ export default function CachePopoverContent({
           zIndex={1101}
           destroyOnClose
         >
-          {chipModal.description
-            ? <div className={styles.chipDetailBody}>{chipModal.description}</div>
-            : <div className={`${styles.chipDetailBody} ${styles.chipDetailEmpty}`}>{t('ui.noDescription')}</div>}
+          {chipModal.group ? renderPluginList(chipModal.group) : renderChipPopoverContent(chipModal.description)}
         </Modal>
       )}
     </div>

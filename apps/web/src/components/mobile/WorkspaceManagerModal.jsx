@@ -8,7 +8,7 @@ import { sdkWorkspaceLabels } from '../../utils/sdkWorkspaceOrder';
 import Loading from '../common/Loading';
 import styles from './WorkspaceManagerModal.module.css';
 
-export default function WorkspaceManagerModal({ onClose, onOpenNewProject }) {
+export default function WorkspaceManagerModal({ onClose, onOpenNewProject, onWorkspaceTabsChange }) {
   const [live, setLive] = useState(null);
   const [loadFailed, setLoadFailed] = useState(false);
 
@@ -24,6 +24,7 @@ export default function WorkspaceManagerModal({ onClose, onOpenNewProject }) {
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const data = await response.json();
         if (lifetime.signal.aborted) return;
+        onWorkspaceTabsChange?.(data);
         const sessions = data.sessions || [];
         const params = new URLSearchParams(window.location.search);
         const requested = params.get('instance');

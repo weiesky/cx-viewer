@@ -1299,6 +1299,7 @@ class Mobile extends AppBase {
         {this.renderNewProjectModal()}
         {this.state.workspaceManagerVisible && !mobileIsLocalLog && (
           <WorkspaceManagerModal
+            onWorkspaceTabsChange={this.props.onWorkspaceTabsChange}
             onClose={() => this.setState({ workspaceManagerVisible: false })}
             onOpenNewProject={() => this.setState({ workspaceManagerVisible: false, newProjectOpen: true })}
           />

@@ -5,20 +5,14 @@ import styles from './Loading.module.css';
 
 const SIZE_PX = { small: 20, default: 32, large: 48 };
 
-// App-wide loading indicator: reuses the Codex brand sprite frame animation from the
-// chat panel's streaming spinner (orbiting.svg / shimmer.svg). A sprite is picked at
-// random per mount — intentionally varied (mirrors the existing streamSpinnerUrl
-// behavior). Must render via <object>, not <img> — some WebViews rasterize SMIL
-// <animate> to only its first frame, while <object> goes through the SVG document path
-// so the animation plays (the established conclusion from ChatView line 67). The sprite
-// switches frames by discretely shifting its viewBox, so it scales losslessly to any size.
+// Shared non-chat spinner. Use <object> because some WebViews rasterize
+// SMIL sprites in <img> at the first frame.
 // Sizes: small=20 / default=32 / large=48.
 // Two usages:
 //   Bare spinner (default): <Loading size="large" />
 //   Wrapper mode (the content-overlay successor to antd <Spin spinning={x}>):
 //     <Loading spinning={x}>{children}</Loading>
 export default function Loading({ size = 'default', spinning = true, className, style, children }) {
-  // Pick a sprite at random on mount (mirrors the existing streamSpinnerUrl behavior).
   const url = useMemo(() => (Math.random() < 0.5 ? orbitingUrl : shimmerUrl), []);
   const px = SIZE_PX[size] || SIZE_PX.default;
 

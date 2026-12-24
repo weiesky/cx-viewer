@@ -77,7 +77,7 @@ function LiveTagPopover({
           contextCompactionExcludedEpoch={contextCompactionExcludedEpoch}
         />
       ) : <div className={styles.cachePopoverPlaceholder} />}
-      trigger={['hover', 'focus', 'click']}
+      trigger="hover"
       placement="topRight"
       overlayInnerStyle={POPOVER_OVERLAY_STYLE}
       open={cachePopoverOpen}
@@ -88,8 +88,16 @@ function LiveTagPopover({
         className={styles.liveTag}
         style={triggerStyle}
         aria-haspopup="dialog"
-        aria-expanded={cachePopoverOpen}
+        aria-expanded={!!cachePopoverOpen}
         aria-label={t('ui.contextManagement')}
+        onKeyDown={event => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            if (!event.repeat) onOpenChange(!cachePopoverOpen);
+          } else if (event.key === 'Tab' && cachePopoverOpen) {
+            onOpenChange(false);
+          }
+        }}
       >
         <span className={styles.liveTagFill} />
         <span className={styles.liveTagContent}>

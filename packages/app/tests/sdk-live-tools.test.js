@@ -62,11 +62,18 @@ send({ type: 'turn.completed', usage: { input_tokens: 1, output_tokens: 1 } });
       let latest = progress.at(-1);
       const step = latest.toolProgress?.find(step => step.id === 'command-' + i);
       assert.equal(step?.status, 'in_progress', 'the current shell call must be visible while it runs');
+      const start = latest.content.find(b => b.id === step.id)._cxvTimeline;
+      assert.ok(start.startMs > 0);
+      assert.equal(start.endMs, undefined);
       writeFileSync(join(root, 'output-' + i), '1');
       await waitFor(() => progress.at(-1)?.toolProgress?.some(step => step.id === 'command-' + i && step.output === 'partial-' + i));
+      assert.deepEqual(progress.at(-1).content.find(b => b.id === step.id)._cxvTimeline, start);
       writeFileSync(join(root, 'complete-' + i), '1');
       await waitFor(() => progress.at(-1)?.toolProgress?.some(step => step.id === 'command-' + i && step.status === (i === 2 ? 'failed' : 'completed')));
       latest = progress.at(-1);
+      const timing = latest.content.find(b => b.id === step.id)._cxvTimeline;
+      assert.equal(timing.startMs, start.startMs);
+      assert.ok(timing.endMs >= timing.startMs);
       assert.equal(latest.toolProgress.filter(step => ['completed', 'failed'].includes(step.status)).length, i);
       assert.equal(latest.instanceKey, view.instanceKey);
     }
@@ -80,6 +87,9 @@ send({ type: 'turn.completed', usage: { input_tokens: 1, output_tokens: 1 } });
     const messages = final[0].body.input;
     const uses = messages.flatMap(message => Array.isArray(message.content) ? message.content : []).filter(block => block.type === 'tool_use');
     assert.deepEqual(uses.map(block => block.id), ['command-1', 'command-2', 'command-3']);
+    for (const block of uses) {
+      assert.deepEqual(block._cxvTimeline, progress.at(-1).content.find(b => b.id === block.id)._cxvTimeline);
+    }
     assert.equal(JSON.stringify(final).includes('toolProgress'), false, 'transient status never enters the canonical request');
   } finally {
     for (const name of ['final', ...[1, 2, 3].flatMap(i => ['output-' + i, 'complete-' + i])]) writeFileSync(join(root, name), 'cleanup');
@@ -127,6 +137,9 @@ for await (const line of createInterface({ input: process.stdin })) {
     const replay = getSdkStreamProgress(view);
     assert.equal(replay.sessionId, 'native-live-root'); assert.equal(replay.instanceKey, view.instanceKey);
     assert.equal(replay.toolProgress[0].status, 'in_progress');
+    const start = replay.content[0]._cxvTimeline;
+    assert.ok(start.startMs > 0);
+    assert.equal(start.endMs, undefined);
     assert.equal(replay.toolProgress[0].output.length, 16 * 1024);
     assert.equal(replay.toolProgress[0].outputTruncated, true);
     assert.equal(JSON.stringify(replay).includes('foreign output'), false);
@@ -137,9 +150,13 @@ for await (const line of createInterface({ input: process.stdin })) {
     writeFileSync(join(root, 'complete'), '1');
     await waitFor(() => progress.at(-1)?.toolProgress?.[0]?.status === 'completed');
     assert.equal(getSdkStreamProgress(view).toolProgress[0].output, 'native result');
+    const timing = getSdkStreamProgress(view).content[0]._cxvTimeline;
+    assert.equal(timing.startMs, start.startMs);
+    assert.ok(timing.endMs >= timing.startMs);
     writeFileSync(join(root, 'final'), '1'); await running;
     assert.equal(getSdkStreamProgress(view), null);
     assert.equal(entries.filter(entry => entry.mainAgent).length, 1);
+    assert.deepEqual(entries.find(entry => entry.mainAgent).body.input[1].content[0]._cxvTimeline, timing);
   } finally {
     for (const name of ['complete', 'final']) writeFileSync(join(root, name), 'cleanup');
     await running?.catch(() => {}); await stopSession();

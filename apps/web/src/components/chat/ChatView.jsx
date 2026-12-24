@@ -98,11 +98,7 @@ import { checkPathsExist, dedupePaths, peekPathExists, MD_PATH_CANDIDATE_ATTR, M
 import { BUILTIN_PRESETS } from '../../utils/builtinPresets';
 import defaultAvatarUrl from '../../img/default-avatar.svg';
 import loadingPetUrl from '../../img/loading-pet.gif';
-// 用 <object type="image/svg+xml"> 替代 <img>：WeChat / Android WebView 在 <img> 的 image 路径
-// 下经常把 SMIL <animate> 当 raster 处理只渲染第 0 帧；<object> 走 SVG document 路径，所有 WebView
-// 正确播放，且不依赖 dangerouslySetInnerHTML。
-import shimmerUrl from '../../img/codex/shimmer.svg';
-import orbitingUrl from '../../img/codex/orbiting.svg';
+import chatGptLoadingSvg from '../../img/chatgpt-loading.svg?raw';
 import styles from './ChatView.module.css';
 
 const { Text } = Typography;
@@ -422,7 +418,6 @@ class ChatView extends React.Component {
       userPromptsModalOpen: false,
       promptNavOpen: false,
       mdLightboxSrc: null,
-      streamingFading: false,
       stopOptimistic: false, // 点「停止」后乐观置 true：按钮/指示器立即切非运行态，真实 isStreaming 翻 false 或兜底超时后清除
       presetItems: [],
       mobilePresetModalVisible: false,
@@ -508,9 +503,6 @@ class ChatView extends React.Component {
     this._planAutoCancelled = new Set();
     // Plan V2 文件型 plan 的异步内容缓存（input.planFilePath → 文件正文）
     this._planFileFetches = new Set();
-    this._streamSpinnerUrl = props.isStreaming
-      ? (Math.random() < 0.5 ? orbitingUrl : shimmerUrl)
-      : null;
     this._unmounted = false;
     // 流式吸底控制器：收敛 7 处 scrollTop 写入、3 套并行机制、引用计数 lock、用户滚动意图暂停窗口
     // 详见 src/utils/stickyBottomController.js + plan modular-floating-hopper.md (v2.1)
@@ -980,11 +972,6 @@ class ChatView extends React.Component {
       const pendingInputs = reconcilePendingInputs(this.state.pendingInputs, this.state.allItems);
       if (pendingInputs !== this.state.pendingInputs) this.setState({ pendingInputs });
     }
-    if (prevProps.isStreaming !== this.props.isStreaming) {
-      this._streamSpinnerUrl = this.props.isStreaming
-        ? (Math.random() < 0.5 ? orbitingUrl : shimmerUrl)
-        : null;
-    }
     // workspace 切换：projectName 变了 → 按新 key 重新 hydrate；scroll 快照同样作废。
     // ChatView 是 class 组件不能直接用 useSessionStoragePersistedSet hook，这里手抄同款
     // 守卫语义：`空 → 非空` 是 /api/project-name 异步到达的延迟初始化，**跳过 rehydrate**
@@ -1226,25 +1213,8 @@ class ChatView extends React.Component {
       const el = useVirtuoso ? this._virtuosoScrollerEl : this.containerRef.current;
       if (el) this._stickyController.startSmoothFollow(el);
     }
-    // Streaming border fade-out: when isStreaming goes from true to false, trigger fade
-    if (prevProps.isStreaming && !this.props.isStreaming) {
-      this.setState({ streamingFading: true });
-      clearTimeout(this._streamingFadeTimer);
-      this._streamingFadeTimer = setTimeout(() => {
-        this.setState({ streamingFading: false });
-      }, 500);
-      // 真实停止落地：清除乐观标志与兜底定时器（正常路径，先于 4s 兜底）
-      if (this.state.stopOptimistic) this._clearStopOptimistic();
-    }
-    // 如果 streaming 在 fade-out 期间恢复，立即取消 fade 避免 spinner 以 opacity:0 显示
-    if (!prevProps.isStreaming && this.props.isStreaming && this.state.streamingFading) {
-      clearTimeout(this._streamingFadeTimer);
-      this.setState({ streamingFading: false });
-    }
-    // 新一轮在「本端 handleInputSend 之外」发起（中断后队列消息自动续发 / 其他 client / 直接 PTY 键入）：
-    // isStreaming 升起的上升沿即视为陈旧乐观标志失效，立即清除——否则 uiStreaming 会被旧 stopOptimistic
-    // 压住，最长到 4s 兜底才恢复，期间无 spinner、无停止按钮。
-    if (!prevProps.isStreaming && this.props.isStreaming && this.state.stopOptimistic) {
+    // 真实停止落地或其他客户端开启新一轮时，清除乐观停止标志和兜底定时器。
+    if (!!prevProps.isStreaming !== !!this.props.isStreaming && this.state.stopOptimistic) {
       this._clearStopOptimistic();
     }
     // Handle files dropped onto the app — add to pendingImages, send at submit time
@@ -1491,7 +1461,6 @@ class ChatView extends React.Component {
     this._toolFileMonitor.dispose();
     if (this._wsReconnectTimer) clearTimeout(this._wsReconnectTimer);
     if (this._planFeedbackTimer) clearTimeout(this._planFeedbackTimer);
-    if (this._streamingFadeTimer) clearTimeout(this._streamingFadeTimer);
     if (this._stopOptimisticTimer) clearTimeout(this._stopOptimisticTimer);
     // ask 流计时器 / _pendingHookAnswers / _pendingCancelIds 的清理收口到控制器 dispose()
     this._askFlow.dispose();
@@ -4892,7 +4861,6 @@ class ChatView extends React.Component {
     const { allItems, visibleCount, loading, terminalWidth, sidebarWidth } = this.state;
     const slashMenuModel = this.state.slashMenu.open ? this._buildSlashMenuModel() : { groups: [], flatItems: [] };
     const slashMenuLoading = this.state.slashMenu.open && !this.state.sdkSkillsReady && this.state.slashMenuFsSkills === null;
-    const streamSpinnerUrl = this._streamSpinnerUrl || shimmerUrl;
     const isElectronTab = typeof window !== 'undefined' && !!window.tabBridge;
     const showProxyChip = !this.props.isLocalLog && (this.props.sdkMode || !terminalVisible)
       && !(isMobile && !isPad) && !isElectronTab;
@@ -5045,15 +5013,14 @@ class ChatView extends React.Component {
       }
     }
 
-    // 仅在 streaming 或淡出期间挂 <img>，避免 ChatView 冷加载就 fetch 76KB 的 shimmer + orbiting。
-    // streamingFading 由 isStreaming true→false 时拉起 500ms（line ~551），覆盖淡出动画窗口。
+    // 首条内容到达后由流式头像接续动画，等待图标保留占位。
     // 乐观停止：点「停止」后立即按非运行态渲染（按钮 + 页内指示器），无需等 AppBase 的 SSE+2s。
     const uiStreaming = this.props.isStreaming && !this.state.stopOptimistic;
-    const showSpinner = uiStreaming || this.state.streamingFading;
-    const spinnerNode = showSpinner ? (
-      <div className={`${styles.streamingSpinnerWrap}${(!uiStreaming || streamingLiveItem) ? ' ' + styles.streamingSpinnerHidden : ''}`}>
-        <object type="image/svg+xml" data={streamSpinnerUrl} width="20" height="20" aria-hidden="true" tabIndex={-1} />
-      </div>
+    const spinnerNode = uiStreaming ? (
+      <div
+        className={`${styles.streamingSpinnerWrap}${streamingLiveItem ? ' ' + styles.streamingSpinnerHidden : ''}`}
+        dangerouslySetInnerHTML={{ __html: chatGptLoadingSvg }}
+      />
     ) : null;
 
     const targetIdx = this._scrollTargetIdx;
@@ -5198,6 +5165,7 @@ class ChatView extends React.Component {
           ) : null}
           {pendingBubbles}{optimisticQueueBubbles}
           {this._renderSdkErrors(true)}
+          {!loading && spinnerNode}
           {streamingLiveItem}
           <div className={styles.inputStackSpacer} aria-hidden="true" />
         </div>

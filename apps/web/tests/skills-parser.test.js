@@ -1,7 +1,44 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { countActiveUserSkills, countSkillWarningCandidates, mergeActiveSkills, groupActiveSkillsByScope } from '../src/utils/skillsParser.js';
+import { countActiveUserSkills, countSkillWarningCandidates, mergeActiveSkills, groupActiveSkillsByScope, groupPluginSkills } from '../src/utils/skillsParser.js';
+
+test('plugin chips group by first prefix in encounter order, retaining full names and descriptions', () => {
+  const skills = [
+    { name: 'pages:write-page', description: 'Write' },
+    { name: 'legacy' },
+    { name: 'plan:plan', description: '' },
+    { name: 'pages:admin:edit', description: 'Edit' },
+    { name: ':missing' },
+    { name: 'missing:' },
+  ];
+  assert.deepEqual(groupPluginSkills(skills), [
+    { prefix: 'pages', members: [skills[0], skills[3]] },
+    skills[1],
+    { prefix: 'plan', members: [skills[2]] },
+    skills[4],
+    skills[5],
+  ]);
+  assert.deepEqual(groupPluginSkills([]), []);
+});
+
+test('plugin grouping preserves the active count and fallback descriptions after scope filtering', () => {
+  const fsSkills = [
+    { name: 'project:manual', source: 'project', enabled: true },
+    { name: 'report', pluginName: 'templates@market', source: 'plugin', enabled: true },
+    { name: 'notes', pluginName: 'templates@market', source: 'plugin', enabled: true },
+    { name: 'disabled', pluginName: 'templates@market', source: 'plugin', enabled: false },
+  ];
+  const active = mergeActiveSkills(fsSkills, [{ name: 'templates:notes', description: 'From history' }]);
+  const { project, plugin } = groupActiveSkillsByScope(active);
+  const groups = groupPluginSkills(plugin);
+  assert.equal(groups.length, 1);
+  assert.equal(groups[0].members.length, 2);
+  assert.equal(groups[0].members[1].description, 'From history');
+  assert.equal(project[0].name, 'project:manual');
+  assert.equal(active.length, 3);
+  assert.equal(countSkillWarningCandidates(fsSkills), 1);
+});
 
 test('skill warning count includes active user/project skills but excludes plugins and builtins', () => {
   const skills = [

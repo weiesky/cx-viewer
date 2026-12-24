@@ -110,6 +110,77 @@ test('successful shell git commit refreshes file and Git panels once while faile
   controller.dispose();
 });
 
+function sdkShell(timestamp, command, output = '', status = 'completed', exit_code = 0) {
+  return {
+    method: 'TOOL', timestamp,
+    body: { tool_name: 'shell_command', _callId: 'item_0', tool_input: { command }, status },
+    response: { status: status === 'failed' ? 500 : 200, body: { output: { output, exit_code } } },
+  };
+}
+
+test('SDK shell completion refreshes before turn end, once per execution even with reused item IDs', () => {
+  const requests = [sdkShell('t1', 'git status')];
+  const session = { messages: [] };
+  const { controller, calls } = makeCheckingController([session], requests);
+  controller.check();
+  assert.deepEqual(calls, { file: 0, git: 0 });
+  for (const [index, command] of ['git commit -m one', 'git -C . commit -m two'].entries()) {
+    const expected = { file: index + 1, git: index + 1 };
+    requests.push(sdkShell('t' + (index + 2), command));
+    controller.check();
+    assert.deepEqual(calls, expected);
+    session.messages.push(
+      { role: 'assistant', content: [{ type: 'tool_use', id: 'item_0', name: 'shell_command', input: { command } }] },
+      { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'item_0' }] },
+    );
+    requests[requests.length - 1] = structuredClone(requests.at(-1));
+    controller.resetCursors();
+    controller.check();
+    assert.deepEqual(calls, expected, 'reconstruction and the transcript mirror must not refresh again');
+  }
+  controller.dispose();
+});
+
+test('SDK waits for completion and ignores unsuccessful commits without a commit summary', () => {
+  const requests = [
+    sdkShell('t1', 'git commit -m test', 'nothing to commit', 'failed', 1),
+    sdkShell('t2', 'git commit -m test', 'hook rejected', 'completed', 1),
+    sdkShell('t3', 'git log --oneline', '1234567 commit message'),
+    sdkShell('t4', 'git commit -m test', '', 'in_progress'),
+  ];
+  const { controller, calls } = makeCheckingController([], requests);
+  controller.check();
+  assert.deepEqual(calls, { file: 0, git: 0 });
+  requests[3] = sdkShell('t4', 'git commit -m test');
+  controller.check();
+  assert.deepEqual(calls, { file: 1, git: 1 });
+  controller.dispose();
+});
+
+test('Git summary detects a wrapped command or commit followed by a failing step', () => {
+  const requests = [sdkShell('t1', 'runner opaque', 'hook\n[main (root-commit) 39cb82a] init\n 1 file changed')];
+  const { controller, calls } = makeCheckingController([], requests);
+  controller.check();
+  assert.deepEqual(calls, { file: 1, git: 1 });
+  requests.push(sdkShell('t2', 'git commit -m fix && git push', '[feature/x 219cd89] fix\nerror: push rejected', 'failed', 1));
+  controller.check();
+  assert.deepEqual(calls, { file: 2, git: 2 });
+  controller.dispose();
+});
+
+test('transcript-only shell results also recognize a completed commit in a script', () => {
+  const session = { messages: [
+    { role: 'assistant', content: [{ type: 'tool_use', id: 'wrapped', name: 'shell_command', input: { command: './release' } }] },
+    { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'wrapped', is_error: true,
+      content: '[detached HEAD 35b41e7] build\nfollow-up failed' }] },
+  ] };
+  const { controller, calls } = makeCheckingController([session]);
+  controller.check();
+  controller.check();
+  assert.deepEqual(calls, { file: 1, git: 1 });
+  controller.dispose();
+});
+
 test('stable long sessions scan only the tail while retaining earlier tool metadata', () => {
   let reads = 0;
   const history = Array.from({ length: 1000 }, () => ({ get role() { reads++; return 'assistant'; }, content: [] }));

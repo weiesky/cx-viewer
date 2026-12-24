@@ -143,7 +143,7 @@ class ChatMessage extends React.Component {
       p.showTrailingCursor !== n.showTrailingCursor ||
       p.showThinkingSummaries !== n.showThinkingSummaries ||
       p.toolResultMap !== n.toolResultMap || p.readContentMap !== n.readContentMap ||
-      p.toolStatusMap !== n.toolStatusMap ||
+      p.toolStatusMap !== n.toolStatusMap || p.shellFolds !== n.shellFolds ||
       p.editSnapshotMap !== n.editSnapshotMap || p.askAnswerMap !== n.askAnswerMap ||
       p.planApprovalMap !== n.planApprovalMap || p.latestPlanContent !== n.latestPlanContent ||
       p.ptyPrompt !== n.ptyPrompt || p.cliMode !== n.cliMode ||
@@ -314,10 +314,25 @@ class ChatMessage extends React.Component {
   _toolBox(tu, label, children) {
     return (
       <div key={tu.id} className={styles.toolBox}>
-        <Text strong className={styles.toolLabel}>{label}{this._renderToolStatus(tu.id)}</Text>
+        <Text strong className={styles.toolLabel}>{this._renderToolLabel(tu, label)}</Text>
         {children}
       </div>
     );
+  }
+
+  _renderToolLabel(tu, label) {
+    const status = this._renderToolStatus(tu.id);
+    const { startMs, endMs } = tu._cxvTimeline || {};
+    if (tu.name !== 'shell_command' || !Number.isSafeInteger(startMs) || startMs <= 0) return <>{label}{status}</>;
+    const start = new Date(startMs);
+    if (Number.isNaN(start.getTime())) return <>{label}{status}</>;
+    const seconds = Number.isSafeInteger(endMs) && endMs >= startMs && this.props.toolStatusMap?.[tu.id] !== 'in_progress'
+      ? Math.round((endMs - startMs) / 1000) : null;
+    return <>
+      <span className={styles.shellTime}>{formatHms(start)}</span>
+      {label}{status}
+      {seconds != null && <span className={styles.shellTime}>{t('ui.minuteSecond', { m: Math.floor(seconds / 60), s: seconds % 60 })}</span>}
+    </>;
   }
 
   _renderToolStatus(id) {
@@ -388,32 +403,19 @@ class ChatMessage extends React.Component {
     const cmd = inp.command || '';
     const desc = inp.description || '';
     const lineCount = cmd.split('\n').length;
-    // 如果命令超过5行，使用折叠组件
-    if (lineCount > 5) {
-      return (
-        <div key={tu.id} className={styles.toolBox}>
-          <Text strong className={styles.toolLabel}>
-            shell_command{desc ? <span className={styles.descSpan}> — {desc}</span> : ''}
-            {this._renderToolStatus(tu.id)}
-          </Text>
-          <Collapse
-            ghost
-            size="small"
-            items={[{
-              key: '1',
-              label: <Text type="secondary" className={styles.bashCollapseLabel}>{t('ui.shellCommand')} ({lineCount} {t('ui.lines')})</Text>,
-              children: this._toolCodePre(cmd),
-            }]}
-            className={styles.collapseMargin}
-          />
-        </div>
-      );
-    }
-    return this._toolBox(
-      tu,
-      <>shell_command{desc ? <span className={styles.descSpan}> — {desc}</span> : ''}</>,
-      this._toolCodePre(cmd)
-    );
+    const body = lineCount > 5 ? (
+      <Collapse
+        ghost
+        size="small"
+        items={[{
+          key: '1',
+          label: <Text type="secondary" className={styles.bashCollapseLabel}>{t('ui.shellCommand')} ({lineCount} {t('ui.lines')})</Text>,
+          children: this._toolCodePre(cmd),
+        }]}
+        className={styles.collapseMargin}
+      />
+    ) : this._toolCodePre(cmd);
+    return this._toolBox(tu, <>shell_command{desc ? <span className={styles.descSpan}> — {desc}</span> : ''}</>, body);
   }
 
   _renderTool_ApplyPatch(tu, inp) {
@@ -1070,11 +1072,10 @@ class ChatMessage extends React.Component {
         mouseEnterDelay={0.5}
         {...((isMobile && !isPad) ? { trigger: 'click', ...(!isIOS && { getPopupContainer: (node) => node.parentElement }) } : {})}
       >
-        <span className={styles.simplifiedToolTag}>
-          <span className={styles.simplifiedToolText}>
+        <span className={styles.simplifiedToolTag} data-timed-shell={tu.name === 'shell_command' && tu._cxvTimeline?.startMs ? '' : undefined}>
+          {this._renderToolLabel(tu, <span className={styles.simplifiedToolText}>
             {tu.name}{summary && <span className={styles.simplifiedToolSummary}>: {summary}</span>}
-          </span>
-          {this._renderToolStatus(tu.id)}
+          </span>)}
         </span>
       </Popover>
     );
@@ -1170,6 +1171,62 @@ class ChatMessage extends React.Component {
     );
   }
 
+  // A live bubble owns one content array. A merged history bubble may
+  // distribute the same run over many messages with separate result maps.
+  _shellFolds(messages) {
+    const folds = new Map();
+    const run = [];
+    const flush = () => {
+      if (run.length > 3) {
+        const first = run[0], count = run.length - 2;
+        const runKey = `${first._cxvTimeline?.startMs ?? ''}:${first.id}`;
+        const expanded = this.state.expandedShellRuns?.has(runKey) || false;
+        const title = `${t(expanded ? 'ui.collapse' : 'ui.expand')} ${count} shell_command`;
+        const toggle = (
+          <button key={`shell-fold-${first.id}`} type="button" className={styles.shellFold}
+            aria-expanded={expanded} aria-label={title} title={title}
+            onClick={() => this.setState(prev => {
+              const expandedShellRuns = new Set(prev.expandedShellRuns);
+              if (expandedShellRuns.has(runKey)) expandedShellRuns.delete(runKey);
+              else expandedShellRuns.add(runKey);
+              return { expandedShellRuns };
+            })}>
+            {expanded ? t('ui.collapse') : '...'}
+          </button>
+        );
+        folds.set(first, { toggle, hidden: !expanded });
+        if (!expanded) for (let i = 1; i < count; i++) folds.set(run[i], { hidden: true });
+      }
+      run.length = 0;
+    };
+    for (const { role, content, toolResultMap, activeDangerousPrompt } of messages) {
+      if (role === 'system') { flush(); continue; }
+      for (const block of content) {
+        const result = toolResultMap?.[block?.id];
+        if (block?.type === 'tool_use' && block.name === 'shell_command'
+            && !(activeDangerousPrompt && !result) && !result?.isPermissionDenied && !hasInlineToolResultImage(result)) {
+          run.push(block);
+        } else {
+          flush();
+        }
+      }
+    }
+    flush();
+    return folds;
+  }
+
+  _appendTool(nodes, tu, tr, fold, isFirstPending) {
+    if (fold?.toggle) nodes.push(fold.toggle);
+    if (fold?.hidden) return;
+    const compact = !this.props.showFullToolContent && !isFullDisplayTool(tu.name) && !this._getToolPatchOperations(tu).length;
+    nodes.push(compact ? this._renderSimplifiedToolPill(tu, tr) : this.renderToolCall(tu));
+    if (isFirstPending && this.props.activeDangerousPrompt && this.props.cliMode) {
+      nodes.push(this.renderDangerApproval(tu.id, this.props.activeDangerousPrompt));
+    }
+    const trailing = this._renderToolResultTrailing(tu, tr);
+    if (trailing) nodes.push(trailing);
+  }
+
   _renderAssistantContentLegacy(content, toolResultMap = {}) {
     const textBlocks = content.filter(b => b.type === 'text');
     const toolUseBlocks = content.filter(b => b.type === 'tool_use');
@@ -1206,28 +1263,11 @@ class ChatMessage extends React.Component {
       }
     });
 
-    const simplify = !this.props.showFullToolContent;
-    toolUseBlocks.forEach((tu, tuIdx) => {
-      const tr = toolResultMap[tu.id];
-      const fullDisplay = isFullDisplayTool(tu.name) || this._getToolPatchOperations(tu).length > 0;
-      if (simplify && !fullDisplay) {
-        // 简化模式：非完整展示工具只显示标签，hover/click 显示完整内容
-        innerContent.push(this._renderSimplifiedToolPill(tu, tr));
-      } else {
-        innerContent.push(this.renderToolCall(tu));
-      }
-
-      // 危险操作审批卡片：第一个无 tool_result 的 tool_use + 有活跃的 dangerous prompt
-      const isFirstPendingTool = !tr && !toolUseBlocks.slice(0, tuIdx).some(t2 => !toolResultMap[t2.id]);
-      if (isFirstPendingTool && this.props.activeDangerousPrompt && this.props.cliMode) {
-        const dp = this.props.activeDangerousPrompt;
-        innerContent.push(this.renderDangerApproval(tu.id, dp));
-      }
-
-      // 权限拒绝的 tool_result 加红色标记（共享 helper，返回 node|null）
-      const trNode = this._renderToolResultTrailing(tu, tr);
-      if (trNode) innerContent.push(trNode);
-    });
+    const folds = this.props.shellFolds ?? this._shellFolds([{ ...this.props, content, toolResultMap }]);
+    const firstPending = toolUseBlocks.find(tu => !toolResultMap[tu.id]);
+    for (const tu of toolUseBlocks) {
+      this._appendTool(innerContent, tu, toolResultMap[tu.id], folds.get(tu), tu === firstPending);
+    }
 
     return innerContent;
   }
@@ -1254,14 +1294,8 @@ class ChatMessage extends React.Component {
       innerContent.push(this._renderThinkingEntry(mergedThinking.text, mergedThinking.isEmpty, isCursorTarget));
     }
 
-    // 2. 工具调用辅助：维护非 consumed 的 tool_use 列表，用于 isFirstPendingTool 判断
-    const toolUseGlobalIndices = [];
-    for (let i = 0; i < content.length; i++) {
-      if (content[i] && content[i].type === 'tool_use' && !consumedIndices.has(i)) {
-        toolUseGlobalIndices.push(i);
-      }
-    }
-    const simplify = !this.props.showFullToolContent;
+    const folds = this.props.shellFolds ?? this._shellFolds([{ ...this.props, content, toolResultMap }]);
+    const firstPending = content.find((b, i) => b?.type === 'tool_use' && !consumedIndices.has(i) && !toolResultMap[b.id]);
 
     // 3. groups 索引：globalIndex → group object（按 serverToolUseIndex 或 webSearchResultIndex）
     const groupStartMap = new Map();
@@ -1299,23 +1333,7 @@ class ChatMessage extends React.Component {
       }
 
       if (block.type === 'tool_use') {
-        const tu = block;
-        const tuIdxInList = toolUseGlobalIndices.indexOf(i);
-        const tr = toolResultMap[tu.id];
-        const fullDisplay = isFullDisplayTool(tu.name) || this._getToolPatchOperations(tu).length > 0;
-        if (simplify && !fullDisplay) {
-          innerContent.push(this._renderSimplifiedToolPill(tu, tr));
-        } else {
-          innerContent.push(this.renderToolCall(tu));
-        }
-        const isFirstPendingTool = !tr && tuIdxInList >= 0 && !toolUseGlobalIndices.slice(0, tuIdxInList).some(gi => !toolResultMap[content[gi].id]);
-        if (isFirstPendingTool && this.props.activeDangerousPrompt && this.props.cliMode) {
-          const dp = this.props.activeDangerousPrompt;
-          innerContent.push(this.renderDangerApproval(tu.id, dp));
-        }
-
-        const trNode = this._renderToolResultTrailing(tu, tr);
-        if (trNode) innerContent.push(trNode);
+        this._appendTool(innerContent, block, toolResultMap[block.id], folds.get(block), block === firstPending);
         continue;
       }
 
@@ -1623,8 +1641,10 @@ class ChatMessage extends React.Component {
   // rendering in runMember mode (content only, no shell of its own).
   renderToolRun() {
     const { role, runMembers } = this.props;
-    if (role === 'sub-agent-chat') return this._renderSubAgentShell(runMembers);
-    return this._renderAssistantShell(runMembers);
+    const shellFolds = this._shellFolds(runMembers.map(member => member.props));
+    const members = shellFolds.size ? runMembers.map(member => React.cloneElement(member, { shellFolds })) : runMembers;
+    if (role === 'sub-agent-chat') return this._renderSubAgentShell(members);
+    return this._renderAssistantShell(members);
   }
 
   renderRunMember() {

@@ -23,6 +23,7 @@ const directory = mkdtempSync(join(web, 'node_modules/.cache/sdk-tabs-test-'));
 const output = join(directory, 'components.cjs');
 await build({ stdin: { contents: `export { default as Component } from './src/components/dashboard/SdkWorkspaceTabs.jsx';
 export { default as CachePopoverContent } from './src/components/dashboard/CachePopoverContent.jsx';
+export { default as LiveTagPopover } from './src/components/dashboard/LiveTagPopover.jsx';
 export { default as UserPromptsModal } from './src/components/chat/UserPromptsModal.jsx';
 export { default as GitChanges } from './src/components/git/GitChanges.jsx';
 export { default as ScheduleTaskModal } from './src/components/common/ScheduleTaskModal.jsx';
@@ -959,6 +960,54 @@ test('workspace history navigation remounts the scoped provider and supports bac
   f.cleanup(); assert.equal(f.windowEvents.has('popstate'), false);
 });
 
+test('live tab switches paint the exact target immediately without reusing session or approval data', async t => {
+  const React = require('react');
+  const root = fixture(t, { component: 'WorkspaceRoot', props: { children: React.createElement('view') } });
+  const go = search => {
+    window.location.search = search;
+    root.windowEvents.get('popstate')();
+    root.draw();
+    return new root.AppBase(root.tree.props.children.props);
+  };
+  root.draw();
+  const publish = root.tree.props.children.props.onWorkspaceTabsChange;
+  const sessions = [session('a'), { ...session('b', true), sessionId: 'private', extra: 'unused' }];
+  publish({ sessions, sdkMode: true });
+  const b = go('?instance=b');
+  assert.equal(b.state.viewMode, 'chat');
+  assert.equal(b.state.projectName, 'same');
+  assert.equal(b.state.themeColor, 'dark');
+  assert.ok(b.state.cliMode && b.state.sdkMode && !b.state.ptyMode);
+  assert.deepEqual(b.state.requests, []);
+  assert.equal(b.state.approvalGlobal.ask, null);
+  assert.deepEqual(b.props.initialWorkspace.target, session('b', true));
+  publish({ sessions: [], sdkMode: true }); // retired A response
+  assert.equal(go('?instance=a').props.initialWorkspace.target.instanceKey, 'a');
+  for (const search of ['?instance=unknown', '?instance=b&logfile=archive', '?workspaces=1', '?instance=a&workspaces=1']) {
+    assert.equal(go(search).props.initialWorkspace, undefined);
+  }
+  go('?instance=a').props.onWorkspaceTabsChange({ sessions, ptyMode: true });
+  const pty = go('?instance=b');
+  assert.ok(pty.state.ptyMode && !pty.state.sdkMode && !pty.state.ptyQueueAvailable);
+  assert.equal(pty.state.viewMode, 'chat');
+  const previous = pty.state;
+  pty.state = { ...previous, viewMode: 'raw' };
+  pty.componentDidUpdate(pty.props, previous);
+  assert.equal(go('?instance=a').state.viewMode, 'raw', 'keep an explicitly selected network view');
+  root.reload();
+  assert.equal(root.tree.props.children.props.initialWorkspace, undefined);
+
+  const f = fixture(t, { props: b.renderWorkspaces().props });
+  window.location.search = '?instance=b';
+  f.live = [session('b'), session('c')];
+  const first = f.draw();
+  assert.deepEqual(first.ids, ['a', 'b']);
+  assert.equal(first.rows.get('b').props['aria-current'], 'page');
+  assert.equal(first.rows.get('a').props['aria-current'], undefined);
+  await f.tick();
+  assert.deepEqual(f.draw().ids, ['b', 'c'], 'the fresh registry replaces the initial tab strip');
+});
+
 test('a retired settings provider cannot overwrite global language with a late workspace response', async t => {
   const f = fixture(t, { component: 'SettingsProvider' }), { getLang } = require(output);
   const previous = getLang(); let settle;
@@ -1241,6 +1290,78 @@ test('SDK shell-only progress uses existing tool cards and results before any ca
   assert.equal(messages().length, 0, 'optimistic Stop hides the live process immediately');
   view.state.stopOptimistic = false; view.props = { ...props, sessionUpperBoundTs: 1 };
   assert.equal(messages().length, 0, 'a pinned historical view never receives current live tools');
+});
+
+test('shell folding starts at four, tracks the latest pair and keeps independent runs expandable', t => {
+  fixture(t);
+  const { ChatMessage } = require(output);
+  const shell = n => ({ type: 'tool_use', id: 'cmd' + n, name: 'shell_command', input: { command: 'echo ' + n } });
+  const message = new ChatMessage({ role: 'assistant' });
+  message.setState = update => Object.assign(message.state, update(message.state));
+  const commands = [1, 2, 3, 4, 5].map(shell);
+  const render = blocks => message.renderAssistantContent(blocks);
+  const keys = nodes => nodes.map(node => node.key);
+  assert.deepEqual(keys(render(commands.slice(0, 3))), ['stag-cmd1', 'stag-cmd2', 'stag-cmd3']);
+  const four = render(commands.slice(0, 4));
+  assert.deepEqual(keys(four), ['shell-fold-cmd1', 'stag-cmd3', 'stag-cmd4']);
+  assert.equal(four[0].props.children, '...');
+  assert.equal(four[0].props['aria-expanded'], false);
+  assert.deepEqual(keys(render(commands)), ['shell-fold-cmd1', 'stag-cmd4', 'stag-cmd5']);
+  const mixed = [...commands, { type: 'tool_use', name: 'exec_command', id: 'other' }, ...[6, 7, 8, 9].map(shell)];
+  four[0].props.onClick();
+  const expanded = render(mixed);
+  assert.equal(expanded[0].props['aria-expanded'], true);
+  assert.deepEqual(keys(expanded).slice(1), ['stag-cmd1', 'stag-cmd2', 'stag-cmd3', 'stag-cmd4', 'stag-cmd5',
+    'stag-other', 'shell-fold-cmd6', 'stag-cmd8', 'stag-cmd9']);
+  expanded[0].props.onClick();
+  assert.equal(render(mixed)[0].props['aria-expanded'], false);
+  const split = [...commands.slice(0, 2), { type: 'text', text: 'break' }, ...commands.slice(2)];
+  assert.equal(render(split).filter(node => node.type === 'button').length, 0);
+  assert.deepEqual(keys(message._renderAssistantContentInOrder(commands, {}, [], new Set())), keys(render(commands)));
+});
+
+test('merged history folds commands spanning member messages without dropping their own props', t => {
+  fixture(t);
+  const { ChatMessage } = require(output), React = require('react');
+  const members = [1, 2, 3, 4].map(n => React.createElement(ChatMessage, {
+    key: n, role: 'assistant', runMember: true, timestamp: n,
+    content: [{ type: 'tool_use', name: 'shell_command', id: 'h' + n, input: { command: 'pwd' } }],
+  }));
+  const parent = new ChatMessage({ role: 'assistant', runMembers: members });
+  parent.setState = update => Object.assign(parent.state, update(parent.state));
+  parent._renderAssistantShell = nodes => nodes;
+  const render = () => parent.renderToolRun().flatMap(node => {
+    const child = new ChatMessage(node.props);
+    return child.renderRunMember().props.children;
+  });
+  const folded = render();
+  assert.deepEqual(folded.map(node => node.key), ['shell-fold-h1', 'stag-h3', 'stag-h4']);
+  folded[0].props.onClick();
+  assert.equal(render().length, 5);
+  assert.deepEqual(parent.renderToolRun().map(node => node.props.timestamp), [1, 2, 3, 4]);
+});
+
+test('shell labels use the command clock in compact and full mode, including failures', t => {
+  fixture(t);
+  const { ChatMessage, setLang, getLang } = require(output);
+  const previous = getLang();
+  t.after(() => setLang(previous)); setLang('zh');
+  const startMs = new Date(2026, 11, 24, 9, 8, 7).getTime();
+  const tool = { type: 'tool_use', id: 'clock', name: 'shell_command', input: { command: 'pwd' },
+    _cxvTimeline: { startMs, endMs: startMs + 62300 } };
+  const message = new ChatMessage({ displayTs: startMs - 60000, toolStatusMap: { clock: 'failed' } });
+  const text = node => typeof node === 'string' ? node : require('react').Children.toArray(node?.props?.children).map(text).join('');
+  const label = block => text(message._renderSimplifiedToolPill(block));
+  assert.match(label(tool), /^09:08:07shell_command: pwd.*失败1分2秒$/);
+  assert.match(text(message.renderToolCall(tool)), /^09:08:07shell_command.*失败1分2秒pwd$/);
+  assert.doesNotMatch(label({ ...tool, _cxvTimeline: undefined }), /09:|分/);
+  assert.doesNotMatch(label({ ...tool, _cxvTimeline: { startMs, endMs: startMs - 1 } }), /分/);
+  assert.match(label({ ...tool, _cxvTimeline: { startMs, endMs: startMs } }), /0分0秒$/);
+  assert.match(label({ ...tool, _cxvTimeline: { startMs, endMs: startMs + 1999 } }), /0分2秒$/);
+  assert.match(label({ ...tool, _cxvTimeline: { startMs, endMs: startMs + 59999 } }), /1分0秒$/);
+  message.props = { toolStatusMap: { clock: 'in_progress' } };
+  assert.match(label(tool), /^09:08:07shell_command[^分]*$/);
+  assert.doesNotMatch(label({ ...tool, name: 'exec_command' }), /09:|分/);
 });
 
 test('long live shell output shows each new tail in full cards and compact popovers', t => {
@@ -2554,19 +2675,65 @@ test('prompt navigation reveals the exact folded row when neighboring rows share
 });
 
 
+test('desktop context bar has no click handler and handles keyboard activation separately from hover', t => {
+  const changes = [];
+  const props = { cachePopoverOpen: false, onOpenChange: open => {
+    changes.push(open);
+    props.cachePopoverOpen = open;
+  } };
+  const f = fixture(t, { component: () => require(output).LiveTagPopover.type(props) });
+  const button = () => f.tree.props.children.props;
+  f.draw();
+  assert.equal(f.tree.props.trigger, 'hover');
+  assert.equal(button().onClick, undefined);
+  assert.equal(button().onFocus, undefined);
+  f.tree.props.onOpenChange(true);
+  f.draw();
+  assert.equal(button().onClick, undefined);
+  assert.equal(button()['aria-expanded'], true);
+  f.tree.props.onOpenChange(false);
+  f.draw();
+  for (const key of ['Enter', ' ']) {
+    let prevented = false;
+    button().onKeyDown({ key, preventDefault: () => { prevented = true; } });
+    assert.equal(prevented, true);
+    f.draw();
+    button().onKeyDown({ key, repeat: true, preventDefault() {} });
+  }
+  assert.deepEqual(changes, [true, false, true, false]);
+  f.tree.props.onOpenChange(true);
+  f.draw();
+  button().onKeyDown({ key: 'Tab' });
+  assert.equal(changes.at(-1), false);
+});
+
 test('active skills preserve authoritative scoped rows and exclude disabled or builtin entries', t => {
   const f = fixture(t, { component: 'CachePopoverContent', props: { requests: [], memory: null, codexMd: null, fsSkills: [
     { name: 'global-fixture', source: 'user', enabled: true },
     { name: 'project-fixture', source: 'project', enabled: true },
-    { name: 'plugin-fixture', source: 'plugin', pluginName: 'fixture@bundled', enabled: true },
+    { name: 'plugin-fixture', source: 'plugin', pluginName: 'fixture@bundled', enabled: true, description: 'First skill' },
+    { name: 'second', source: 'plugin', pluginName: 'fixture@bundled', enabled: true },
+    { name: 'skipped', source: 'plugin', pluginName: 'fixture@bundled', enabled: false },
     { name: 'disabled-fixture', source: 'user', enabled: false },
     { name: 'builtin-fixture', source: 'builtin', enabled: true },
   ] } }); f.draw();
   const React = require('react'), exports = require(output);
   const labels = descendants(f.tree, node => node.type === 'span').map(node => React.Children.toArray(node.props.children).join(''));
   for (const scope of ['global', 'project', 'plugin']) assert.ok(labels.includes(exports.translate('ui.skillScopeRow.' + scope) + ':'));
-  for (const name of ['global-fixture', 'project-fixture', 'fixture:plugin-fixture']) assert.ok(labels.includes(name));
+  for (const name of ['global-fixture', 'project-fixture']) assert.ok(labels.includes(name));
   assert.ok(!labels.includes('disabled-fixture')); assert.ok(!labels.includes('builtin-fixture'));
+  assert.ok(!labels.includes('fixture:plugin-fixture'));
+  const { Popover } = require('antd');
+  const groups = descendants(f.tree, node => node.type === Popover && node.props.title === 'fixture (2)');
+  assert.equal(groups.length, 1);
+  assert.equal(groups[0].props.children.props.children, 'fixture (2)');
+  assert.ok(groups[0].props.trigger.includes('hover'));
+  const members = descendants(groups[0].props.content(), node => node.type === Popover);
+  assert.deepEqual(members.map(member => member.props.children.props.children), ['plugin-fixture', 'second']);
+  assert.ok(members.every(member => member.props.trigger.includes('hover')));
+  assert.equal(members[0].props.title, 'fixture:plugin-fixture');
+  assert.equal(members[0].props.content.props.children, 'First skill');
+  assert.equal(members[1].props.content.props.children, exports.translate('ui.noDescription'));
 });
 
 test('slash menu keyboard selection fills native dollar invocation without sending, and IME or hidden layouts fall through', t => {

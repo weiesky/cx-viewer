@@ -143,6 +143,7 @@ export function sdkItemToToolUseBlock(item) {
       type: 'tool_use',
       id,
       name: 'shell_command',
+      ...(item.timeline ? { _cxvTimeline: item.timeline } : {}),
       input: {
         command: item.command || '',
       },
