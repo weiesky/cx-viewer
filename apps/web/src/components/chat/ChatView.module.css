@@ -483,10 +483,10 @@
 }
 
 .streamingSpinnerWrap {
+  color: var(--model-logo-mono);
   display: flex;
   justify-content: center;
   padding: 4px 0;
-  transition: opacity 0.5s ease-out;
   /* 纯装饰的 loading 动画：不可选中，且不拦截鼠标（拖选文字时直接划过，不被高亮/选中）。 */
   user-select: none;
   -webkit-user-select: none;
@@ -494,7 +494,12 @@
 }
 
 .streamingSpinnerHidden {
-  opacity: 0;
+  visibility: hidden;
+}
+
+.streamingSpinnerHidden svg g,
+.streamingSpinnerHidden svg path {
+  animation-play-state: paused;
 }
 
 .sessionDivider {
