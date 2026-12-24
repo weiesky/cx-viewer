@@ -23,6 +23,7 @@ const directory = mkdtempSync(join(web, 'node_modules/.cache/sdk-tabs-test-'));
 const output = join(directory, 'components.cjs');
 await build({ stdin: { contents: `export { default as Component } from './src/components/dashboard/SdkWorkspaceTabs.jsx';
 export { default as CachePopoverContent } from './src/components/dashboard/CachePopoverContent.jsx';
+export { default as LiveTagPopover } from './src/components/dashboard/LiveTagPopover.jsx';
 export { default as UserPromptsModal } from './src/components/chat/UserPromptsModal.jsx';
 export { default as GitChanges } from './src/components/git/GitChanges.jsx';
 export { default as ScheduleTaskModal } from './src/components/common/ScheduleTaskModal.jsx';
@@ -2673,6 +2674,38 @@ test('prompt navigation reveals the exact folded row when neighboring rows share
   assert.equal(view.state.highlightVisibleIdx, 63);
 });
 
+
+test('desktop context bar has no click handler and handles keyboard activation separately from hover', t => {
+  const changes = [];
+  const props = { cachePopoverOpen: false, onOpenChange: open => {
+    changes.push(open);
+    props.cachePopoverOpen = open;
+  } };
+  const f = fixture(t, { component: () => require(output).LiveTagPopover.type(props) });
+  const button = () => f.tree.props.children.props;
+  f.draw();
+  assert.equal(f.tree.props.trigger, 'hover');
+  assert.equal(button().onClick, undefined);
+  assert.equal(button().onFocus, undefined);
+  f.tree.props.onOpenChange(true);
+  f.draw();
+  assert.equal(button().onClick, undefined);
+  assert.equal(button()['aria-expanded'], true);
+  f.tree.props.onOpenChange(false);
+  f.draw();
+  for (const key of ['Enter', ' ']) {
+    let prevented = false;
+    button().onKeyDown({ key, preventDefault: () => { prevented = true; } });
+    assert.equal(prevented, true);
+    f.draw();
+    button().onKeyDown({ key, repeat: true, preventDefault() {} });
+  }
+  assert.deepEqual(changes, [true, false, true, false]);
+  f.tree.props.onOpenChange(true);
+  f.draw();
+  button().onKeyDown({ key: 'Tab' });
+  assert.equal(changes.at(-1), false);
+});
 
 test('active skills preserve authoritative scoped rows and exclude disabled or builtin entries', t => {
   const f = fixture(t, { component: 'CachePopoverContent', props: { requests: [], memory: null, codexMd: null, fsSkills: [

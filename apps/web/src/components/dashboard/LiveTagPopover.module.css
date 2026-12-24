@@ -3,7 +3,7 @@
 .liveTag {
   appearance: none;
   font-family: inherit;
-  cursor: pointer;
+  cursor: default;
   position: relative;
   display: inline-flex;
   align-items: center;
