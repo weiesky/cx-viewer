@@ -422,6 +422,33 @@
   flex-shrink: 0;
 }
 
+.simplifiedToolTag[data-timed-shell] {
+  max-width: min(540px, 100%);
+}
+
+.shellTime {
+  flex: none;
+  white-space: nowrap;
+  color: var(--text-secondary);
+  font: 11px var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.shellTime:first-child { margin-inline-end: 8px; }
+.shellTime:last-child { margin-inline-start: 8px; }
+
+.shellFold {
+  display: block;
+  border: 0;
+  border-radius: 14px;
+  padding: 0 10px;
+  margin: 2px 0;
+  font: 12px/22px var(--font-mono);
+  color: var(--text-secondary);
+  background: var(--bg-code);
+  cursor: pointer;
+}
+.shellFold:hover, .shellFold:focus-visible { background: var(--bg-code-hover); }
+
 .simplifiedToolPopoverContent {
   max-width: 520px;
   max-height: 360px;
@@ -445,6 +472,12 @@
 }
 
 @media (max-width: 768px) {
+  .simplifiedToolTag[data-timed-shell] {
+    padding-inline: 6px;
+    font-size: 11px;
+  }
+  .shellTime:first-child { margin-inline-end: 4px; }
+  .shellTime:last-child, .simplifiedToolTag[data-timed-shell] .liveToolStatus { margin-inline-start: 4px; }
   .simplifiedToolPopoverContent {
     max-width: calc(100vw - 48px);
     max-height: 260px;

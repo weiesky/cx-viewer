@@ -1291,6 +1291,78 @@ test('SDK shell-only progress uses existing tool cards and results before any ca
   assert.equal(messages().length, 0, 'a pinned historical view never receives current live tools');
 });
 
+test('shell folding starts at four, tracks the latest pair and keeps independent runs expandable', t => {
+  fixture(t);
+  const { ChatMessage } = require(output);
+  const shell = n => ({ type: 'tool_use', id: 'cmd' + n, name: 'shell_command', input: { command: 'echo ' + n } });
+  const message = new ChatMessage({ role: 'assistant' });
+  message.setState = update => Object.assign(message.state, update(message.state));
+  const commands = [1, 2, 3, 4, 5].map(shell);
+  const render = blocks => message.renderAssistantContent(blocks);
+  const keys = nodes => nodes.map(node => node.key);
+  assert.deepEqual(keys(render(commands.slice(0, 3))), ['stag-cmd1', 'stag-cmd2', 'stag-cmd3']);
+  const four = render(commands.slice(0, 4));
+  assert.deepEqual(keys(four), ['shell-fold-cmd1', 'stag-cmd3', 'stag-cmd4']);
+  assert.equal(four[0].props.children, '...');
+  assert.equal(four[0].props['aria-expanded'], false);
+  assert.deepEqual(keys(render(commands)), ['shell-fold-cmd1', 'stag-cmd4', 'stag-cmd5']);
+  const mixed = [...commands, { type: 'tool_use', name: 'exec_command', id: 'other' }, ...[6, 7, 8, 9].map(shell)];
+  four[0].props.onClick();
+  const expanded = render(mixed);
+  assert.equal(expanded[0].props['aria-expanded'], true);
+  assert.deepEqual(keys(expanded).slice(1), ['stag-cmd1', 'stag-cmd2', 'stag-cmd3', 'stag-cmd4', 'stag-cmd5',
+    'stag-other', 'shell-fold-cmd6', 'stag-cmd8', 'stag-cmd9']);
+  expanded[0].props.onClick();
+  assert.equal(render(mixed)[0].props['aria-expanded'], false);
+  const split = [...commands.slice(0, 2), { type: 'text', text: 'break' }, ...commands.slice(2)];
+  assert.equal(render(split).filter(node => node.type === 'button').length, 0);
+  assert.deepEqual(keys(message._renderAssistantContentInOrder(commands, {}, [], new Set())), keys(render(commands)));
+});
+
+test('merged history folds commands spanning member messages without dropping their own props', t => {
+  fixture(t);
+  const { ChatMessage } = require(output), React = require('react');
+  const members = [1, 2, 3, 4].map(n => React.createElement(ChatMessage, {
+    key: n, role: 'assistant', runMember: true, timestamp: n,
+    content: [{ type: 'tool_use', name: 'shell_command', id: 'h' + n, input: { command: 'pwd' } }],
+  }));
+  const parent = new ChatMessage({ role: 'assistant', runMembers: members });
+  parent.setState = update => Object.assign(parent.state, update(parent.state));
+  parent._renderAssistantShell = nodes => nodes;
+  const render = () => parent.renderToolRun().flatMap(node => {
+    const child = new ChatMessage(node.props);
+    return child.renderRunMember().props.children;
+  });
+  const folded = render();
+  assert.deepEqual(folded.map(node => node.key), ['shell-fold-h1', 'stag-h3', 'stag-h4']);
+  folded[0].props.onClick();
+  assert.equal(render().length, 5);
+  assert.deepEqual(parent.renderToolRun().map(node => node.props.timestamp), [1, 2, 3, 4]);
+});
+
+test('shell labels use the command clock in compact and full mode, including failures', t => {
+  fixture(t);
+  const { ChatMessage, setLang, getLang } = require(output);
+  const previous = getLang();
+  t.after(() => setLang(previous)); setLang('zh');
+  const startMs = new Date(2026, 11, 24, 9, 8, 7).getTime();
+  const tool = { type: 'tool_use', id: 'clock', name: 'shell_command', input: { command: 'pwd' },
+    _cxvTimeline: { startMs, endMs: startMs + 62300 } };
+  const message = new ChatMessage({ displayTs: startMs - 60000, toolStatusMap: { clock: 'failed' } });
+  const text = node => typeof node === 'string' ? node : require('react').Children.toArray(node?.props?.children).map(text).join('');
+  const label = block => text(message._renderSimplifiedToolPill(block));
+  assert.match(label(tool), /^09:08:07shell_command: pwd.*失败1分2秒$/);
+  assert.match(text(message.renderToolCall(tool)), /^09:08:07shell_command.*失败1分2秒pwd$/);
+  assert.doesNotMatch(label({ ...tool, _cxvTimeline: undefined }), /09:|分/);
+  assert.doesNotMatch(label({ ...tool, _cxvTimeline: { startMs, endMs: startMs - 1 } }), /分/);
+  assert.match(label({ ...tool, _cxvTimeline: { startMs, endMs: startMs } }), /0分0秒$/);
+  assert.match(label({ ...tool, _cxvTimeline: { startMs, endMs: startMs + 1999 } }), /0分2秒$/);
+  assert.match(label({ ...tool, _cxvTimeline: { startMs, endMs: startMs + 59999 } }), /1分0秒$/);
+  message.props = { toolStatusMap: { clock: 'in_progress' } };
+  assert.match(label(tool), /^09:08:07shell_command[^分]*$/);
+  assert.doesNotMatch(label({ ...tool, name: 'exec_command' }), /09:|分/);
+});
+
 test('long live shell output shows each new tail in full cards and compact popovers', t => {
   let resultElement;
   const f = fixture(t, { component: () => resultElement.type(resultElement.props) });

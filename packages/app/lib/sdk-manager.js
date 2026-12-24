@@ -1123,12 +1123,12 @@ function createSdkSession(instanceKey, queueStore = null) {
 
       case 'item.started':
       case 'item.updated':
-        _upsertItem(event.item);
+        _upsertItem(event.item, event.type);
         _scheduleStreamProgress();
         break;
 
       case 'item.completed':
-        _handleCompletedItem(_upsertItem(event.item));
+        _handleCompletedItem(_upsertItem(event.item, event.type));
         _scheduleStreamProgress();
         break;
 
@@ -1168,7 +1168,7 @@ function createSdkSession(instanceKey, queueStore = null) {
     }
   }
 
-  function _upsertItem(item) {
+  function _upsertItem(item, eventType) {
     if (!item || typeof item !== 'object') return;
     const id = item.id || `${item.type || 'item'}_${_itemOrder.length}`;
     // Native exec can repeat startup warnings under different item IDs.
@@ -1176,6 +1176,16 @@ function createSdkSession(instanceKey, queueStore = null) {
     if (item.type === 'error') {
       for (const previous of _currentItems.values()) {
         if (previous.type === 'error' && previous.id !== id && previous.message === item.message) return;
+      }
+    }
+    // Output deltas replace the item snapshot. Keep the original command
+    // start across updates, and never use the turn start for a missing event.
+    if (item.type === 'command_execution' || item.type === 'commandExecution') {
+      const previous = _currentItems.get(id)?.timeline;
+      const startMs = item.timeline?.startMs ?? previous?.startMs ?? (eventType === 'item.started' ? Date.now() : null);
+      if (startMs != null) {
+        const endMs = item.timeline?.endMs ?? previous?.endMs ?? (eventType === 'item.completed' ? Math.max(startMs, Date.now()) : null);
+        item = { ...item, timeline: endMs == null ? { startMs } : { startMs, endMs } };
       }
     }
     if (!_currentItems.has(id)) _itemOrder.push(id);

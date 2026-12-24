@@ -239,6 +239,8 @@ export function createSdkAppServerTransport({ cwd, instanceKey, codexPath, codex
       const startMs = run.itemStarts.get(raw.id);
       if (item && frame.method === 'item/completed' && startMs != null) {
         item.timeline = { startMs, endMs: Math.max(startMs, Date.now()) };
+      } else if (item?.type === 'command_execution' && startMs != null) {
+        item.timeline = { startMs };
       }
       if (item) push(run, { type: frame.method === 'item/completed' ? 'item.completed' : 'item.updated', item });
       if (frame.method === 'item/completed') {
