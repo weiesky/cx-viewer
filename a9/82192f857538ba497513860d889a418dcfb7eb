@@ -1,0 +1,40 @@
+apps/web/src/components/chat/workspaceDraft.js
+  s_3fdd3602d482e9::t_7bf9c2f649a7c3 2,11-14,55-56,64
+  s_3fdd3602d482e9::t_80953a5923277a 1,3-10,15-54,57-63,65-89
+apps/web/src/components/terminal/TerminalPanel.jsx
+  s_3fdd3602d482e9::t_3143b5d91d1ff7 178-179,187
+apps/web/src/components/chat/ChatInputBar.jsx
+  s_3fdd3602d482e9::t_3143b5d91d1ff7 10,67,99-100,114,116
+apps/web/src/AppBase.jsx
+  s_3fdd3602d482e9::t_3143b5d91d1ff7 6,3260-3263
+apps/web/src/components/chat/ChatView.jsx
+  s_3fdd3602d482e9::t_3143b5d91d1ff7 81,290-293,381,444,728-738,740-747,896,917-920,1325-1327,1453-1457,1856-1859,4304-4307,4344,5654
+  s_3fdd3602d482e9::t_7bf9c2f649a7c3 442,983-987
+apps/web/tests/sdk-workspace-tabs.test.js
+  s_3fdd3602d482e9::t_bfb4b2d19681cd 4020-4092
+.changeset/workspace-composer-drafts.md
+  s_3fdd3602d482e9::t_7bf9c2f649a7c3 1-5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "a982192f857538ba497513860d889a418dcfb7eb",
+  "prompts": {},
+  "sessions": {
+    "s_3fdd3602d482e9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b287-883a-7050-86fd-3474549611e8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_2af8736164fd0d": 10,
+    "t_3143b5d91d1ff7": 9,
+    "t_7bf9c2f649a7c3": 9,
+    "t_80953a5923277a": 9,
+    "t_bfb4b2d19681cd": 9
+  }
+}
