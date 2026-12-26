@@ -1,5 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { saveModelSystemPrompt } from '../lib/model-system-prompts.js';
 import { appServerThreadParams, createSdkAppServerTransport, normalizeAppServerItem, normalizeAppServerMcpStatus, normalizeAppServerSkills, serializeAppServerConfig } from '../lib/sdk-appserver-transport.js';
 
 function fixture(mode = 'success', options = {}) {
@@ -19,6 +23,7 @@ function fixture(mode = 'success', options = {}) {
       if (method === 'thread/read' && options.readControl) return options.readControl(params, requestOptions);
       if (method === 'thread/compact/start') return options.compact({ frame, params, requestOptions });
       if (method === 'initialize') return {};
+      if (method === 'config/read') return { config: options.config };
       if (method === 'thread/start' || method === 'thread/resume') return { thread: { id: params.threadId || 'root' } };
       if (method === 'thread/read') return { thread: { id: params.threadId, cwd: '/fixture', source: { subAgent: { thread_spawn: {
         parent_thread_id: params.threadId === 'child' ? 'root' : params.threadId === 'nested' ? 'child' : 'unrelated',
@@ -52,6 +57,36 @@ function fixture(mode = 'success', options = {}) {
     clientFactory: config => { launches.push(config); return client; }, onNotification: f => raw.push(f) });
   return { transport, calls, raw, launches, frame, client, close, replyTurn: () => replyTurn(), get stopped() { return stopped; } };
 }
+
+test('native SDK resolves the proxy model and host instructions once, preserving manual files and resumed threads', async t => {
+  const logDir = mkdtempSync(join(tmpdir(), 'cxv-sdk-prompt-'));
+  t.after(() => rmSync(logDir, { recursive: true, force: true }));
+  const systemPrompt = { logDir, resolveModel: (cwd, key) => {
+    assert.equal(cwd, '/fixture'); assert.equal(key, 'a');
+    return 'proxy-model';
+  } };
+  for (const mode of ['append', 'override']) {
+    saveModelSystemPrompt({ logDir, cwd: '/fixture', name: 'proxy-model', scope: 'workspace', mode, text: 'managed ${model.name}' });
+    for (const scenario of ['new', 'manual', 'resume']) {
+      const config = { model: 'original', developer_instructions: 'host' };
+      if (scenario === 'manual') config.model_instructions_file = '/manual.md';
+      const f = fixture('success', { config, transportOptions: { systemPrompt } });
+      try {
+        for (const text of ['first', 'next']) {
+          const run = await f.transport.runStreamed(text, { threadId: scenario === 'resume' ? 'root' : null });
+          for await (const _ of run.events) {}
+        }
+        const expected = scenario === 'new' ? 'managed proxy-model' : undefined;
+        const calls = f.calls.filter(c => ['thread/start', 'thread/resume'].includes(c.method));
+        assert.equal(calls.length, 1);
+        assert.equal(f.calls.filter(c => c.method === 'config/read').length, scenario === 'resume' ? 0 : 1);
+        assert.equal(calls[0].params.baseInstructions, mode === 'override' ? expected : undefined);
+        assert.equal(calls[0].params.developerInstructions, mode === 'append' && expected ? 'host\n\n' + expected : undefined);
+        assert.ok(!JSON.stringify(f.calls.filter(c => c.method === 'turn/start')).includes('managed'));
+      } finally { await f.transport.stop(); }
+    }
+  }
+});
 
 function lostResultFixture(options = {}) {
   const timers = new Map(); let seq = 0;

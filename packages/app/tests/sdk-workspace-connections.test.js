@@ -992,3 +992,29 @@ test('shared session links find archived main threads independently of live same
   assert.deepEqual(sdk.listSdkSessions(), before);
   assert.deepEqual(readFileSync(summaryPath), summary);
 });
+
+test('the editor verifies and selects prompts per SDK instance, even for identical project names', async t => {
+  const create = (transport, verified) => {
+    const cwd = join(root, 'prompts', transport, 'same');
+    mkdirSync(cwd, { recursive: true });
+    const view = sdk.initSdkSession(cwd, 'same', {
+      transport, codexArgs: ['-m', 'test-model'],
+      systemPrompt: { capability: () => ({ verified, append: verified, override: verified, version: 'test' }) },
+    });
+    t.after(() => sdk.closeSdkSession(view));
+    return '?instance=' + view.instanceKey;
+  };
+  const exec = create('exec', true), native = create('appserver', false);
+  const route = '/api/expert/model-prompts';
+  const draft = { name: 'test-model', scope: 'workspace', mode: 'override', revision: '0', text: 'only in exec' };
+  assert.equal((await http(route + exec, draft)).status, 200);
+  const saved = (await http(route + exec)).json();
+  assert.equal(saved.capability.transport, 'sdk-exec');
+  assert.equal(saved.modelId, 'test-model');
+  assert.equal(saved.matched.name, 'TEST-MODEL');
+  const sibling = (await http(route + native)).json();
+  assert.equal(sibling.capability.status, 'unsupported');
+  assert.deepEqual(sibling.workspace, []);
+  assert.equal((await http(route + native, draft)).status, 409);
+  assert.equal((await http(route + exec, { ...draft, text: 'stale' })).status, 409);
+});

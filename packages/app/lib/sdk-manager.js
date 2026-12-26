@@ -157,6 +157,10 @@ export function getSdkStreamingState(anchor) {
   return sessionForAnchor(anchor)?.getStreamingState() || null;
 }
 
+export function getSdkSystemPromptCapability(anchor) {
+  return sessionForAnchor(anchor)?.systemPromptCapability;
+}
+
 export function getSdkStreamProgress(anchor) {
   return sessionForAnchor(anchor)?.getStreamProgress() || null;
 }
@@ -420,6 +424,7 @@ export async function spawnEphemeralSession(prompt, { cwd, project, instanceKey:
 function createSdkSession(instanceKey, queueStore = null) {
   let _transport = null;
   let _transportKind = 'exec';
+  let _systemPrompt = null;
   let _nativeApprovals = null;
   let _nativeAgents = null;
   let _configOverrides = [];
@@ -630,6 +635,7 @@ function createSdkSession(instanceKey, queueStore = null) {
     broadcastWs,
     permissionMode,
     codexPath,
+    systemPrompt = null,
     codexArgs = [],
     transport = 'exec',
   } = {}, parsed = parseSdkCodexArgs(codexArgs, {}, transport)) {
@@ -649,6 +655,7 @@ function createSdkSession(instanceKey, queueStore = null) {
     _broadcastWs = broadcastWs;
     _codexPath = codexPath || null;
     _transportKind = transport;
+    _systemPrompt = systemPrompt;
 
     _codexOptions = parsed.codexOptions;
     _configOverrides = [...(parsed.configOverrides || [])];
@@ -1000,7 +1007,11 @@ function createSdkSession(instanceKey, queueStore = null) {
         await waitForSdkProxyStartup(controller.signal);
         if (generation !== _sessionGeneration) return;
         controller.signal.throwIfAborted();
-        const options = { Codex: _Codex, cwd: _cwd, instanceKey,
+        // Probe lazily on editor access or a fresh thread. Restoring an archive
+        // must not launch Codex or read today's templates into its history.
+        const systemPrompt = !_sessionId && _systemPrompt?.capability()?.verified
+          ? { logDir: LOG_DIR, resolveModel: _systemPrompt.resolveModel } : null;
+        const options = { Codex: _Codex, cwd: _cwd, instanceKey, systemPrompt,
           codexPath: _codexPath, codexOptions: _codexOptions, threadOptions: _threadOptions, proxyPort: _sdkProxyPort };
         if (_transportKind === 'appserver') {
           const native = createSdkAppServerTransport({ ...options,
@@ -1623,7 +1634,7 @@ function createSdkSession(instanceKey, queueStore = null) {
     initSdkSession(_cwd, _projectName, {
       onEntry: _onEntry, onStreamingStatus: _onStreamingStatus,
       onStreamProgress: _onStreamProgress, onContextUsage: _onContextUsage, onAgentLoopStart: _onAgentLoopStart, onAgentLoopEnd: _onAgentLoopEnd, broadcastWs: _broadcastWs, codexPath: _codexPath,
-      transport: _transportKind,
+      transport: _transportKind, systemPrompt: _systemPrompt,
     }, { codexOptions: _codexOptions, threadOptions: _threadOptions, configOverrides: _configOverrides, resumeThreadId: history.threadId });
     _accumulatedMessages = messages;
   }
@@ -1696,6 +1707,7 @@ function createSdkSession(instanceKey, queueStore = null) {
     get cwd() { return _cwd; },
     get projectName() { return _projectName; },
     get transportKind() { return _transportKind; },
+    get systemPromptCapability() { return _systemPrompt?.capability(); },
     get conversationEpoch() { return _queueEpoch; },
     getSlowUpstreams: () => [..._slowUpstreams.values()].map(frame => ({ ...frame,
       waitingMs: Math.max(0, Date.now() - frame.startedAt), ts: Date.now() })),

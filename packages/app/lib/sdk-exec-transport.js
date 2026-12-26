@@ -2,13 +2,14 @@ import { fileURLToPath } from 'node:url';
 import { createSdkExecContextReader } from './sdk-exec-context.js';
 import { createCodexAppServerClient } from './codex-appserver-client.js';
 import { createSdkAppServerTransport, serializeAppServerConfig } from './sdk-appserver-transport.js';
+import { prepareHeadlessSystemPrompt } from './headless-system-prompts.js';
 
 const SDK_EXEC_LAUNCHER = fileURLToPath(new URL('./sdk-exec-launcher.sh', import.meta.url));
 const SDK_EXEC_RUNNER = fileURLToPath(new URL('./sdk-exec-runner.mjs', import.meta.url));
 
 // The manager owns queueing, proxy startup and cancellation. This transport owns
 // only the official SDK client/thread; preserve the existing supervised child.
-export function createSdkExecTransport({ Codex, cwd, instanceKey, codexPath, codexOptions, threadOptions, proxyPort,
+export function createSdkExecTransport({ Codex, cwd, instanceKey, codexPath, codexOptions, threadOptions, proxyPort, systemPrompt,
   contextReaderFactory = createSdkExecContextReader }) {
   const options = {
     ...codexOptions,
@@ -55,7 +56,9 @@ export function createSdkExecTransport({ Codex, cwd, instanceKey, codexPath, cod
               ? { ...event, context_usage: context?.usage || null, context_window: context?.context_window ?? null }
               : event;
           }
-        } finally { await reader?.close(); await close?.(); }
+        } finally {
+          try { await reader?.close(); } finally { await close?.(); }
+        }
       })() };
   }
   return {
@@ -109,6 +112,27 @@ export function createSdkExecTransport({ Codex, cwd, instanceKey, codexPath, cod
       }
       signal?.throwIfAborted();
       pendingServiceTier = undefined;
+      if (!resumeId && systemPrompt) {
+        const prepared = await prepareHeadlessSystemPrompt({
+          ...systemPrompt, cwd, instanceKey, codexPath: executable, env: options.env, signal,
+          args: serializeAppServerConfig(activeOptions.config), model: threadOptions.model,
+        });
+        if (prepared.config) {
+          // The SDK retains client config on Thread. Use a one-turn client so
+          // resume never re-reads a deleted file or re-applies a later edit.
+          const close = () => {
+            prepared.close();
+            thread = thread?.id ? codex.resumeThread(thread.id, threadOptions) : null;
+          };
+          try {
+            signal?.throwIfAborted();
+            const fresh = new Codex({ ...activeOptions, config: { ...activeOptions.config, ...prepared.config } });
+            thread = fresh.startThread(threadOptions);
+            const startedAt = Date.now();
+            return withContext(await thread.runStreamed(text, { signal }), { signal, startedAt, close });
+          } catch (error) { close(); throw error; }
+        }
+      }
       if (!thread) thread = threadId
         ? codex.resumeThread(threadId, threadOptions)
         : codex.startThread(threadOptions);

@@ -783,7 +783,7 @@ async function runSdkMode(extraCodexArgs = [], cwd, transport = 'exec') {
   process.env.CXV_PROJECT_DIR = workingDir;
 
   // 初始化日志文件（CXV_WORKSPACE_MODE=1 下 interceptor 跳过了自动初始化）
-  const { initForWorkspace } = await import('./interceptor.js');
+  const { initForWorkspace, getWorkspaceProxyProfile } = await import('./interceptor.js');
   initForWorkspace(workingDir);
 
   // 启动 HTTP 服务器
@@ -808,6 +808,11 @@ async function runSdkMode(extraCodexArgs = [], cwd, transport = 'exec') {
 
   const sdkLaunchConfig = {
     transport,
+    systemPrompt: {
+      capability: () => process.env.CXV_DISABLE_AUTO_SYSTEM_PROMPT === '1'
+        ? null : inspectCodexSystemPromptSupport(codexPath),
+      resolveModel: (cwd, key) => getWorkspaceProxyProfile(cwd, 'main', false, key)?.activeModel,
+    },
     queueLogDir: findcx.LOG_DIR,
     onEntry: (entry) => serverMod.pushSdkEntry(entry),
     onStreamingStatus: (data) => serverMod.setSdkStreamingState(data),

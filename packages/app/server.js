@@ -330,12 +330,14 @@ export function setSystemPromptRuntimeCapability(capability) {
 }
 
 export function getSystemPromptRuntimeCapability(view = null) {
-  if (view?.transport === 'pty' && !view.active) {
-    const capability = ptyWorkspaces.runtime(view.instanceKey)?.systemPromptCapability;
+  if ((isSdkMode && view?.instanceKey) || (view?.transport === 'pty' && !view.active)) {
+    const capability = isSdkMode ? sdkManager.getSdkSystemPromptCapability(view)
+      : ptyWorkspaces.runtime(view.instanceKey)?.systemPromptCapability;
+    const transport = isSdkMode ? `sdk-${view.transport}` : 'app-server-bridge';
     return { status: capability?.verified ? 'supported' : 'unsupported',
       append: capability?.verified === true && capability.append === true,
       override: capability?.verified === true && capability.override === true,
-      transport: capability?.verified ? 'app-server-bridge' : 'direct', version: capability?.version || null };
+      transport: capability?.verified ? transport : (isSdkMode ? 'sdk' : 'direct'), version: capability?.version || null };
   }
   if (_systemPromptRuntimeCapability) return { ..._systemPromptRuntimeCapability };
   return {
@@ -2513,7 +2515,9 @@ async function handleViewerRequest(req, res) {
         return;
       }
       if (url === '/api/expert/model-prompts' && method === 'GET') {
-        const modelId = getWorkspaceProxyProfile(cwd, 'main', false, isSdkMode ? requestSdkView?.instanceKey : null)?.activeModel || _defaultConfig?.model || readCodexGlobalConfig().model || null;
+        const modelId = getWorkspaceProxyProfile(cwd, 'main', false, isSdkMode ? requestSdkView?.instanceKey : null)?.activeModel
+          || (isSdkMode && requestSdkView?.instanceKey && sdkManager.getSdkStreamingState(requestSdkView)?.model)
+          || _defaultConfig?.model || readCodexGlobalConfig().model || null;
         const selected = selectSystemPrompt({logDir:LOG_DIR,cwd,model:modelId});
         const matched = selected && selected.name !== 'DEFAULT' ? {name:selected.name,scope:selected.scope,mode:selected.mode} : null;
         sendJson(res, 200, {
