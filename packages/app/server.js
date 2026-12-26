@@ -148,6 +148,7 @@ import {
 } from "./lib/ask/codex-request-user-input.js";
 import {
   createActiveV2RecoveryState,
+  parseKnownV2Cursor,
   serveLogV2Live,
   serveLogV2Objects,
   serveLogV2Page,
@@ -3176,23 +3177,10 @@ async function handleViewerRequest(req, res) {
       } catch { /* The workspace closed while the snapshot was being read. */ }
       return null;
     };
-    const knownThroughSeq = Number(parsedUrl.searchParams.get('knownThroughSeq'));
-    const knownTimelineBytes = Number(parsedUrl.searchParams.get('knownTimelineBytes'));
-    const knownGeneration = parsedUrl.searchParams.get('knownGeneration');
-    const knownCursor = knownGeneration
-      && Number.isSafeInteger(knownThroughSeq) && knownThroughSeq >= 0
-      && Number.isSafeInteger(knownTimelineBytes) && knownTimelineBytes >= 0
-      ? {
-          archive: {
-            projectId: parsedUrl.searchParams.get('knownProjectId') || '',
-            sessionId: parsedUrl.searchParams.get('knownSessionId') || '',
-            generation: knownGeneration,
-          },
-          throughSeq: knownThroughSeq,
-          timelineBytes: knownTimelineBytes,
-          fileId: parsedUrl.searchParams.get('knownFileId') || '',
-          tailHash: parsedUrl.searchParams.get('knownTailHash') || '',
-        }
+    // Share only within an authenticated local workspace. Remote and
+    // unresolved instance requests get independent server-side indexes.
+    const scope = isLocal && requestSdkView?.instanceKey
+      ? ['local', req.cxvPtySession ? 'pty' : 'sdk', requestSdkView.instanceKey, requestProjectDir]
       : null;
     await serveLogV2Snapshot(req, res, {
       logDir: LOG_DIR,
@@ -3200,7 +3188,8 @@ async function handleViewerRequest(req, res) {
       limit,
       readSnapshot: readV2WireSnapshotAsync,
       readOnly,
-      knownCursor,
+      knownCursor: parseKnownV2Cursor(parsedUrl.searchParams),
+      scope,
       sessionLinkIdentity,
       recoverActiveFile: readOnly ? null : (file, error) => recoverActiveV2SessionFile(file, error, requestSdkView),
     });

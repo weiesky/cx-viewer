@@ -1,6 +1,7 @@
 import { parentPort, workerData } from 'node:worker_threads';
 
 import { LogV2WriteCoordinator } from './coordinator.js';
+import { appendReceipt } from './timeline-version.js';
 
 function serializeError(error) {
   return {
@@ -24,6 +25,7 @@ parentPort.on('message', (message) => {
       parentPort.postMessage({
         type: 'write-result',
         id: message.id,
+        appendReceipt: appendReceipt(result?.timelineRef),
         result: {
           ...result,
           accepted: true,

@@ -1,4 +1,5 @@
 import { Worker } from 'node:worker_threads';
+import { rememberAppend } from './timeline-version.js';
 
 const DEFAULT_MAX_PENDING = 4096;
 
@@ -67,6 +68,7 @@ export class LogV2WriteQueue {
       pending.reject(error);
     } else {
       this.lastError = null;
+      rememberAppend(message.appendReceipt);
       pending.resolve(message.result ?? message.snapshot);
     }
   }

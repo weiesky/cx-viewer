@@ -1,10 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, statSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 
 import { LogV2WriteQueue } from '../lib/log-v2/write-queue.js';
+import { readV2WireSnapshotAsync } from '../lib/log-v2/materializer.js';
+import { appendedThrough, confirmsAppend, fileStamp, rememberAppend } from '../lib/log-v2/timeline-version.js';
 
 function queueOptions(root) {
   return {
@@ -55,6 +57,41 @@ test('durable V2 writes run in one ordered worker and flush through the last com
     await queue.close();
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('a busy reader can confirm its exact interval after later receipts arrive, never a gap', () => {
+  const fileId = 'fixture:timeline';
+  const gap = { fileId, before: '1:1:200', after: '3:3:400' };
+  rememberAppend({ fileId, before: '1:1:200', after: '2:2:300' });
+  rememberAppend({ fileId, before: '3:3:400', after: '4:4:500' });
+  assert.equal(confirmsAppend(gap), false);
+  rememberAppend({ fileId, before: '2:2:300', after: '3:3:400' });
+  assert.equal(confirmsAppend(gap), true);
+  assert.equal(confirmsAppend({ ...gap, fileId: 'other' }), false);
+  assert.equal(confirmsAppend({ ...gap, after: '9:9:400' }), false);
+});
+
+test('a writer worker reports consecutive appends privately and breaks the link after an external edit', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'cxv-v2-write-receipt-'));
+  const queue = new LogV2WriteQueue(queueOptions(root));
+  t.after(async () => { await queue.close(); rmSync(root, { recursive: true, force: true }); });
+  const write = i => queue.enqueue(entry(new Date(1800000000000 + i * 1000).toISOString()), context());
+  const first = await write(1);
+  const timeline = join(first.sessionDir, 'timeline.jsonl');
+  const file = relative(root, timeline).split('\\').join('/');
+  const snapshot = () => readV2WireSnapshotAsync(root, file);
+  const before = (await snapshot()).end.cursor;
+  const second = await write(2);
+  assert.equal('appendReceipt' in second, false);
+  assert.deepEqual(Object.keys(second.timelineRef).sort(), ['checksum', 'length', 'offset']);
+  const after = statSync(timeline, { bigint: true });
+  const [mtime, ctime] = before.fileVersion.split(':');
+  const precise = String(after.mtimeNs) !== mtime && String(after.ctimeNs) !== ctime;
+  assert.equal(appendedThrough(before), precise ? fileStamp(after) : null);
+  const cursor = (await snapshot()).end.cursor;
+  utimesSync(timeline, 1, 1);
+  await write(3);
+  assert.equal(appendedThrough(cursor), null);
 });
 
 test('durable write pressure does not monopolize the caller event loop', async () => {

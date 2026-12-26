@@ -450,6 +450,8 @@
   "lib/log-v2/session-summary.js",
   "lib/log-v2/shards.js",
   "lib/log-v2/storage.js",
+  "lib/log-v2/timeline-read.js",
+  "lib/log-v2/timeline-version.js",
   "lib/log-v2/timeline-watcher.js",
   "lib/log-v2/transport.js",
   "lib/log-v2/wire-schema.js",

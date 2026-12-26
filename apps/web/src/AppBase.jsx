@@ -1465,6 +1465,7 @@ class AppBase extends React.Component {
       let response = await fetchLogV2Snapshot({
         limit: snapshotLimit,
         knownCursor: cached?.end?.cursor,
+        knownWindowCount: cached?.checkpoint?.winners?.length,
         signal: controller.signal,
       });
       let snapshot;
@@ -1473,6 +1474,7 @@ class AppBase extends React.Component {
       } catch (error) {
         if (!response.start.notModified) throw error;
         response = await fetchLogV2Snapshot({ limit: snapshotLimit, signal: controller.signal });
+        if (response.start.notModified) throw error;
         snapshot = response;
       }
       if (epoch !== this._v2Epoch || this._unmounted) return false;
@@ -1485,6 +1487,7 @@ class AppBase extends React.Component {
         snapshot = response;
         archive = new LogV2Archive(snapshot);
       }
+      if (epoch !== this._v2Epoch || this._unmounted) return false;
       if (!response.start.notModified) saveV2CachedSnapshot(cacheScope, snapshot);
       this._v2Archive = archive;
       this._v2SessionLinkOwner = response.sessionLinkOwner;
@@ -2103,6 +2106,7 @@ class AppBase extends React.Component {
         readOnly: true,
         limit: snapshotLimit,
         knownCursor: cached?.end?.cursor,
+        knownWindowCount: cached?.checkpoint?.winners?.length,
         signal: controller.signal,
       });
       let snapshot;
@@ -2113,6 +2117,7 @@ class AppBase extends React.Component {
         response = await fetchLogV2Snapshot({
           file, readOnly: true, limit: snapshotLimit, signal: controller.signal,
         });
+        if (response.start.notModified) throw error;
         snapshot = response;
       }
       if (epoch !== this._v2Epoch || this._unmounted || this._localLogFile !== file) return;
@@ -2127,6 +2132,7 @@ class AppBase extends React.Component {
         snapshot = response;
         archive = new LogV2Archive(snapshot);
       }
+      if (epoch !== this._v2Epoch || this._unmounted || this._localLogFile !== file) return;
       if (!response.start.notModified) saveV2CachedSnapshot(cacheScope, snapshot);
       this._v2Archive = archive;
       this._v2AppliedSeq = snapshot.end.cursor.throughSeq;

@@ -528,10 +528,12 @@ test('validated cached snapshot reuses checkpoint while replacing the expired ha
     throughSeq: 3,
     timelineBytes: 120,
     fileId: '1:2',
+    fileVersion: '123:456',
     tailHash: 'a'.repeat(64),
   };
   const cached = {
-    start: { kind: LOG_V2_WIRE_KINDS.start, version: LOG_V2_WIRE_VERSION, archive: archiveIdentity, objectHandle: 'expired' },
+    start: { kind: LOG_V2_WIRE_KINDS.start, version: LOG_V2_WIRE_VERSION, archive: archiveIdentity, objectHandle: 'expired',
+      cursor, snapshotValidated: true, windowCount: 0 },
     checkpoint: { kind: LOG_V2_WIRE_KINDS.checkpoint, version: LOG_V2_WIRE_VERSION, archive: archiveIdentity, throughSeq: 3, timelineBytes: 120, entries: [], threads: [], winners: [] },
     summaries: [],
     end: { kind: LOG_V2_WIRE_KINDS.end, version: LOG_V2_WIRE_VERSION, archive: archiveIdentity, cursor },
@@ -539,9 +541,11 @@ test('validated cached snapshot reuses checkpoint while replacing the expired ha
   let requested = '';
   const response = await fetchLogV2Snapshot({
     knownCursor: cursor,
+    knownWindowCount: 0,
     fetchImpl: async (url) => {
       requested = url;
-      return new Response(`${JSON.stringify({ ...cached.start, objectHandle: 'fresh', notModified: true })}\n${JSON.stringify(cached.end)}\n`);
+      return new Response(`${JSON.stringify({ ...cached.start, objectHandle: 'fresh', notModified: true })}\n${JSON.stringify(cached.end)}\n`,
+        { headers: { 'X-CX-Log-Snapshot-Validated': '1' } });
     },
   });
   const reconciled = reconcileV2CachedSnapshot(cached, response);
@@ -550,4 +554,29 @@ test('validated cached snapshot reuses checkpoint while replacing the expired ha
   assert.match(requested, /knownGeneration=generation/);
   assert.match(requested, /knownThroughSeq=3/);
   assert.match(requested, /knownTimelineBytes=120/);
+  assert.match(requested, /knownFileVersion=123%3A456/);
+  assert.match(requested, /knownWindowCount=0/);
+  for (const change of [
+    old => { delete old.end.cursor.fileVersion; },
+    old => { delete old.start.snapshotValidated; },
+    old => { old.end.cursor.fileVersion = 'other'; },
+    old => { old.start.windowCount = 1; },
+    old => { old.checkpoint.winners.push({}); },
+    old => { old.checkpoint.timelineBytes--; },
+    old => { old.checkpoint.throughSeq--; },
+    old => { old.start.shard = { part: 1, total: 2 }; },
+  ]) {
+    const old = structuredClone(cached);
+    change(old);
+    assert.throws(() => reconcileV2CachedSnapshot(old, response), { code: 'CXV_LOG_V2_WIRE_RESET_REQUIRED' });
+  }
+  const unmarked = await fetchLogV2Snapshot({
+    knownCursor: { ...cursor, fileVersion: undefined }, knownWindowCount: 0,
+    fetchImpl: async url => {
+      assert.doesNotMatch(url, /knownGeneration/);
+      return new Response(`${JSON.stringify(response.start)}\n${JSON.stringify(response.end)}\n`);
+    },
+  });
+  assert.throws(() => reconcileV2CachedSnapshot(cached, unmarked), { code: 'CXV_LOG_V2_WIRE_RESET_REQUIRED' });
+  assert.equal(reconcileV2CachedSnapshot(cached, cached), cached);
 });

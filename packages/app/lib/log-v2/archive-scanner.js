@@ -1,10 +1,10 @@
 // Shared archive scanner: below both materializer and session-summary.
-import { lstatSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { assembleEntryParts, applyInputOperations } from '@cxv/core/log-v2/entry-codec';
-import { scanSessionTimelineSync } from './shards.js';
-import { threadStoreToken } from './identity.js';
-import { validateSessionManifest, validateTimelineRecord } from './schema.js';
+import { activeTimelinePath, scanSessionTimelineSync } from './shards.js';
+import { projectArchiveDirectoryName, sessionArchiveDirectoryName, threadStoreToken } from './identity.js';
+import { validateProjectManifest, validateSessionManifest, validateTimelineRecord } from './schema.js';
 import { readContentObjectSync, readJsonReferenceSync } from './storage.js';
 
 const THREAD_TOKEN_PATTERN = /^t_[a-f0-9]{64}$/;
@@ -13,6 +13,96 @@ export function readArchiveJson(filePath) {
   const stat = lstatSync(filePath);
   if (!stat.isFile() || stat.isSymbolicLink()) throw new Error(`unsafe V2 JSON file: ${filePath}`);
   return JSON.parse(readFileSync(filePath, 'utf8'));
+}
+
+const PROJECT_DIR_PATTERN = /^[a-z0-9._~-]+$/;
+const SESSION_DIR_PATTERN = /^\d{8}_[a-z0-9._~-]+\.cxvsession$/;
+
+function contained(parent, child) {
+  const rel = relative(parent, child);
+  return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !rel.startsWith(sep));
+}
+
+export function readValidatedProject(projectDir) {
+  const project = readArchiveJson(join(projectDir, 'project.json'));
+  const validation = validateProjectManifest(project);
+  if (!validation.ok) throw new Error(validation.errors.join('; '));
+  const expected = projectArchiveDirectoryName(project.projectId);
+  if (!PROJECT_DIR_PATTERN.test(basename(projectDir)) || basename(projectDir) !== expected) {
+    throw new Error('project directory name does not match manifest identity');
+  }
+  return project;
+}
+
+export function readValidatedSession(project, sessionDir) {
+  const manifest = readArchiveJson(join(sessionDir, 'manifest.json'));
+  const validation = validateSessionManifest(manifest);
+  if (!validation.ok) throw new Error(validation.errors.join('; '));
+  if (manifest.projectId !== project.projectId) throw new Error('session project identity mismatch');
+  const expected = sessionArchiveDirectoryName({
+    sessionId: manifest.sessionId,
+    createdAt: manifest.createdAt,
+  });
+  if (!SESSION_DIR_PATTERN.test(basename(sessionDir)) || basename(sessionDir) !== expected) {
+    throw new Error('session directory name does not match manifest identity');
+  }
+  return manifest;
+}
+
+/** Resolves a user-facing V2 timeline locator to its validated session archive. */
+export function resolveV2SessionFile(logDir, file) {
+  const parts = typeof file === 'string' ? file.split('/') : [];
+  if (parts.length !== 3 || parts[2] !== 'timeline.jsonl'
+      || !PROJECT_DIR_PATTERN.test(parts[0]) || !SESSION_DIR_PATTERN.test(parts[1])) {
+    throw new TypeError('invalid V2 session file');
+  }
+  const root = resolve(logDir);
+  const requestedTimelinePath = resolve(logDir, file);
+  const requestedSessionDir = dirname(requestedTimelinePath);
+  const requestedProjectDir = dirname(requestedSessionDir);
+  if (!contained(root, requestedTimelinePath)
+      || dirname(requestedProjectDir) !== root
+      || !SESSION_DIR_PATTERN.test(basename(requestedSessionDir))) {
+    const error = new Error('Access denied');
+    error.code = 'ACCESS_DENIED';
+    throw error;
+  }
+  if (!existsSync(requestedTimelinePath)
+      || !existsSync(join(requestedSessionDir, 'manifest.json'))
+      || !existsSync(join(requestedProjectDir, 'project.json'))) {
+    const error = new Error('V2 session not found');
+    error.code = 'NOT_FOUND';
+    throw error;
+  }
+  if (lstatSync(requestedProjectDir).isSymbolicLink()
+      || lstatSync(requestedSessionDir).isSymbolicLink()
+      || lstatSync(requestedTimelinePath).isSymbolicLink()) {
+    const error = new Error('Access denied');
+    error.code = 'ACCESS_DENIED';
+    throw error;
+  }
+  const realRoot = realpathSync(root);
+  const timelinePath = realpathSync(requestedTimelinePath);
+  const sessionDir = realpathSync(requestedSessionDir);
+  const projectDir = realpathSync(requestedProjectDir);
+  if (!contained(realRoot, timelinePath) || !contained(realRoot, sessionDir)
+      || !contained(realRoot, projectDir) || dirname(projectDir) !== realRoot
+      || dirname(sessionDir) !== projectDir || dirname(timelinePath) !== sessionDir
+      || !SESSION_DIR_PATTERN.test(basename(sessionDir))) {
+    const error = new Error('Access denied');
+    error.code = 'ACCESS_DENIED';
+    throw error;
+  }
+  const project = readValidatedProject(projectDir);
+  const manifest = readValidatedSession(project, sessionDir);
+  return { sessionDir, timelinePath: activeTimelinePath(sessionDir, manifest), project, manifest };
+}
+
+export function isV2SessionFile(file) {
+  if (typeof file !== 'string') return false;
+  const parts = file.split('/');
+  return parts.length === 3 && parts[2] === 'timeline.jsonl'
+    && PROJECT_DIR_PATTERN.test(parts[0]) && SESSION_DIR_PATTERN.test(parts[1]);
 }
 
 function threadRecordPath(sessionDir, ref, fileName) {

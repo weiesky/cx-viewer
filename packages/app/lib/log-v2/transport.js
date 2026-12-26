@@ -2,10 +2,14 @@ import { closeSync, existsSync, openSync, readFileSync, readSync, statSync } fro
 import { join } from 'node:path';
 
 import { applyWireCommit, checkpointWireArchiveState, createWireArchiveState, restoreWireArchiveState } from "@cxv/core/log-v2/reducer";
-import { partForSequence, readShardBaseline, readShardLayout, timelinePartDir, timelinePartPath } from './shards.js';
+import { partForSequence, readShardBaseline, readShardLayout, timelinePartDir } from './shards.js';
 import { validateRequestSummary } from "@cxv/core/log-v2/request-summary";
-import { validateSessionManifest, validateTimelineRecord } from './schema.js';
-import { readContentObjectSync, readJsonReferenceSync, scanJsonlRangeSync, scanJsonlSync, sha256, stableJsonStringify } from './storage.js';
+import { validateTimelineRecord } from './schema.js';
+import { readContentObjectSync, readJsonReferenceSync, scanJsonlRangeSync, scanJsonlSync } from './storage.js';
+import {
+  archiveIdentity, assertV2WireCursorFile, finishTimeline, SNAPSHOT_CHANGED,
+  startTimeline, timelineIdentity, verifyReplayedCursor, withTimeline,
+} from './timeline-read.js';
 import { resolveV2SessionFile } from './materializer.js';
 import { buildRequestSummary } from "@cxv/core/log-v2/request-summary";
 import { threadStoreToken } from './identity.js';
@@ -24,67 +28,14 @@ const MAX_SUMMARY_INDEXES = 16;
 const summaryIndexes = new Map();
 const requestSummaryReadStats = { indexedRecords: 0, selectedRecords: 0 };
 
+export { assertV2WireCursorFile };
+
 export function getV2RequestSummaryReadStats() {
   return Object.freeze({ ...requestSummaryReadStats });
 }
 
 function readJson(file) {
   return JSON.parse(readFileSync(file, 'utf8'));
-}
-
-function timelineIdentity(timelinePath, throughBytes) {
-  const stat = statSync(timelinePath, { bigint: true });
-  const fileBytes = Number(stat.size);
-  if (!Number.isSafeInteger(fileBytes) || throughBytes > fileBytes) {
-    const error = new Error('V2 timeline was truncated before the cursor');
-    error.code = 'CXV_LOG_V2_WIRE_RESET_REQUIRED';
-    throw error;
-  }
-  const length = Math.min(4096, throughBytes);
-  const buffer = Buffer.allocUnsafe(length);
-  if (length > 0) {
-    const fd = openSync(timelinePath, 'r');
-    try {
-      const read = readSync(fd, buffer, 0, length, throughBytes - length);
-      if (read !== length) throw new Error('V2 timeline cursor tail could not be read');
-    } finally {
-      closeSync(fd);
-    }
-  }
-  return Object.freeze({
-    fileId: `${stat.dev}:${stat.ino}`,
-    tailHash: sha256(buffer),
-    fileVersion: `${stat.mtimeNs}:${stat.ctimeNs}`,
-    fileBytes,
-  });
-}
-
-function assertTimelineIdentity(timelinePath, cursor) {
-  if (!cursor?.fileId && !cursor?.tailHash) return;
-  const current = timelineIdentity(timelinePath, cursor.timelineBytes);
-  if (current.fileId !== cursor.fileId || current.tailHash !== cursor.tailHash
-      || (current.fileBytes === cursor.timelineBytes
-        && cursor.fileVersion && current.fileVersion !== cursor.fileVersion)) {
-    const error = new Error('V2 timeline identity changed before the cursor');
-    error.code = 'CXV_LOG_V2_WIRE_RESET_REQUIRED';
-    throw error;
-  }
-}
-
-export function assertV2WireCursorFile(logDir, file, cursor) {
-  const { timelinePath } = resolveV2SessionFile(logDir, file);
-  assertTimelineIdentity(timelinePath, cursor);
-}
-
-function archiveIdentity(manifest) {
-  const generation = sha256(stableJsonStringify({
-    projectId: manifest.projectId,
-    sessionId: manifest.sessionId,
-    sessionSeq: manifest.sessionSeq,
-    rootThreadId: manifest.rootThreadId,
-    createdAt: manifest.createdAt,
-  }));
-  return Object.freeze({ projectId: manifest.projectId, sessionId: manifest.sessionId, generation });
 }
 
 function threadRecord(sessionDir, ref, name) {
@@ -428,26 +379,29 @@ export function readV2WireSnapshot(logDir, file, {
   includeRevisionState = false,
   part = null,
   deferSummaries = false,
+  expectedCursor = null,
+  pendingCheck = null,
 } = {}) {
-  const { sessionDir, manifest } = resolveV2SessionFile(logDir, file);
-  const layout = readShardLayout(sessionDir, manifest);
-  part ??= layout.activePart;
-  if (!Number.isSafeInteger(part) || part < 0 || part > layout.activePart) throw new TypeError('invalid V2 snapshot part');
-  const timelinePath = timelinePartPath(sessionDir, part);
-  const manifestValidation = validateSessionManifest(manifest);
-  if (!manifestValidation.ok) throw new Error(`invalid V2 session manifest: ${manifestValidation.errors.join('; ')}`);
-  const archive = archiveIdentity(manifest);
+  const code = expectedCursor ? 'CXV_LOG_V2_WIRE_RESET_REQUIRED' : SNAPSHOT_CHANGED;
+  return withTimeline(logDir, file, part, code, source =>
+    buildSnapshot(source, { limit, throughSeq, includeRevisionState, deferSummaries, expectedCursor, pendingCheck }));
+}
+
+function buildSnapshot(source, { limit, throughSeq, includeRevisionState, deferSummaries, expectedCursor, pendingCheck }) {
+  const { sessionDir, logDir, file, layout, archive, part } = source;
+  startTimeline(source);
   const baseline = readShardBaseline(sessionDir, part, layout);
   const state = baseline ? restoreWireArchiveState(baseline.checkpoint) : createWireArchiveState(archive);
   if (!sameWireArchive(state.archive, archive)) throw new Error('V2 shard archive generation mismatch');
   let expectedSeq = state.throughSeq + 1;
 
-  const timelineScan = scanJsonlSync(timelinePath, ({ value, offset, length }) => {
+  const timelineScan = scanJsonlRangeSync(source.path, { source }, ({ value, raw, offset, length }) => {
     const validation = validateTimelineRecord(value);
     if (!validation.ok) throw new Error(validation.errors.join('; '));
     if (value.seq !== expectedSeq) throw new Error(`timeline sequence gap at ${expectedSeq}`);
     expectedSeq++;
     if (!throughSeq || value.seq <= throughSeq) {
+      source.hash.update(raw);
       applyWireCommit(state, toWireCommit(archive, sessionDir, value, offset + length));
     }
   });
@@ -465,6 +419,12 @@ export function readV2WireSnapshot(logDir, file, {
     const error = new Error('V2 frozen watermark is beyond the archive tail');
     error.code = 'CXV_LOG_V2_WIRE_RESET_REQUIRED';
     throw error;
+  }
+  if (expectedCursor) {
+    if (state.throughSeq !== expectedCursor.throughSeq || state.timelineBytes !== expectedCursor.timelineBytes) {
+      throw Object.assign(new Error('V2 replay watermark changed'), { code: 'CXV_LOG_V2_WIRE_RESET_REQUIRED' });
+    }
+    verifyReplayedCursor(source, expectedCursor);
   }
 
   const winners = [...state.winners.values()];
@@ -484,7 +444,7 @@ export function readV2WireSnapshot(logDir, file, {
     archive,
     state.throughSeq,
     state.timelineBytes,
-    timelineIdentity(timelinePath, state.timelineBytes),
+    timelineIdentity(source, state.timelineBytes),
   );
   const fullCheckpoint = checkpointWireArchiveState(state, { includeEntries: includeRevisionState });
   const checkpoint = Object.freeze({
@@ -503,6 +463,7 @@ export function readV2WireSnapshot(logDir, file, {
     // the wire, but survives the snapshot worker's structured clone.
     sessionDir,
     logDir, file, part,
+    cutsHash: source.cuts,
     shard,
     values: Object.freeze(fullCheckpoint.winners.map(winner => Object.freeze({
       winner,
@@ -520,6 +481,7 @@ export function readV2WireSnapshot(logDir, file, {
     ...(shard ? { shard } : {}),
   });
   const end = createWireEnvelope(LOG_V2_WIRE_KINDS.end, archive, { cursor });
+  finishTimeline(source, cursor, pendingCheck);
   return Object.freeze({
     start,
     checkpoint,
@@ -546,6 +508,9 @@ export function readV2WirePageFromIndex(pageIndex, {
   if (!pageIndex?.cursor || !sameWireArchive(pageIndex.cursor.archive, cursor.archive)
       || pageIndex.cursor.throughSeq !== cursor.throughSeq
       || pageIndex.cursor.timelineBytes !== cursor.timelineBytes
+      || pageIndex.cursor.fileId !== cursor.fileId
+      || pageIndex.cursor.fileVersion !== cursor.fileVersion
+      || pageIndex.cursor.tailHash !== cursor.tailHash
       || !Array.isArray(pageIndex.values)) {
     const error = new Error('V2 frozen page index does not match its cursor');
     error.code = 'CXV_LOG_V2_WIRE_RESET_REQUIRED';
@@ -616,13 +581,13 @@ export function readV2WirePageFromIndex(pageIndex, {
   });
 }
 
-/** Compatibility reader used by offline/tests; HTTP handles use the frozen index. */
+/** Historical reads across shard boundaries rebuild the original watermark. */
 export function readV2WirePage(logDir, file, options = {}) {
   const { cursor } = options;
   if (!cursor?.archive) throw new TypeError('invalid V2 page cursor');
-  const { timelinePath } = resolveV2SessionFile(logDir, file);
-  assertTimelineIdentity(timelinePath, cursor);
-  const frozen = readV2WireSnapshot(logDir, file, { throughSeq: cursor.throughSeq });
+  const frozen = readV2WireSnapshot(logDir, file, {
+    throughSeq: cursor.throughSeq, expectedCursor: cursor, pendingCheck: options.pendingCheck,
+  });
   if (!sameWireArchive(frozen.start.archive, cursor.archive)
       || frozen.end.cursor.timelineBytes !== cursor.timelineBytes
       || (cursor.fileId && frozen.end.cursor.fileId !== cursor.fileId)
@@ -631,7 +596,7 @@ export function readV2WirePage(logDir, file, options = {}) {
     error.code = 'CXV_LOG_V2_WIRE_RESET_REQUIRED';
     throw error;
   }
-  return readV2WirePageFromIndex(frozen.pageIndex, options);
+  return readV2WirePageFromIndex({ ...frozen.pageIndex, cursor }, options);
 }
 
 export function readV2WireCommitsAfter(logDir, file, {
@@ -681,19 +646,18 @@ export function readV2WireCommitsAfter(logDir, file, {
   return Object.freeze({ archive, commits: Object.freeze(commits), throughSeq: expectedSeq - 1, timelineBytes: scan.validBytes });
 }
 
-export function readV2WireCommitsFromCursor(logDir, file, { cursor } = {}) {
-  const { sessionDir, timelinePath } = resolveV2SessionFile(logDir, file);
-  const manifest = readJson(join(sessionDir, 'manifest.json'));
-  const archive = archiveIdentity(manifest);
-  if (!cursor || !sameWireArchive(cursor.archive, archive)) {
-    const error = new Error('V2 archive generation changed');
-    error.code = 'CXV_LOG_V2_WIRE_RESET_REQUIRED';
-    throw error;
-  }
-  assertTimelineIdentity(timelinePath, cursor);
+export function readV2WireCommitsFromCursor(logDir, file, options = {}) {
+  return withTimeline(logDir, file, null, 'CXV_LOG_V2_WIRE_RESET_REQUIRED', source =>
+    readSuffix(source, options));
+}
+
+function readSuffix(source, { cursor, prefix, appendedThrough, pendingCheck }) {
+  const { sessionDir, path: timelinePath, archive } = source;
+  if (!cursor) throw new TypeError('invalid V2 live cursor');
+  startTimeline(source, cursor, prefix, appendedThrough);
   const pending = [];
   let expectedSeq = cursor.throughSeq + 1;
-  const scan = scanJsonlRangeSync(timelinePath, { startOffset: cursor.timelineBytes }, ({ value, offset, length }) => {
+  const scan = scanJsonlRangeSync(timelinePath, { source, startOffset: cursor.timelineBytes }, ({ value, raw, offset, length }) => {
     const validation = validateTimelineRecord(value);
     if (!validation.ok) throw new Error(validation.errors.join('; '));
     if (value.seq !== expectedSeq) {
@@ -702,12 +666,13 @@ export function readV2WireCommitsFromCursor(logDir, file, { cursor } = {}) {
       throw error;
     }
     expectedSeq++;
+    source.hash.update(raw);
     const timelineBytes = offset + length;
     const frame = toWireCommit(archive, sessionDir, value, timelineBytes);
     pending.push({
       frame: Object.freeze({
         ...frame,
-        cursor: createWireCursor(archive, value.seq, timelineBytes, timelineIdentity(timelinePath, timelineBytes)),
+        cursor: createWireCursor(archive, value.seq, timelineBytes, timelineIdentity(source, timelineBytes)),
       }),
       timeline: value,
     });
@@ -720,14 +685,12 @@ export function readV2WireCommitsFromCursor(logDir, file, { cursor } = {}) {
     frame,
     summary: summaryForTimeline(summaries, timeline),
   }));
-  return Object.freeze({
-    archive,
-    commits: Object.freeze(commits),
-    cursor: createWireCursor(
-      archive,
-      throughSeq,
-      scan.validBytes,
-      timelineIdentity(timelinePath, scan.validBytes),
-    ),
-  });
+  const next = pending.at(-1)?.frame.cursor
+    ?? createWireCursor(archive, throughSeq, scan.validBytes, timelineIdentity(source, scan.validBytes));
+  finishTimeline(source, next, pendingCheck);
+  if (prefix) {
+    prefix.hash = source.hash;
+    prefix.version = next.fileVersion;
+  }
+  return Object.freeze({ archive, commits: Object.freeze(commits), cursor: next });
 }

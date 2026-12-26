@@ -1,16 +1,19 @@
 import assert from 'node:assert/strict';
-import { appendFileSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import fs, { appendFileSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
-import { join, relative } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import test from 'node:test';
 import { Worker } from 'node:worker_threads';
 
-import { applyWireCommit, restoreWireArchiveState, materializeWireDescriptor } from '../lib/log-v2/reducer.js';
+import { applyWireCommit, checkpointWireArchiveState, restoreWireArchiveState, materializeWireDescriptor } from '../lib/log-v2/reducer.js';
 import { getV2RequestSummaryReadStats, readV2WireCommitsAfter, readV2WireCommitsFromCursor, readV2WirePage, readV2WirePageFromIndex, readV2WireSnapshot, readV2WireSummariesForWinners } from '../lib/log-v2/transport.js';
 import { createV2WireLiveReader, readV2WireSnapshotAsync, readV2WireSummariesAsync } from '../lib/log-v2/materializer.js';
 import { readContentObjectSync } from '../lib/log-v2/storage.js';
 import { closeIdleV2TimelinePublishers, getV2TimelineWatcherStats, watchV2Timeline } from '../lib/log-v2/timeline-watcher.js';
 import { LogV2Writer } from '../lib/log-v2/writer.js';
+import { appendedThrough } from '../lib/log-v2/timeline-version.js';
+import { assertV2WireCursorFile, confirmWorkerGrowth, verifyV2WireCursorFile } from '../lib/log-v2/timeline-read.js';
 
 function options(root) {
   return {
@@ -114,6 +117,357 @@ test('wire live replay resumes strictly after the snapshot sequence', () => {
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+function activeWireFixture(t, shardPrompts = 0) {
+  const root = mkdtempSync(join(tmpdir(), 'cxv-v2-wire-active-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const writer = LogV2Writer.open({ ...options(root), shardPrompts });
+  const timeline = join(writer.sessionDir, 'timeline.jsonl');
+  const file = relative(root, timeline).split('\\').join('/');
+  const identity = { sessionId: 'session', threadId: 'session', agentRole: 'main', isRoot: true };
+  const input = [];
+  const append = (i, key = i) => {
+    input.push({ type: 'message', role: 'user', content: 'prompt-' + i });
+    writer.append({
+      timestamp: new Date(Date.UTC(2026, 6, 15, 0, 0, i)).toISOString(),
+      url: 'codex://one', mainAgent: true, body: { input },
+    }, identity, { entryKey: 'request-' + key });
+  };
+  return { root, timeline, file, append };
+}
+
+// Interleave a real writer after the scanner has read the original bytes, before
+// the snapshot is assembled. Keep the hook local to this synchronous read.
+function snapshotDuringWrite(root, file, write) {
+  const original = fs.statSync(join(root, file));
+  const read = fs.readSync;
+  let fired = false;
+  try {
+    fs.readSync = (...args) => {
+      const n = read(...args);
+      const position = args[4];
+      if (!fired && Number.isSafeInteger(position) && position + n === original.size) {
+        const stat = fs.fstatSync(args[0]);
+        if (stat.dev === original.dev && stat.ino === original.ino) {
+          fired = true;
+          write();
+        }
+      }
+      return n;
+    };
+    syncBuiltinESMExports();
+    const snapshot = readV2WireSnapshot(root, file, { limit: 2, includeRevisionState: true });
+    assert.ok(fired, 'the write must overlap the snapshot');
+    return snapshot;
+  } finally {
+    fs.readSync = read;
+    syncBuiltinESMExports();
+  }
+}
+
+test('active snapshot keeps its byte boundary through concurrent append, revision and incomplete tail', t => {
+  const { root, timeline, file, append } = activeWireFixture(t);
+  for (let i = 1; i <= 6; i++) append(i);
+  const bytes = fs.statSync(timeline).size;
+  let complete;
+  const snapshot = snapshotDuringWrite(root, file, () => {
+    append(7);
+    append(8, 1);
+    complete = fs.statSync(timeline).size;
+    append(9);
+    fs.truncateSync(timeline, fs.statSync(timeline).size - 1);
+  });
+  const { cursor } = snapshot.end;
+  assert.equal(cursor.throughSeq, 6);
+  assert.equal(cursor.timelineBytes, bytes);
+  const page = readV2WirePageFromIndex(snapshot.pageIndex, { cursor, beforeSeq: 5, limit: 4 });
+  const winners = [...page.checkpoint.winners, ...snapshot.checkpoint.winners];
+  assert.deepEqual(winners.map(row => row.descriptor.seq), [1, 2, 3, 4, 5, 6]);
+  const state = restoreWireArchiveState({ ...snapshot.checkpoint, winners });
+  const live = readV2WireCommitsFromCursor(root, file, { cursor });
+  assert.deepEqual(live.commits.map(row => row.frame.timeline.seq), [7, 8]);
+  assert.equal(live.cursor.timelineBytes, complete);
+  appendFileSync(timeline, '\n');
+  const rest = readV2WireCommitsFromCursor(root, file, { cursor: live.cursor });
+  assert.deepEqual(rest.commits.map(row => row.frame.timeline.seq), [9]);
+  for (const { frame } of [...live.commits, ...rest.commits]) applyWireCommit(state, frame);
+  const full = readV2WireSnapshot(root, file, { includeRevisionState: true });
+  assert.deepEqual(full.checkpoint.winners.map(row => row.descriptor.seq), [2, 3, 4, 5, 6, 7, 8, 9]);
+  assert.deepEqual(checkpointWireArchiveState(state), full.checkpoint);
+  assert.deepEqual(rest.cursor, full.end.cursor);
+});
+
+test('rotation during an active read invalidates the old byte cursor and preserves the older page', t => {
+  const { root, file, append } = activeWireFixture(t, 2);
+  append(1);
+  append(2);
+  const before = readV2WireSnapshot(root, file);
+  assert.throws(() => snapshotDuringWrite(root, file, () => append(3)),
+    { code: 'CXV_LOG_V2_SNAPSHOT_CHANGED' });
+  const current = readV2WireSnapshot(root, file);
+  assert.equal(current.start.shard.part, 1);
+  assert.equal(current.end.cursor.throughSeq, 3);
+  assert.notEqual(current.end.cursor.fileId, before.end.cursor.fileId);
+  assert.throws(() => readV2WireCommitsFromCursor(root, file, { cursor: before.end.cursor }),
+    { code: 'CXV_LOG_V2_WIRE_RESET_REQUIRED' });
+  const crossing = readV2WireSnapshot(root, file, { limit: 2 });
+  assert.deepEqual(crossing.end.cursor, current.end.cursor);
+  assert.deepEqual(crossing.checkpoint.winners, current.checkpoint.winners);
+  const older = readV2WirePageFromIndex(current.pageIndex, { cursor: current.end.cursor, beforeSeq: 3, limit: 2 });
+  assert.deepEqual(older.checkpoint.winners, before.checkpoint.winners);
+  append(4);
+  const live = readV2WireCommitsFromCursor(root, file, { cursor: current.end.cursor });
+  assert.deepEqual(live.commits.map(row => row.frame.timeline.seq), [4]);
+});
+
+function editFirstEvent(timeline, replace = false) {
+  const bytes = readFileSync(timeline);
+  const id = JSON.parse(bytes.subarray(0, bytes.indexOf(10))).eventId;
+  const offset = bytes.indexOf(id);
+  assert.ok(offset >= 0 && offset < bytes.length - 4096);
+  bytes[offset] = bytes[offset] === 0x61 ? 0x62 : 0x61;
+  writeFileSync(replace ? timeline + '.new' : timeline, bytes);
+  if (replace) fs.renameSync(timeline + '.new', timeline);
+  fs.utimesSync(timeline, 1, 1);
+}
+
+for (const mode of ['append', 'edit', 'late edit', 'rotate']) {
+  test('growth during both prefix checks: ' + mode, t => {
+    const { root, file, timeline, append } = activeWireFixture(t, mode === 'rotate' ? 14 : 0);
+    for (let i = 1; i <= 12; i++) append(i);
+    const original = fs.statSync(timeline);
+    const read = fs.readSync;
+    let calls = 0;
+    // Append just after the scan, after the first prefix read and just
+    // before the last comparison. Writer rotation also reads the old shard.
+    let writing = false;
+    fs.readSync = (fd, buf, start, len, pos) => {
+      const match = !writing && pos === 0 && len === original.size && fs.fstatSync(fd).ino === original.ino;
+      if (match && ++calls === 3 && mode !== 'late edit') {
+        writing = true;
+        if (mode === 'edit') editFirstEvent(timeline);
+        append(15);
+        writing = false;
+      }
+      const n = read(fd, buf, start, len, pos);
+      if (match && calls === 3 && mode === 'late edit') {
+        // The second comparison already holds the old bytes. The broken
+        // receipt chain must force a fresh capture that detects the edit.
+        writing = true;
+        editFirstEvent(timeline);
+        append(15);
+        writing = false;
+      }
+      if (match && calls < 3) {
+        writing = true;
+        append(12 + calls);
+        writing = false;
+      }
+      return n;
+    };
+    syncBuiltinESMExports();
+    let snapshot;
+    try {
+      if (mode === 'append') snapshot = readV2WireSnapshot(root, file);
+      else assert.throws(() => readV2WireSnapshot(root, file), { code: 'CXV_LOG_V2_SNAPSHOT_CHANGED' });
+      assert.equal(calls, mode === 'late edit' ? 4 : 3);
+    } finally {
+      fs.readSync = read;
+      syncBuiltinESMExports();
+    }
+    const full = readV2WireSnapshot(root, file);
+    assert.equal(full.end.cursor.throughSeq, 15);
+    if (!snapshot) return;
+    assert.equal(snapshot.end.cursor.timelineBytes, original.size);
+    const suffix = readV2WireCommitsFromCursor(root, file, { cursor: snapshot.end.cursor });
+    assert.deepEqual(suffix.commits.map(row => row.frame.timeline.seq), [13, 14, 15]);
+    const ids = snapshot.checkpoint.winners.map(w => w.descriptor.eventId);
+    assert.deepEqual(ids.concat(suffix.commits.map(c => c.frame.timeline.eventId)),
+      full.checkpoint.winners.map(w => w.descriptor.eventId));
+  });
+}
+
+// Publish genuine commits outside this process's receipt chain, as another
+// viewer would. Changing the inode here is only fixture setup, before reading.
+function externalAppends(t, padding = 0) {
+  const f = activeWireFixture(t);
+  for (let i = 1; i <= 20; i++) f.append(i);
+  const lines = readFileSync(f.timeline, 'utf8').trimEnd().split('\n');
+  // JSON whitespace exercises larger ranges without changing any record.
+  if (padding) lines[0] += ' '.repeat(padding);
+  fs.renameSync(f.timeline, f.timeline + '.seed');
+  writeFileSync(f.timeline, lines.slice(0, 12).join('\n') + '\n');
+  const { cursor } = readV2WireSnapshot(f.root, f.file, { limit: 2 }).end;
+  const publish = i => appendFileSync(f.timeline, lines[i - 1] + '\n');
+  const { dev, ino } = fs.statSync(f.timeline);
+  function duringReads(afterRead, operation) {
+    const read = fs.readSync;
+    let count = 0;
+    try {
+      fs.readSync = (fd, buffer, start, length, position) => {
+        const n = read(fd, buffer, start, length, position);
+        if (position === 0 && n === cursor.timelineBytes) {
+          const stat = fs.fstatSync(fd);
+          if (stat.dev === dev && stat.ino === ino) afterRead(++count);
+        }
+        return n;
+      };
+      syncBuiltinESMExports();
+      operation();
+      return count;
+    } finally {
+      fs.readSync = read;
+      syncBuiltinESMExports();
+    }
+  }
+  return { ...f, cursor, publish, lines, duringReads };
+}
+
+for (const mode of ['append', 'partial', 'edit after copy', 'replace', 'truncate']) {
+  test('external growth during cursor verification: ' + mode, t => {
+    const { root, file, timeline, cursor, publish, lines, duringReads } = externalAppends(t);
+    publish(13);
+    const checks = duringReads(index => {
+      if (index <= 2) publish(13 + index);
+      if (index !== 3) return;
+      if (mode === 'partial') appendFileSync(timeline, lines[15]);
+      if (mode === 'edit after copy') { editFirstEvent(timeline); publish(16); }
+      if (mode === 'replace') editFirstEvent(timeline, true);
+      if (mode === 'truncate') fs.truncateSync(timeline, 1);
+    }, () => {
+      const check = () => assertV2WireCursorFile(root, file, cursor);
+      if (mode === 'append' || mode === 'partial') check();
+      else assert.throws(check, { code: 'CXV_LOG_V2_WIRE_RESET_REQUIRED' });
+    });
+    assert.ok(checks >= 3);
+    if (mode !== 'append' && mode !== 'partial') return;
+    assert.equal(cursor.throughSeq, 12);
+    const suffix = readV2WireCommitsFromCursor(root, file, { cursor });
+    assert.deepEqual(suffix.commits.map(c => c.frame.timeline.eventId), lines.slice(12, 15).map(s => JSON.parse(s).eventId));
+    if (mode === 'partial') {
+      appendFileSync(timeline, '\n');
+      const rest = readV2WireCommitsFromCursor(root, file, { cursor: suffix.cursor });
+      assert.deepEqual(rest.commits.map(c => c.frame.timeline.seq), [16]);
+    }
+  });
+}
+
+test('async page validation checks all ranges of a large prefix while independent commits arrive', async t => {
+  const { root, file, timeline, cursor, publish } = externalAppends(t, 5 * 1024 * 1024);
+  const stream = fs.createReadStream;
+  let published = 13;
+  publish(published);
+  try {
+    fs.createReadStream = (path, options) => {
+      const input = stream(path, options);
+      if (options?.end === cursor.timelineBytes - 1) input.once('end', () => publish(++published));
+      return input;
+    };
+    syncBuiltinESMExports();
+    await verifyV2WireCursorFile(root, file, cursor);
+  } finally {
+    fs.createReadStream = stream;
+    syncBuiltinESMExports();
+  }
+  assert.ok(published > 13);
+  const page = readV2WirePage(root, file, { cursor, beforeSeq: 11, limit: 2 });
+  assert.deepEqual(page.checkpoint.winners.map(w => w.descriptor.seq), [9, 10]);
+  editFirstEvent(timeline);
+  publish(published + 1);
+  await assert.rejects(verifyV2WireCursorFile(root, file, cursor), { code: 'CXV_LOG_V2_WIRE_RESET_REQUIRED' });
+});
+
+test('the parent verifies the worker watermark and rejects stale, replaced or cancelled copies independently', async t => {
+  const { root, file, timeline, cursor, publish, duringReads } = externalAppends(t);
+  const pendingCheck = {};
+  const checks = duringReads(index => publish(12 + index), () => {
+    const result = readV2WireSnapshot(root, file, { pendingCheck });
+    assert.deepEqual(result.end.cursor, cursor);
+  });
+  assert.equal(checks, 3);
+  const check = structuredClone(pendingCheck);
+  assert.deepEqual(check.cursor, cursor);
+  const controller = new AbortController();
+  const cancelled = confirmWorkerGrowth(root, file, check, controller.signal);
+  controller.abort();
+  await assert.rejects(cancelled, { name: 'AbortError' });
+  await confirmWorkerGrowth(root, file, check);
+  const changed = confirmWorkerGrowth(root, file, check);
+  editFirstEvent(timeline);
+  publish(16);
+  await assert.rejects(changed, { code: 'CXV_LOG_V2_SNAPSHOT_CHANGED' });
+  editFirstEvent(timeline, true);
+  await assert.rejects(confirmWorkerGrowth(root, file, check), { code: 'CXV_LOG_V2_SNAPSHOT_CHANGED' });
+});
+
+test('a permanently unstable prefix cannot be accepted just because the copy budget ran out', t => {
+  const { root, file, timeline, cursor, publish, duringReads } = externalAppends(t);
+  publish(13);
+  const attempts = duringReads(() => appendFileSync(timeline, ' '), () => {
+    assert.throws(() => assertV2WireCursorFile(root, file, cursor), { code: 'CXV_LOG_V2_WIRE_RESET_REQUIRED' });
+  });
+  assert.ok(attempts > 2 && attempts <= 10);
+  assertV2WireCursorFile(root, file, cursor);
+});
+
+test('a live worker rejects a rewrite followed by a genuine writer append after warming its running hash', async t => {
+  const { root, file, timeline, append } = activeWireFixture(t);
+  for (let i = 1; i <= 12; i++) append(i);
+  const s = await readV2WireSnapshotAsync(root, file);
+  const reader = createV2WireLiveReader({ logDir: root, file, timelinePath: timeline, checkpoint: s.liveCheckpoint });
+  t.after(() => reader.close());
+  await reader.read(s.end.cursor);
+  append(13);
+  append(14);
+  const live = await reader.read(s.end.cursor);
+  assert.deepEqual(live.commits.map(row => row.frame.timeline.seq), [13, 14]);
+  assert.deepEqual(live.cursor, readV2WireSnapshot(root, file).end.cursor);
+  editFirstEvent(timeline);
+  append(15);
+  assert.equal(appendedThrough(live.cursor), null);
+  await assert.rejects(reader.read(live.cursor), { code: 'CXV_LOG_V2_WIRE_RESET_REQUIRED' });
+});
+
+for (const mode of ['rewrite', 'replace', 'rewrite then append', 'truncate']) {
+  test('wire snapshot discards a concurrent ' + mode + ' instead of signing mixed records', t => {
+    const { root, file, timeline, append } = activeWireFixture(t);
+    for (let i = 1; i <= 12; i++) append(i);
+    assert.throws(() => snapshotDuringWrite(root, file, () => {
+      if (mode === 'truncate') return fs.truncateSync(timeline, 10);
+      editFirstEvent(timeline, mode === 'replace');
+      if (mode === 'rewrite then append') append(13);
+    }), { code: 'CXV_LOG_V2_SNAPSHOT_CHANGED' });
+  });
+}
+
+test('editing before an append invalidates an issued page and live cursor beyond the tail hash', t => {
+  const { root, file, timeline, append } = activeWireFixture(t);
+  for (let i = 1; i <= 12; i++) append(i);
+  const { cursor } = readV2WireSnapshot(root, file, { limit: 2 }).end;
+  editFirstEvent(timeline);
+  append(13);
+  assert.throws(() => readV2WireCommitsFromCursor(root, file, { cursor }), { code: 'CXV_LOG_V2_WIRE_RESET_REQUIRED' });
+  assert.throws(() => readV2WirePage(root, file, { cursor, beforeSeq: 11 }), { code: 'CXV_LOG_V2_WIRE_RESET_REQUIRED' });
+});
+
+test('a leading edit invalidates an issued cursor even with the same file, length and tail hash', t => {
+  const { root, file, timeline, append } = activeWireFixture(t);
+  for (let i = 1; i <= 12; i++) append(i);
+  const before = readV2WireSnapshot(root, file, { limit: 2 });
+  const { cursor } = before.end;
+  const first = before.pageIndex.values[0].winner.descriptor.eventId;
+  editFirstEvent(timeline);
+  const fresh = readV2WireSnapshot(root, file, { limit: 2 });
+  assert.equal(fresh.end.cursor.fileId, cursor.fileId);
+  assert.equal(fresh.end.cursor.timelineBytes, cursor.timelineBytes);
+  assert.equal(fresh.end.cursor.tailHash, cursor.tailHash);
+  assert.notEqual(fresh.end.cursor.fileVersion, cursor.fileVersion);
+  assert.notEqual(fresh.pageIndex.values[0].winner.descriptor.eventId, first);
+  assert.throws(() => readV2WirePageFromIndex(before.pageIndex, { cursor: fresh.end.cursor }),
+    { code: 'CXV_LOG_V2_WIRE_RESET_REQUIRED' });
+  assert.throws(() => readV2WireCommitsFromCursor(root, file, { cursor }), { code: 'CXV_LOG_V2_WIRE_RESET_REQUIRED' });
+  assert.throws(() => readV2WirePage(root, file, { cursor, beforeSeq: 11, limit: 10 }), { code: 'CXV_LOG_V2_WIRE_RESET_REQUIRED' });
 });
 
 test('long-history suffix readers decode summaries only for newly committed sequences', () => {
@@ -389,6 +743,25 @@ test('fresh page workers pread snapshot locators without rescanning long summary
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('sharded live worker rebuilds a missing summary using the session object store', async t => {
+  const { root, file, timeline, append } = activeWireFixture(t, 2);
+  append(1);
+  append(2);
+  append(3);
+  const snapshot = readV2WireSnapshot(root, file);
+  assert.equal(snapshot.start.shard.part, 1);
+  const timelinePath = join(dirname(timeline), 'parts', '1', 'timeline.jsonl');
+  const reader = createV2WireLiveReader({ logDir: root, file, timelinePath, checkpoint: snapshot.liveCheckpoint });
+  t.after(() => reader.close());
+  append(4);
+  unlinkSync(join(dirname(timelinePath), 'request-summaries.jsonl'));
+  const live = await reader.read(snapshot.end.cursor);
+  assert.equal(live.commits.length, 1);
+  assert.deepEqual(live.commits[0].summary, readV2WireSnapshot(root, file).summaries.at(-1));
+  append(5);
+  await assert.rejects(reader.read(live.cursor), { code: 'CXV_LOG_V2_WIRE_RESET_REQUIRED' });
 });
 
 test('live publisher rebuilds a missing derived summary from canonical parts', async () => {

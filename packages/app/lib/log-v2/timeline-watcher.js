@@ -43,6 +43,13 @@ function closePublisher(source) {
   source.reader.close();
 }
 
+function resetPublisher(source, error) {
+  for (const subscriber of [...source.subscribers]) {
+    Promise.resolve(subscriber.onError(error)).finally(() => closeSubscriber(source, subscriber));
+  }
+  closePublisher(source);
+}
+
 function closeSubscriber(source, subscriber) {
   if (subscriber.closed) return;
   subscriber.closed = true;
@@ -122,12 +129,9 @@ async function pump(source) {
       source.cursor = result.cursor;
     }
   } catch (error) {
-    for (const subscriber of [...source.subscribers]) {
-      Promise.resolve(subscriber.onError(error)).finally(() => closeSubscriber(source, subscriber));
-    }
     // Reducer validation may have failed after partially applying a suffix.
     // Retire this publisher so no reconnect can observe mixed cursor/state.
-    closePublisher(source);
+    resetPublisher(source, error);
   } finally {
     source.running = false;
     for (const resolve of source.idleWaiters.splice(0)) resolve();
@@ -138,7 +142,6 @@ async function pump(source) {
 function createPublisher({ logDir, file, timelinePath, cursor, seedCheckpoint = null }) {
   const key = publisherKey(timelinePath, cursor.archive.generation);
   let checkpoint;
-  if (cursor.throughSeq > 0 || cursor.timelineBytes > 0) assertV2WireCursorFile(logDir, file, cursor);
   if (cursor.throughSeq === 0 && cursor.timelineBytes === 0) {
     checkpoint = checkpointWireArchiveState(createWireArchiveState(cursor.archive));
   } else if (seedCheckpoint
@@ -148,6 +151,7 @@ function createPublisher({ logDir, file, timelinePath, cursor, seedCheckpoint = 
   } else {
     const seed = readV2WireSnapshot(logDir, file, {
       throughSeq: cursor.throughSeq,
+      expectedCursor: cursor,
       includeRevisionState: true,
     });
     if (seed.end.cursor.timelineBytes !== cursor.timelineBytes) {
@@ -177,7 +181,19 @@ function createPublisher({ logDir, file, timelinePath, cursor, seedCheckpoint = 
 /** Subscribes to one process-wide canonical timeline publisher. */
 export function watchV2Timeline({ logDir, file, timelinePath, cursor, seedCheckpoint = null, onCommits, onError }) {
   const key = publisherKey(timelinePath, cursor.archive.generation);
-  const source = publishers.get(key) || createPublisher({ logDir, file, timelinePath, cursor, seedCheckpoint });
+  // A publisher can outlive the file version it has buffered. Check both
+  // sides before replaying anything, including an equal-sequence reconnect.
+  assertV2WireCursorFile(logDir, file, cursor);
+  let source = publishers.get(key);
+  if (source && (source.cursor.fileId !== cursor.fileId || source.cursor.fileVersion !== cursor.fileVersion)) {
+    try { assertV2WireCursorFile(logDir, file, source.cursor); }
+    catch (error) {
+      if (error.code !== 'CXV_LOG_V2_WIRE_RESET_REQUIRED') throw error;
+      resetPublisher(source, error);
+      source = null;
+    }
+  }
+  source ??= createPublisher({ logDir, file, timelinePath, cursor, seedCheckpoint });
   if (source.closeTimer) { clearTimeout(source.closeTimer); source.closeTimer = null; }
   // A worker snapshot can observe commits slightly ahead of an already-open
   // publisher. Catch the shared source up before deciding the cursor is invalid.
@@ -186,6 +202,10 @@ export function watchV2Timeline({ logDir, file, timelinePath, cursor, seedCheckp
   };
   const finishReplay = () => {
     if (subscriber.closed) return;
+    if (source.closed) {
+      onError(Object.assign(new Error('V2 live publisher retired'), { code: 'CXV_LOG_V2_WIRE_RESET_REQUIRED' }));
+      return;
+    }
     // Registration and replay are one synchronous critical section. A
     // snapshot-ahead subscriber must not receive the catch-up suffix before
     // its own cursor has become the publisher baseline.

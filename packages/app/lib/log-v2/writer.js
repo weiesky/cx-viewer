@@ -732,7 +732,7 @@ export class LogV2Writer {
     const timelineRef = appendJsonLineSync(
       this.timelinePath,
       timelineRecord,
-      { durable: this.durable },
+      { durable: this.durable, timeline: true },
     );
     addedArchiveBytes += timelineRef.length;
 
