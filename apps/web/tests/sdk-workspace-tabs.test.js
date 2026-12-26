@@ -58,7 +58,7 @@ export { subscribeScheduledTasks, publishScheduledTaskEvent } from './src/utils/
 export { default as ChatView } from './src/components/chat/ChatView.jsx';
 export { UserAvatar } from './src/components/common/PortraitAvatar.jsx';
 export { getSubAgentAvatar } from './src/utils/teammateAvatars.js';
-export { default as ChatMessage, ModelAvatar } from './src/components/chat/ChatMessage.jsx';
+export { default as ChatMessage, ChatLoading, ModelAvatar } from './src/components/chat/ChatMessage.jsx';
 export { getModelInfo } from './src/utils/helpers.js';
 export { default as ImageViewer } from './src/components/viewers/ImageViewer.jsx';
 export { default as AskAutoHostCountdown } from './src/components/chat/AskAutoHostCountdown.jsx';
@@ -3390,6 +3390,36 @@ test('MainAgent uses the GPT logo only as a visual fallback, including while str
   assert.equal(unknown.name, 'local-model');
   assert.equal(unknown.svg, null);
   assert.equal(getModelInfo(null), null);
+});
+
+test('chat waits in color, streams with a monochrome MainAgent avatar and finishes static', t => {
+  const f = fixture(t);
+  const { ChatLoading, ChatMessage, ModelAvatar } = require(output);
+  const React = require('react');
+  const { renderToStaticMarkup } = require('react-dom/server');
+  const props = { cliMode: true, sdkMode: true, requests: [], mainAgentSessions: [], isStreaming: true };
+  const view = new f.ChatView(props);
+  const footer = () => {
+    const tree = view.render();
+    return view._virtuosoFooter || tree;
+  };
+  const [waiting] = descendants(footer(), node => node.type === ChatLoading);
+  assert.match(renderToStaticMarkup(waiting), /data-palette="color"/);
+  for (const model of ['gpt-5', 'gpt-5-codex']) {
+    view.props = { ...props, streamingLatest: { model, timestamp: 'live-turn', content: [{ type: 'text', text: 'Hi' }] } };
+    const [live] = descendants(footer(), node => node.type === ChatMessage && node.props.showTrailingCursor);
+    const shell = new ChatMessage(live.props)._renderAssistantShell(null);
+    const [avatar] = descendants(shell, node => node.type === ModelAvatar);
+    assert.match(renderToStaticMarkup(avatar), /data-palette="mono"/);
+    const html = renderToStaticMarkup(React.createElement(React.Fragment, null, waiting, avatar));
+    const ids = [...html.matchAll(/Gradient id="([^"]+)"/g)].map(m => m[1]);
+    assert.equal(new Set(ids).size, 2);
+    assert.match(html, /--cxv-purple: #[\da-f]{6};/i);
+    for (const id of ids) assert.ok(html.includes(`url(#${id})`));
+    assert.doesNotMatch(renderToStaticMarkup(React.cloneElement(avatar, { streaming: false })), /data-palette/);
+  }
+  view.props = { ...props, isStreaming: false };
+  assert.equal(descendants(footer(), node => node.type === ChatLoading).length, 0);
 });
 
 test('SubAgent portraits follow the native role and thread in SDK, PTY and historical rows', t => {

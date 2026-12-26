@@ -99,6 +99,14 @@ function ViewRequestIcon() {
   );
 }
 
+// The waiting indicator and the streaming avatar can coexist. Keep each inline
+// SVG's gradient references local, even when the other indicator is hidden.
+export const ChatLoading = React.memo(function ChatLoading({ svg, className, style }) {
+  const id = React.useId();
+  const html = svg.replaceAll('cxv-iris-', `cxv-iris-${id}-`);
+  return <div className={className} style={style} aria-hidden="true" dangerouslySetInnerHTML={{ __html: html }} />;
+});
+
 // 流式期间 ChatMessage 整树每 chunk 重渲一次；Avatar / Label 的实际 props
 // （modelInfo / name / timestamp / requestIndex）在一轮响应内都是稳定的。
 // 提取为 memo 组件后 React 在浅比较通过时直接 bail out，不再进入内部
@@ -110,11 +118,11 @@ function ViewRequestIcon() {
 //   → streaming 变 false 时自动切回静态 svg
 export const ModelAvatar = React.memo(function ModelAvatar({ modelInfo, streaming, className = styles.avatar }) {
   const avatar = getModelAvatar(modelInfo);
-  return (
-    <div className={className} style={{ background: avatar.color || 'var(--bg-model-avatar)' }}
-      aria-hidden="true" dangerouslySetInnerHTML={{ __html: (streaming && avatar.svgAnimated) || avatar.svg }}
-    />
-  );
+  const style = { background: avatar.color || 'var(--bg-model-avatar)' };
+  if (streaming && avatar.svgAnimated) {
+    return <ChatLoading svg={avatar.svgAnimated} className={className} style={style} />;
+  }
+  return <div className={className} style={style} aria-hidden="true" dangerouslySetInnerHTML={{ __html: avatar.svg }} />;
 });
 
 const AssistantLabel = React.memo(function AssistantLabel({ name, extra, timeStr, requestIndex, onViewRequest, showFullToolContent }) {
