@@ -1,0 +1,107 @@
+apps/web/src/img/teammates/implementer.svg
+  s_3fdd3602d482e9::t_03a9bdfc0c72f1 2-12
+apps/web/src/img/teammates/researcher.svg
+  s_3fdd3602d482e9::t_03a9bdfc0c72f1 2-19
+apps/web/src/components/chat/ChatMessage.jsx
+  s_3fdd3602d482e9::t_066c7c11dd85db 15-16,111-117,196,279,281-282,941,984,1503,1507-1508,1512,1524-1526,1537,1548,1557,1584
+  s_3fdd3602d482e9::t_b76d666c5cd538 5,1611,1691
+apps/web/src/components/chat/RoleFilterBar.jsx
+  s_3fdd3602d482e9::t_066c7c11dd85db 3,19-27
+apps/web/src/components/common/PortraitAvatar.module.css
+  s_3fdd3602d482e9::t_03a9bdfc0c72f1 1-76
+apps/web/src/img/teammates/default.svg
+  s_3fdd3602d482e9::t_03a9bdfc0c72f1 2-15
+apps/web/src/components/common/PortraitAvatar.jsx
+  s_3fdd3602d482e9::t_03a9bdfc0c72f1 1-28
+apps/web/src/img/teammates/scanner.svg
+  s_3fdd3602d482e9::t_03a9bdfc0c72f1 2-11
+apps/web/src/components/chat/ChatInputBar.module.css
+  s_3fdd3602d482e9::t_066c7c11dd85db 299,615,700,772
+apps/web/src/img/teammates/reviewer.svg
+  s_3fdd3602d482e9::t_03a9bdfc0c72f1 2-15
+apps/web/src/img/teammates/investigator.svg
+  s_3fdd3602d482e9::t_03a9bdfc0c72f1 2-23
+apps/web/src/components/chat/ActiveAgentsBar.jsx
+  s_3fdd3602d482e9::t_066c7c11dd85db 3,69
+  s_3fdd3602d482e9::t_126d6b33f7a96d 70
+apps/web/src/img/teammates/explorer.svg
+  s_3fdd3602d482e9::t_03a9bdfc0c72f1 2-18
+apps/web/src/img/teammates/tracer.svg
+  s_3fdd3602d482e9::t_03a9bdfc0c72f1 2-16
+apps/web/src/img/teammates/translator.svg
+  s_3fdd3602d482e9::t_03a9bdfc0c72f1 2-18
+apps/web/src/img/teammates/designer.svg
+  s_3fdd3602d482e9::t_03a9bdfc0c72f1 2-24
+apps/web/tests/teammate-svg-assets.test.js
+  s_3fdd3602d482e9::t_03a9bdfc0c72f1 1-186
+apps/web/src/components/chat/ChatInputBar.jsx
+  s_3fdd3602d482e9::t_066c7c11dd85db 7,787
+apps/web/src/utils/teammateAvatars.js
+  s_3fdd3602d482e9::t_03a9bdfc0c72f1 1-9,120,123,126,129,137,144,147,149-150
+  s_3fdd3602d482e9::t_5b96b6f8aa85e7 151,154,159-193,228-229
+apps/web/src/img/teammates/expert.svg
+  s_3fdd3602d482e9::t_03a9bdfc0c72f1 2-17
+apps/web/src/img/teammates/worker.svg
+  s_3fdd3602d482e9::t_03a9bdfc0c72f1 2-17
+apps/web/src/img/teammates/DESIGN.md
+  s_3fdd3602d482e9::t_03a9bdfc0c72f1 1-78
+apps/web/src/img/teammates/analyst.svg
+  s_3fdd3602d482e9::t_03a9bdfc0c72f1 2-17
+apps/web/src/img/teammates/executor.svg
+  s_3fdd3602d482e9::t_03a9bdfc0c72f1 2-13
+apps/web/src/img/teammates/builder.svg
+  s_3fdd3602d482e9::t_03a9bdfc0c72f1 2-20
+apps/web/src/img/default-avatar.svg
+  s_3fdd3602d482e9::t_03a9bdfc0c72f1 1-22
+apps/web/tests/sdk-workspace-tabs.test.js
+  s_3fdd3602d482e9::t_4c339b595bdd03 59-62,2824,2834,3338-3426
+  s_3fdd3602d482e9::t_daf02625a4b8bd 6,3427-3429
+apps/web/src/img/teammates/security.svg
+  s_3fdd3602d482e9::t_03a9bdfc0c72f1 2-16
+apps/web/src/components/dashboard/TeamSessionPanel.jsx
+  s_3fdd3602d482e9::t_066c7c11dd85db 5
+  s_3fdd3602d482e9::t_4a3c502a4689a7 4,6,201-205,485,531,560,565-566
+apps/web/src/img/teammate-sparkles.svg
+  s_3fdd3602d482e9::t_03a9bdfc0c72f1 1-7
+apps/web/src/img/teammates/auditor.svg
+  s_3fdd3602d482e9::t_03a9bdfc0c72f1 2-20
+apps/web/src/utils/avatarAnimationPostPass.js
+  s_3fdd3602d482e9::t_03a9bdfc0c72f1 6,18,27-33,40-41
+apps/web/src/components/chat/ChatView.jsx
+  s_3fdd3602d482e9::t_066c7c11dd85db 101,1338-1339,2313-2315,2469-2470,2720,2743,2772,4760,5005-5007,5012,5014,5738
+  s_3fdd3602d482e9::t_09c69434feca11 21,24
+.changeset/subagent-portraits.md
+  s_3fdd3602d482e9::t_565515d7d211f7 1-5
+apps/web/src/img/subagents/forge.svg
+  s_3fdd3602d482e9::t_d3a8048c96f0c5 1-18
+apps/web/src/img/subagents/orbit.svg
+  s_3fdd3602d482e9::t_5eccb15e88fe92 1-14
+apps/web/src/img/subagents/plan.svg
+  s_3fdd3602d482e9::t_534740ad35f7f3 1-17
+apps/web/src/img/subagents/relay.svg
+  s_3fdd3602d482e9::t_22e299fb5f53c7 1-16
+apps/web/src/img/subagents/search.svg
+  s_3fdd3602d482e9::t_be9b906bc2155b 1-18
+apps/web/src/img/subagents/terminal.svg
+  s_3fdd3602d482e9::t_bfd2196b219fe9 1-13
+apps/web/src/utils/helpers.js
+  s_3fdd3602d482e9::t_d554287dd2ae64 55,162,169-173
+apps/web/src/utils/teamModalBuilder.js
+  s_3fdd3602d482e9::t_6f573c26248561 10,136,178,318
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "2ff7b51e3d1694b71748c1c38ff295dcf5ad73c5",
+  "prompts": {},
+  "sessions": {
+    "s_3fdd3602d482e9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b287-883a-7050-86fd-3474549611e8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  }
+}
