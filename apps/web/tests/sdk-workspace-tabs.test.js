@@ -57,6 +57,7 @@ export { default as AppBase } from './src/AppBase.jsx';
 export { subscribeScheduledTasks, publishScheduledTaskEvent } from './src/utils/scheduledTaskEvents.js';
 export { default as ChatView } from './src/components/chat/ChatView.jsx';
 export { default as ChatMessage } from './src/components/chat/ChatMessage.jsx';
+export { default as ImageViewer } from './src/components/viewers/ImageViewer.jsx';
 export { default as AskAutoHostCountdown } from './src/components/chat/AskAutoHostCountdown.jsx';
 export { default as AskQuestionForm } from './src/components/chat/AskQuestionForm.jsx';
 export { default as PreferencesForm } from './src/components/settings/PreferencesForm.jsx';
@@ -1252,6 +1253,55 @@ test('a cold V2 baseline clears an already-painted final overlay while preservin
   const live = app.state.streamingLatest = { timestamp: 'still-running', content: [{ type: 'text', text: 'partial reply' }] };
   await ingest([row('older-final')]);
   assert.equal(app.state.streamingLatest, live, 'an unrelated final baseline cannot erase a running turn');
+});
+
+test('an image link in first-turn progress opens before the first canonical entry', t => {
+  const f = fixture(t);
+  const file = '/private/tmp/cxv-preview/check.png';
+  const chat = new f.ChatView({ cliMode: true, sdkMode: true, requests: [], mainAgentSessions: [],
+    streamingLatest: { timestamp: 'live', content: [{ type: 'text', text: '[preview](' + file + ')' }] } });
+  const [wrap] = descendants(chat.render(), node => node.props?.onClick === chat.handleChatMdClick);
+  assert.ok(wrap);
+  const opened = [];
+  chat.handleOpenToolFilePath = path => opened.push(path);
+  const target = { closest: selector => selector.includes('a[') ? { getAttribute: () => file } : null };
+  wrap.props.onClick({ ...f.event(), button: 0, target });
+  wrap.props.onKeyDown({ ...f.event(), key: 'Enter', target });
+  assert.deepEqual(opened, [file, file]);
+});
+
+test('absolute chat previews use a fresh scoped response and never reuse a deleted image', async t => {
+  const filePath = '/private/tmp/example one.png';
+  const f = fixture(t, { component: () => {
+    const preview = require(output).ImageViewer({ filePath });
+    return preview.type(preview.props);
+  } });
+  const requests = [], revoked = [];
+  t.mock.method(URL, 'createObjectURL', () => 'blob:fresh');
+  t.mock.method(URL, 'revokeObjectURL', url => revoked.push(url));
+  globalThis.fetch = async (url, options) => {
+    requests.push({ params: new URL(url, window.location.href).searchParams, options });
+    return requests.length === 1
+      ? { ok: true, blob: async () => new Blob(['fixture'], { type: 'image/png' }) }
+      : { ok: false, status: 404, json: async () => ({ reason: 'realpath-failed' }) };
+  };
+  const sources = () => descendants(f.tree, node => node.type === 'img').map(node => node.props.src);
+  f.draw();
+  assert.deepEqual(sources(), []);
+  await f.tick(); f.draw();
+  assert.deepEqual(sources(), ['blob:fresh']);
+  assert.equal(requests[0].params.get('path'), filePath);
+  assert.equal(requests[0].params.get('instance'), 'a');
+  assert.equal(requests[0].params.get('chatImage'), '1');
+  assert.equal(requests[0].options.cache, 'no-store');
+  f.reload(); await f.tick(); f.draw();
+  assert.deepEqual(revoked, ['blob:fresh']);
+  assert.equal(requests.length, 2);
+  assert.deepEqual(sources(), []);
+  const { ImageViewer } = require(output);
+  for (const props of [{ filePath: 'normal.png' }, { filePath, target: { kind: 'codex-md', id: 'abc' } }, { filePath, editorSession: true }]) {
+    assert.doesNotMatch(ImageViewer(props).props.imgSrc, /chatImage/);
+  }
 });
 
 test('SDK shell-only progress uses existing tool cards and results before any canonical MainAgent entry', t => {

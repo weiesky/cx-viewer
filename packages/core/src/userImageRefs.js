@@ -12,6 +12,31 @@
 // 路径必须以图片扩展名结尾才渲染(与服务端 /api/file-raw 支持的类型一致)。
 export const IMAGE_EXTS = /\.(?:png|jpe?g|gif|webp|avif|svg|bmp|ico|apng|jfif)$/i;
 
+// Match the complete local destination, never a basename or a substring of
+// a command, user prompt, tool result or another link. Decode once, like the
+// chat Markdown click handler. No conversation text is copied or retained.
+export function assistantLinksImage(messages, pending, path) {
+  const linked = text => {
+    if (typeof text !== 'string' || !text.includes('](')) return false;
+    // Support angle-bracket destinations and parenthesized filename suffixes.
+    const links = /\[[^\]\r\n]{0,512}\]\(\s*(?:<([^<>\r\n]+)>|((?:[^\s<>()]|\([^\s<>()]*\))+))(?:\s+["'][^"'\r\n]*["'])?\s*\)/g;
+    for (const match of text.matchAll(links)) {
+      let href = (match[1] || match[2]).replace(/^file:\/\/(?:localhost)?(?=\/)/i, '');
+      try { href = decodeURIComponent(href); } catch { /* literal percent */ }
+      if (href.split(/[?#]/, 1)[0] === path) return true;
+    }
+    return false;
+  };
+  const inContent = content => typeof content === 'string' ? linked(content)
+    : Array.isArray(content) && content.some(block => block?.type === 'text' && linked(block.text));
+  if (inContent(pending)) return true;
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const message = messages[i];
+    if (message?.role === 'assistant' && inContent(message.content)) return true;
+  }
+  return false;
+}
+
 // 上传目录前缀：/tmp/cx-viewer-uploads/ 与 macOS 下 realpath 解析出的 /private/tmp/... 两种。
 const UPLOAD = String.raw`(?:\/private)?\/tmp\/cx-viewer-uploads\/`;
 const EXT = String.raw`(?:png|jpe?g|gif|webp|avif|svg|bmp|ico|apng|jfif)`;

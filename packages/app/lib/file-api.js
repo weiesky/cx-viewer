@@ -74,7 +74,7 @@ export function readFileContent(cwd, reqPath, isEditorSession, assertAccess) {
 }
 
 // Positioned reads preserve the write descriptor's offset until validation passes.
-function readEditorBytes(fd, size) {
+export function readFileBytes(fd, size) {
   const raw = Buffer.alloc(size);
   let offset = 0;
   while (offset < size) {
@@ -97,7 +97,7 @@ function _readAndReturn(targetFile, displayPath, assertAccess) {
     assertAccess?.(targetFile, stat);
     if (!stat.isFile()) throw new FileApiError('NOT_FILE', 'Not a file');
     if (stat.size > 5 * 1024 * 1024) throw new FileApiError('TOO_LARGE', 'File too large');
-    const raw = readEditorBytes(fd, stat.size);
+    const raw = readFileBytes(fd, stat.size);
     if (isBinaryBuffer(raw)) throw Object.assign(new FileApiError('BINARY', 'Binary file'), { reason: 'binary', size: stat.size });
     const encoding = getUtf16Encoding(raw);
     const content = encoding === 'utf16le' ? raw.subarray(2).toString('utf16le')
@@ -139,7 +139,7 @@ export function writeFileContent(cwd, reqPath, content, isEditorSession, assertA
     // A direct/stale editor POST must not transcode a binary or UTF-16 file.
     // Inspect the same validated descriptor before truncation, within the read cap.
     if (stat.size > 5 * 1024 * 1024) throw new FileApiError('TOO_LARGE', 'File too large');
-    const raw = readEditorBytes(fd, stat.size);
+    const raw = readFileBytes(fd, stat.size);
     if (isBinaryBuffer(raw)) throw Object.assign(new FileApiError('BINARY', 'Binary file'), { reason: 'binary', size: stat.size });
     if (getUtf16Encoding(raw)) throw new FileApiError('READ_ONLY_ENCODING', 'File encoding is read-only');
     ftruncateSync(fd, 0);

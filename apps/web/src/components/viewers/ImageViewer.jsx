@@ -15,6 +15,17 @@ const MAX_ZOOM = 10;
 const ZOOM_STEP = 0.25;
 
 export default function ImageViewer({ filePath, onClose, editorSession, project, instance, target }) {
+  // Project files and scoped attachments keep their normal resolution. Only
+  // request a conversation check for an absolute, standalone raster preview.
+  const chatImage = !editorSession && !target && /^(?:\/|[a-z]:[\\/])/i.test(filePath)
+    && /\.(?:png|jpe?g|gif|webp)$/i.test(filePath);
+  const mode = editorSession ? '&editorSession=true' : chatImage ? '&chatImage=1' : '';
+  const imgSrc = apiUrl(withViewParams(withTargetParams(`/api/file-raw?path=${encodeURIComponent(filePath)}${mode}`, target), { project, instance }));
+  // A delayed HEAD/error must not overwrite a newer file or workspace.
+  return <ImagePreview key={imgSrc} imgSrc={imgSrc} filePath={filePath} chatImage={chatImage} onClose={onClose} />;
+}
+
+function ImagePreview({ imgSrc, filePath, chatImage, onClose }) {
   const [zoom, setZoom] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [naturalSize, setNaturalSize] = useState(null);
@@ -22,11 +33,11 @@ export default function ImageViewer({ filePath, onClose, editorSession, project,
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [svgContent, setSvgContent] = useState(null);
+  const [imageUrl, setImageUrl] = useState(chatImage ? null : imgSrc);
   const canvasRef = useRef(null);
   const dragRef = useRef(null);
 
   const isSvg = (filePath || '').toLowerCase().endsWith('.svg');
-  const imgSrc = apiUrl(withViewParams(withTargetParams(`/api/file-raw?path=${encodeURIComponent(filePath)}${editorSession ? '&editorSession=true' : ''}`, target), { project, instance }));
 
   // SVG: fetch raw text for inline rendering (CSS background shows through transparent areas)
   useEffect(() => {
@@ -45,29 +56,44 @@ export default function ImageViewer({ filePath, onClose, editorSession, project,
     }).catch(() => { setError('Failed to load SVG'); setLoading(false); });
   }, [isSvg, imgSrc]);
 
-  // Fetch file size + 校验访问权限。HEAD 失败时再发 GET 拿 JSON reason,显示具体原因。
+  // Browsers can reuse a decoded <img> even after a fresh HEAD was denied.
+  // For chat previews display only the bytes authorized by this particular GET.
   useEffect(() => {
-    fetch(imgSrc, { method: 'HEAD' })
-      .then(r => {
-        if (!r.ok) {
-          // 403 sensitive / 404 not found 等:再发 GET 取详细 reason 显示给用户
-          fetch(imgSrc).then(rr => rr.json()).then(err => {
-            const reasonMsg = err && err.reason
-              ? (i18n(`ui.fileLoadError.reason.${err.reason}`) || err.error)
-              : (err && err.error) || `HTTP ${r.status}`;
-            setError(reasonMsg);
-            setLoading(false);
-          }).catch(() => {
-            setError(`HTTP ${r.status}`);
-            setLoading(false);
-          });
-          return;
-        }
-        const len = r.headers.get('content-length');
+    const controller = new AbortController();
+    const { signal } = controller;
+    let objectUrl;
+    async function load() {
+      const response = await fetch(imgSrc, chatImage ? { cache: 'no-store', signal } : { method: 'HEAD', signal });
+      if (!response.ok) {
+        const detail = chatImage ? response : await fetch(imgSrc, { signal });
+        const err = await detail.json().catch(() => null);
+        setError(err?.reason ? i18n(`ui.fileLoadError.reason.${err.reason}`) : err?.error || `HTTP ${response.status}`);
+        setLoading(false);
+        return;
+      }
+      if (chatImage) {
+        const blob = await response.blob();
+        if (signal.aborted) return;
+        if (!/^image\/(png|jpeg|gif|webp)$/i.test(blob.type)) throw new Error('Unexpected image type');
+        objectUrl = URL.createObjectURL(blob);
+        setFileSize(blob.size);
+        setImageUrl(objectUrl);
+      } else {
+        const len = response.headers.get('content-length');
         if (len) setFileSize(parseInt(len, 10));
-      })
-      .catch(() => {});
-  }, [filePath, editorSession, imgSrc]);
+      }
+    }
+    load().catch(() => {
+      if (!signal.aborted && chatImage) {
+        setError(i18n('ui.fileLoadError.reason.realpath-failed'));
+        setLoading(false);
+      }
+    });
+    return () => {
+      controller.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [imgSrc, chatImage]);
 
   const fitToWindow = useCallback(() => {
     if (!naturalSize || !canvasRef.current) return;
@@ -107,7 +133,7 @@ export default function ImageViewer({ filePath, onClose, editorSession, project,
   }, [naturalSize]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleImageError = useCallback(() => {
-    setError('Failed to load image');
+    setError(previous => previous || 'Failed to load image');
     setLoading(false);
   }, []);
 
@@ -264,16 +290,16 @@ export default function ImageViewer({ filePath, onClose, editorSession, project,
               className={styles.svgInline}
               dangerouslySetInnerHTML={{ __html: svgContent }}
             />
-          ) : (
+          ) : imageUrl ? (
             <img
-              src={imgSrc}
+              src={imageUrl}
               onLoad={handleImageLoad}
               onError={handleImageError}
               alt={filePath}
               draggable={false}
               style={{ display: loading ? 'none' : 'block' }}
             />
-          )}
+          ) : null}
         </div>
       </div>
 

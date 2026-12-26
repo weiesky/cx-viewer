@@ -95,6 +95,7 @@ export async function startPtyWorkspaceRuntime({ cwd, instanceKey, projectId, pt
       nativeProxyRoles: !!bridge,
       proxyPort, appServerPort: bridge?.appServerPort || null, stop,
       getContext: owner.getAppServerRuntimeContext,
+      linksImage: owner.appServerLinksImage,
       getInputState: owner.getAppServerInputState,
       getAgentLoopSnapshot: owner.getAppServerAgentLoopSnapshot,
       getTaskState: owner.getAppServerTaskState,

@@ -5169,8 +5169,14 @@ class ChatView extends React.Component {
         }} />,
       mobilePromptNavigation.host,
     ) : null;
+    // The first streaming reply can contain links before there are any saved rows.
+    const markdownEvents = { onClick: this.handleChatMdClick, onKeyDown: this.handleChatMdKeydown };
+    const mdLightbox = this.state.mdLightboxSrc && (
+      <ImageLightbox src={this.state.mdLightboxSrc} alt="" onClose={() => this.setState({ mdLightboxSrc: null })} />
+    );
     const messageList = (noData || loading) ? (
-      <div className={styles.messageListWrap}>
+      <div className={styles.messageListWrap} {...markdownEvents}>
+        {mdLightbox}
         <div ref={this.containerRef} className={styles.container}>
           {shardBtn}
           {(!cliMode || loading) ? (
@@ -5190,12 +5196,10 @@ class ChatView extends React.Component {
     ) : (
       <div className={roleFilterBar ? `${styles.messageListWrap} ${styles.withRoleFilter}`
         : (activeAgentsBar && this.state.activeAgentsBarVisible
-          ? `${styles.messageListWrap} ${styles.withActiveAgents}` : styles.messageListWrap)} onClick={this.handleChatMdClick} onKeyDown={this.handleChatMdKeydown} onMouseDown={this._onMessageListMouseDown} onMouseUp={this._onMessageListMouseUp} onCopy={this.handleMessageListCopy} ref={this._mdProbeWrapRef}>
+          ? `${styles.messageListWrap} ${styles.withActiveAgents}` : styles.messageListWrap)} {...markdownEvents} onMouseDown={this._onMessageListMouseDown} onMouseUp={this._onMessageListMouseUp} onCopy={this.handleMessageListCopy} ref={this._mdProbeWrapRef}>
         {roleFilterBar}
         {activeAgentsBar}
-        {this.state.mdLightboxSrc && (
-          <ImageLightbox src={this.state.mdLightboxSrc} alt="" onClose={() => this.setState({ mdLightboxSrc: null })} />
-        )}
+        {mdLightbox}
         {useVirtuoso ? (
           this._virtuosoHeader = <>{shardBtn}{loadMoreBtn}</>,
           this._virtuosoFooter = <>
