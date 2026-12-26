@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { mkdtempSync, mkdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SDK_WORKSPACE_ORDER_KEY, SDK_WORKSPACE_ORDER_DRAG } from '../src/utils/sdkWorkspaceOrder.js';
@@ -56,7 +56,10 @@ export { default as AppHeader } from './src/components/dashboard/AppHeader.jsx';
 export { default as AppBase } from './src/AppBase.jsx';
 export { subscribeScheduledTasks, publishScheduledTaskEvent } from './src/utils/scheduledTaskEvents.js';
 export { default as ChatView } from './src/components/chat/ChatView.jsx';
-export { default as ChatMessage } from './src/components/chat/ChatMessage.jsx';
+export { UserAvatar } from './src/components/common/PortraitAvatar.jsx';
+export { getSubAgentAvatar } from './src/utils/teammateAvatars.js';
+export { default as ChatMessage, ModelAvatar } from './src/components/chat/ChatMessage.jsx';
+export { getModelInfo } from './src/utils/helpers.js';
 export { default as ImageViewer } from './src/components/viewers/ImageViewer.jsx';
 export { default as AskAutoHostCountdown } from './src/components/chat/AskAutoHostCountdown.jsx';
 export { default as AskQuestionForm } from './src/components/chat/AskQuestionForm.jsx';
@@ -2818,7 +2821,7 @@ test('composer navigation shares native targets, closes on more or selection and
   let tree = view.render();
   const composer = descendants(tree, node => node.type?.name === 'ChatInputBar')[0];
   assert.ok(composer.props.promptNavPopover);
-  assert.equal(descendants(view._renderNavSidebar(false), node => node.type === 'img' && node.props.alt === 'User').length, 0);
+  assert.equal(descendants(view._renderNavSidebar(false), node => node.type === require(output).UserAvatar && node.props.alt === 'User').length, 0);
   composer.props.promptNavPopover.onOpenChange(true); assert.equal(view.state.promptNavOpen, true);
   const more = descendants(view._buildUserPromptNav(), node => node.type === 'button')[0]; more.props.onClick();
   assert.equal(view.state.userPromptsModalOpen, true); assert.equal(view.state.promptNavOpen, false);
@@ -2828,7 +2831,7 @@ test('composer navigation shares native targets, closes on more or selection and
   view._attachMdCodeProbe = view._bindInputStackRO = view._bindChatScrollbarRO = () => {};
   view.componentDidUpdate(view.props, view.state); assert.equal(view.state.promptNavOpen, false);
   assert.equal(view._useComposerPromptNav(), false);
-  assert.equal(descendants(view._renderNavSidebar(false), node => node.type === 'img' && node.props.alt === 'User').length, 1);
+  assert.equal(descendants(view._renderNavSidebar(false), node => node.type === require(output).UserAvatar && node.props.alt === 'User').length, 1);
   view.props = { ...view.props, terminalVisible: false }; assert.equal(view._useComposerPromptNav(), true);
   view.props = { ...view.props, cliMode: false }; assert.equal(view._useComposerPromptNav(), false);
 });
@@ -3331,6 +3334,98 @@ test('read-only conversation progressively reveals loaded rows per animation fra
   chat._unmounted = true; [...frames.values()][0](); assert.equal(chat.state.allItems.length, 1500);
 });
 
+
+test('MainAgent uses the GPT logo only as a visual fallback, including while streaming', t => {
+  fixture(t);
+  const { ModelAvatar, getModelInfo } = require(output);
+  const React = require('react');
+  const { renderToStaticMarkup } = require('react-dom/server');
+  const render = (modelInfo, streaming) => renderToStaticMarkup(React.createElement(ModelAvatar, { modelInfo, streaming }));
+  const gpt = getModelInfo('gpt-5');
+  const unknown = getModelInfo('local-model');
+  for (const streaming of [false, true]) {
+    const expected = render(gpt, streaming);
+    assert.match(expected, /<svg/);
+    assert.equal(render(null, streaming), expected);
+    assert.equal(render(unknown, streaming), expected);
+    assert.notEqual(render(getModelInfo('gemini'), streaming), expected);
+  }
+  assert.notEqual(render(null, false), render(null, true));
+  assert.equal(unknown.name, 'local-model');
+  assert.equal(unknown.svg, null);
+  assert.equal(getModelInfo(null), null);
+});
+
+test('SubAgent portraits follow the native role and thread in SDK, PTY and historical rows', t => {
+  const f = fixture(t);
+  const { ChatMessage, getSubAgentAvatar } = require(output);
+  const robot = name => readFileSync(join(web, 'src/img/subagents', name + '.svg'), 'utf8');
+  for (const agentRole of ['explore', 'explorer', 'Search', 'plan', 'planner']) {
+    const portrait = getSubAgentAvatar({ label: 'SubAgent:Aria', agentRole, runIdentity: 'child' });
+    assert.equal(portrait.svg, robot(agentRole.startsWith('plan') ? 'plan' : 'search'));
+    assert.equal(portrait.color, 'var(--bg-sub-avatar)');
+    assert.equal(portrait.monochrome, true);
+  }
+  const general = new Set(Array.from({ length: 16 }, (_, i) => getSubAgentAvatar({ runIdentity: 'child-' + i }).svg));
+  assert.deepEqual(general, new Set(['relay', 'terminal', 'forge', 'orbit'].map(robot)));
+  assert.equal(getSubAgentAvatar({ label: 'SubAgent: Search files' }).svg, robot('relay'));
+  assert.equal(getSubAgentAvatar({ label: 'SubAgent:Plan', agentRole: 'worker' }).svg, robot('relay'));
+  assert.equal(getSubAgentAvatar({ label: 'SubAgent:Plan', avatarType: 'sub' }).svg, robot('relay'));
+  const messages = [
+    { role: 'user', content: 'hello', _timestamp: '2026-01-01T00:00:00Z' },
+    { role: 'assistant', content: [{ type: 'text', text: 'done' }], _timestamp: '2026-01-01T00:05:00Z' },
+  ];
+  const requests = ['01', '02'].map(seconds => ({
+    subAgent: true, subAgentName: 'Aria', timestamp: `2026-01-01T00:00:${seconds}Z`,
+    _v2Descriptor: { threadId: 'child' }, _classification: { type: 'SubAgent', subType: 'Aria' },
+    body: { metadata: { agent_role: 'explorer' } },
+    response: { body: { content: [{ type: 'text', text: 'search' }] } },
+  }));
+  for (const sdkMode of [false, true]) {
+    const chat = new f.ChatView({ sdkMode, requests, mainAgentSessions: [{ sessionId: 'root', messages }] });
+    const items = chat.buildAllItems();
+    const rows = items.filter(item => item.props.role === 'sub-agent-chat');
+    assert.equal(rows.length, 2);
+    const portraits = rows.map(row => new ChatMessage(row.props).renderAgentAvatar().props.portrait);
+    const card = getSubAgentAvatar({ runIdentity: 'child', agentRole: 'explorer', animateAvatar: false });
+    assert.deepEqual(portraits[0], card);
+    assert.doesNotMatch(card.svg, /<animate/);
+    assert.match(portraits[1].svg, /<animate/);
+    assert.equal(portraits[1].color, card.color);
+    assert.equal(portraits[1].svg, robot('search'));
+  }
+  assert.equal(getSubAgentAvatar({ label: 'SubAgent:Search' }).svg, robot('search'));
+  assert.equal(getSubAgentAvatar({ label: 'SubAgent:Plan' }).svg, robot('plan'));
+  assert.equal(getSubAgentAvatar({ label: 'Teammate: reviewer-2', isTeammate: true }).role, 'reviewer');
+  assert.deepEqual(getSubAgentAvatar({ label: 'SubAgent:Aria', runIdentity: 'child' }),
+    getSubAgentAvatar({ runIdentity: 'child' }));
+});
+
+test('user portraits recover from a broken URL, respect history and refresh cached rows when a photo arrives', t => {
+  const props = { alt: 'Ada', className: 'avatar' };
+  const f = fixture(t, { component: 'UserAvatar', props });
+  f.draw();
+  const fallback = f.tree.props.portrait;
+  assert.equal(fallback.color, 'var(--avatar-bg-7)');
+  assert.match(fallback.svg, /<animate/);
+  props.src = '/broken.png'; f.draw();
+  assert.equal(f.tree.type, 'img');
+  f.tree.props.onError(); f.draw();
+  assert.deepEqual(f.tree.props.portrait, fallback);
+  props.animated = false; f.draw();
+  assert.doesNotMatch(f.tree.props.portrait.svg, /<animate/);
+  props.src = '/new.png'; f.draw();
+  assert.equal(f.tree.props.src, '/new.png');
+  const messages = [
+    { role: 'user', content: 'hello', _timestamp: '2026-01-01T00:00:00Z' },
+    { role: 'assistant', content: [{ type: 'text', text: 'done' }], _timestamp: '2026-01-01T00:05:00Z' },
+  ];
+  const chat = new f.ChatView({ requests: [], userProfile: { name: 'Ada' }, mainAgentSessions: [{ sessionId: 'root', messages }] });
+  const user = () => chat.buildAllItems().find(item => item.props.role === 'user').props;
+  assert.equal(user().animateAvatar, false);
+  chat.props = { ...chat.props, userProfile: { name: 'Ada', avatar: props.src } };
+  assert.equal(user().userProfile.avatar, props.src);
+});
 
 test('minimal native runs preserve timestamp navigation, split on text or full cards, and return to raw rows when disabled', t => {
   const f = fixture(t), messages = [

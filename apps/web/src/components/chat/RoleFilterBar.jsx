@@ -1,5 +1,6 @@
 import React from 'react';
 import { getSvgAvatar } from '../../utils/helpers';
+import { UserAvatar } from '../common/PortraitAvatar';
 import styles from './RoleFilterBar.module.css';
 
 function RoleFilterBar({ roles, selectedRoles, onToggle, style }) {
@@ -15,16 +16,15 @@ function RoleFilterBar({ roles, selectedRoles, onToggle, style }) {
             aria-pressed={selected}
             onClick={() => onToggle(r.key)}
           >
-            {r.avatarImg ? (
-              <img src={r.avatarImg} className={styles.roleAvatarImg} alt={r.name}
-                onError={(e) => { e.target.onerror = null; e.target.style.display = 'none'; const d = e.target.parentNode.querySelector('[data-role-avatar-fallback]'); if (d) d.style.display = ''; }} />
-            ) : null}
-            <div className={styles.roleAvatar}
-              style={{ background: r.color, display: r.avatarImg ? 'none' : '' }}
-              data-model-monochrome={r.avatarMonochrome ? 'true' : undefined}
-              data-role-avatar-fallback=""
-              dangerouslySetInnerHTML={{ __html: r.avatarSvg || getSvgAvatar(r.avatarType) }}
-            />
+            {r.key === 'user' ? (
+              <UserAvatar src={r.avatarImg} className={styles.roleAvatarImg} alt="" animated={false} />
+            ) : (
+              <div className={styles.roleAvatar}
+                style={{ background: r.color }}
+                data-model-monochrome={r.avatarMonochrome ? 'true' : undefined}
+                dangerouslySetInnerHTML={{ __html: r.avatarSvg || getSvgAvatar(r.avatarType) }}
+              />
+            )}
             <span className={styles.roleName}>{r.name}</span>
             {selected && <span className={styles.roleCheck} aria-hidden="true">✓</span>}
           </button>

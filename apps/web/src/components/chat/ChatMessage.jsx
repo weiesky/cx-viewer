@@ -2,7 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom';
 import { Collapse, Typography, Radio, Checkbox, Input, Button, Tooltip, Popover, message } from 'antd';
 import { SearchOutlined, LoadingOutlined } from '@ant-design/icons';
-import { escapeHtml, truncateText, getSvgAvatar } from '../../utils/helpers';
+import { escapeHtml, truncateText, getSvgAvatar, getModelAvatar } from '../../utils/helpers';
 import { formatHms, formatMonthDayTime } from '../../utils/formatters';
 import { compactResultPreview, hasInlineToolResultImage } from '../../utils/toolResultCore.js';
 import { extractWebResultGroups } from '../../utils/webResultGrouping';
@@ -12,8 +12,8 @@ import WebResultsView from '../viewers/WebResultsView';
 import MarkdownBlock from '../viewers/MarkdownBlock';
 import { IM_SOURCE_ICONS } from '../settings/imPlatforms';
 import { parseImOrigin } from '../../utils/imOrigin';
-import { getTeammateAvatar } from '../../utils/teammateAvatars';
-import { subAgentAvatarType } from '../../utils/conversationRoleFilter';
+import { getSubAgentAvatar } from '../../utils/teammateAvatars';
+import PortraitAvatar, { UserAvatar } from '../common/PortraitAvatar';
 import { renderAssistantText } from '../../utils/systemTags';
 import { apiUrl } from '../../utils/apiUrl';
 import { findUserImageRefs } from "@cxv/core/userImageRefs";
@@ -35,8 +35,6 @@ import { getToolPatchOperations } from '../../utils/applyPatchParser.js';
 import ApplyPatchView from './ApplyPatchView';
 
 import ChatImage from '../common/ChatImage';
-import defaultAvatarUrl from '../../img/default-avatar.svg';
-import defaultModelAvatarUrl from '../../img/default-model-avatar.svg';
 import styles from './ChatMessage.module.css';
 import markdownStyles from '../viewers/MarkdownBlock.module.css';
 
@@ -110,16 +108,13 @@ function ViewRequestIcon() {
 //   → renderAssistantMessage 把 showTrailingCursor 透传为 <ModelAvatar streaming>
 //   → 这里的 memo 浅比较 streaming bool 变化 → 切换 svgAnimated / svg
 //   → streaming 变 false 时自动切回静态 svg
-const ModelAvatar = React.memo(function ModelAvatar({ modelInfo, streaming }) {
-  const svgSource = (streaming && modelInfo?.svgAnimated) || modelInfo?.svg;
-  if (svgSource) {
-    return (
-      <div className={styles.avatar} style={{ background: modelInfo.color || 'var(--bg-model-avatar)' }}
-        dangerouslySetInnerHTML={{ __html: svgSource }}
-      />
-    );
-  }
-  return <img src={defaultModelAvatarUrl} className={styles.avatarImg} alt={modelInfo?.name || 'Agent'} />;
+export const ModelAvatar = React.memo(function ModelAvatar({ modelInfo, streaming, className = styles.avatar }) {
+  const avatar = getModelAvatar(modelInfo);
+  return (
+    <div className={className} style={{ background: avatar.color || 'var(--bg-model-avatar)' }}
+      aria-hidden="true" dangerouslySetInnerHTML={{ __html: (streaming && avatar.svgAnimated) || avatar.svg }}
+    />
+  );
 });
 
 const AssistantLabel = React.memo(function AssistantLabel({ name, extra, timeStr, requestIndex, onViewRequest, showFullToolContent }) {
@@ -198,7 +193,7 @@ class ChatMessage extends React.Component {
       p.onAskQuestionCancel !== n.onAskQuestionCancel ||
       p.onAskQuestionAutoCancel !== n.onAskQuestionAutoCancel ||
       p.askMetaMap !== n.askMetaMap ||
-      p.lang !== n.lang || p.runMembers !== n.runMembers || p.runMember !== n.runMember || p.minimalChat !== n.minimalChat || p.runIdentity !== n.runIdentity || p.nativeAgentAvatar !== n.nativeAgentAvatar ||
+      p.lang !== n.lang || p.runMembers !== n.runMembers || p.runMember !== n.runMember || p.minimalChat !== n.minimalChat || p.runIdentity !== n.runIdentity || p.agentRole !== n.agentRole ||
       p.taskNotification?.taskId !== n.taskNotification?.taskId;
   }
 
@@ -268,17 +263,6 @@ class ChatMessage extends React.Component {
     );
   }
 
-  renderModelAvatar(modelInfo) {
-    if (modelInfo?.svg) {
-      return (
-        <div className={styles.avatar} style={{ background: modelInfo.color || 'var(--bg-model-avatar)' }}
-          dangerouslySetInnerHTML={{ __html: modelInfo.svg }}
-        />
-      );
-    }
-    return <img src={defaultModelAvatarUrl} className={styles.avatarImg} alt={modelInfo?.name || 'Agent'} />;
-  }
-
   // IM 对话记录里，助手（MainAgent）一侧的身份用所属 IM 平台的 logo + 名称呈现（imAgent = {name, Icon, color}）。
   // 平台图标是 currentColor 单色 svg，套进圆形头像容器：用 span 包一层避免命中 `.avatar > svg{width:100%}` 被撑满。
   renderImAgentAvatar(imAgent) {
@@ -292,13 +276,10 @@ class ChatMessage extends React.Component {
   }
 
   // override = 该条消息的发送者身份（IM 来源时按 senderId 查到的 {name, avatar}）；缺省回落全局 userProfile。
-  renderUserAvatar(bgColor, override) {
+  renderUserAvatar(override) {
     const profile = override || this.props.userProfile;
-    if (profile?.avatar) {
-      return <img src={profile.avatar} className={styles.avatarImg} alt={profile.name || 'User'}
-        onError={(e) => { e.target.onerror = null; e.target.src = defaultAvatarUrl; }} />;
-    }
-    return <img src={defaultAvatarUrl} className={styles.avatarImg} alt={profile?.name || 'User'} />;
+    return <UserAvatar src={profile?.avatar} className={styles.avatarImg}
+      alt={profile?.name || 'User'} animated={this.props.animateAvatar} />;
   }
 
   getUserName(override) {
@@ -957,7 +938,7 @@ class ChatMessage extends React.Component {
               />
             ))}
           </div>
-          {this.renderUserAvatar('#1e40af', senderProfile)}
+          {this.renderUserAvatar(senderProfile)}
         </div>
       );
     }
@@ -1000,7 +981,7 @@ class ChatMessage extends React.Component {
           </div>
           {this.renderHighlightBubble(styles.bubbleUser, bubbleContent)}
         </div>
-        {this.renderUserAvatar('#1e40af', senderProfile)}
+        {this.renderUserAvatar(senderProfile)}
       </div>
     );
   }
@@ -1519,16 +1500,16 @@ class ChatMessage extends React.Component {
     // read as the MainAgent speaking in the teammate's own log. Main-view
     // assistant rows never carry isTeammate/label, so this branch is inert
     // outside _buildTeammateFallbackItems.
-    const ta = isTeammate && label ? getTeammateAvatar(label, { animated: this.props.animateAvatar !== false }) : null;
+    const showTeammate = isTeammate && label;
 
     return (
       <div className={styles.messageRow}>
-        {ta
-          ? <div className={styles.avatar} style={{ background: ta.color }} dangerouslySetInnerHTML={{ __html: ta.svg }} />
+        {showTeammate
+          ? this.renderAgentAvatar()
           : (imAgent ? this.renderImAgentAvatar(imAgent) : <ModelAvatar modelInfo={modelInfo} streaming={!!showTrailingCursor} />)}
         <div className={styles.contentCol} data-live-turn={showTrailingCursor || undefined}>
           <AssistantLabel
-            name={ta ? label : (imAgent ? imAgent.name : (modelInfo?.name || 'MainAgent'))}
+            name={showTeammate ? label : (imAgent ? imAgent.name : (modelInfo?.name || 'MainAgent'))}
             timeStr={this.formatTime(timestamp)}
             requestIndex={requestIndex}
             onViewRequest={onViewRequest}
@@ -1540,11 +1521,9 @@ class ChatMessage extends React.Component {
     );
   }
 
-  _getSubAvatarType() {
-    if (this.props.isTeammate) return 'teammate';
-    if (this.props.avatarType) return this.props.avatarType;
-    const match = (this.props.label || '').match(/SubAgent:\s*(\w+)/i);
-    return subAgentAvatarType(match?.[1]);
+  renderAgentAvatar() {
+    return <PortraitAvatar className={styles.avatar} portrait={getSubAgentAvatar(this.props)}
+      animated={this.props.animateAvatar} />;
   }
 
   renderSubAgentChatMessage() {
@@ -1555,9 +1534,7 @@ class ChatMessage extends React.Component {
   }
 
   _renderSubAgentShell(innerContent) {
-    const { label, nativeAgentAvatar, runIdentity, isTeammate, animateAvatar } = this.props;
-    const avatarKey = nativeAgentAvatar && runIdentity ? `sa:${runIdentity}` : (isTeammate ? label : null);
-    const avatar = avatarKey ? getTeammateAvatar(avatarKey, { animated: animateAvatar !== false }) : null;
+    const { label } = this.props;
     return (
       <div className={styles.messageRowEnd}>
         <div className={styles.contentColLimited}>
@@ -1568,21 +1545,16 @@ class ChatMessage extends React.Component {
           </div>
           {this.renderHighlightBubble(styles.bubbleAssistant, innerContent)}
         </div>
-        <div className={styles.avatar} style={{ background: avatar ? avatar.color : 'var(--bg-sub-avatar)' }}
-          dangerouslySetInnerHTML={{ __html: avatar ? avatar.svg : getSvgAvatar(this._getSubAvatarType()) }}
-        />
+        {this.renderAgentAvatar()}
       </div>
     );
   }
 
   renderSubAgentMessage() {
     const { label, resultText, toolName, toolInput, images, workflow } = this.props;
-    const tmAvatar = this.props.isTeammate ? getTeammateAvatar(label, { animated: this.props.animateAvatar !== false }) : null;
     return (
       <div className={styles.messageRow}>
-        <div className={styles.avatar} style={{ background: tmAvatar ? tmAvatar.color : 'var(--bg-sub-avatar)' }}
-          dangerouslySetInnerHTML={{ __html: tmAvatar ? tmAvatar.svg : getSvgAvatar(this._getSubAvatarType()) }}
-        />
+        {this.renderAgentAvatar()}
         <div className={styles.contentCol}>
           {this.renderLabel(label)}
           <div className={styles.bubbleSubAgent}>
@@ -1596,7 +1568,6 @@ class ChatMessage extends React.Component {
   renderTeammateMessage() {
     const { text, label, timestamp } = this.props;
     const timeStr = this.formatTime(timestamp);
-    const ta = getTeammateAvatar(label, { animated: this.props.animateAvatar !== false });
 
     return (
       <div className={styles.messageRowEnd}>
@@ -1610,9 +1581,7 @@ class ChatMessage extends React.Component {
             <MarkdownBlock text={text || ''} />
           ))}
         </div>
-        <div className={styles.avatar} style={{ background: ta ? ta.color : 'var(--bg-sub-avatar)' }}
-          dangerouslySetInnerHTML={{ __html: ta ? ta.svg : getSvgAvatar('sub') }}
-        />
+        {this.renderAgentAvatar()}
       </div>
     );
   }
@@ -1639,7 +1608,7 @@ class ChatMessage extends React.Component {
 
     return (
       <div className={styles.messageRow}>
-        {this.renderModelAvatar(modelInfo)}
+        <ModelAvatar modelInfo={modelInfo} />
         <div className={styles.contentColLimited}>
           {this.renderLabel(modelInfo?.name || 'MainAgent', ' (Plan)')}
           <div className={styles.bubblePlan}>
@@ -1719,7 +1688,7 @@ class ChatMessage extends React.Component {
 
     return (
       <div className={styles.messageRow}>
-        {this.renderModelAvatar(modelInfo)}
+        <ModelAvatar modelInfo={modelInfo} />
         <div className={styles.contentCol}>
           {this.renderLabel(modelInfo?.name || 'MainAgent')}
           {this.renderHighlightBubble(styles.bubbleAssistant, innerContent)}

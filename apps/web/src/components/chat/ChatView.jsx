@@ -18,10 +18,10 @@ import ContextCompactionDisclosure from '../dashboard/ContextCompactionDisclosur
 import GitChanges from '../git/GitChanges';
 import GitDiffView from '../git/GitDiffView';
 import ToolApprovalPanel from '../approval/ToolApprovalPanel';
-import { getModelInfo, getEffectiveModel, getDisplayedSessionModelName, getSessionIdentityCandidates, resolveProducerModelInfo, AUTO_APPROVE_INSTANT } from '../../utils/helpers';
+import { getModelInfo, getModelAvatar, getEffectiveModel, getDisplayedSessionModelName, getSessionIdentityCandidates, resolveProducerModelInfo, AUTO_APPROVE_INSTANT } from '../../utils/helpers';
 import { formatPromptNavTime, formatHms } from '../../utils/formatters';
 import { buildPromptNavItems, findPromptRowIndex, IMAGE_REF_PLACEHOLDER, shouldUseComposerPromptNav } from '../../utils/promptNav';
-import { getTeammateAvatar } from '../../utils/teammateAvatars';
+import { getSubAgentAvatar, subAgentIdentity } from '../../utils/teammateAvatars';
 import { applyAvatarAnimationTargets } from '../../utils/avatarAnimationPostPass';
 import { mergeToolRuns } from '../../utils/toolRunMerge.js';
 import { isSystemText, classifyUserContent, isMainAgent, isTeammate, resolveTeammateNames, extractDisplayText } from "@cxv/core/contentFilter";
@@ -98,7 +98,7 @@ import { tryOpenWithSystem } from '../../utils/fileOpen';
 import { sdkWorkspaceScope } from '../../utils/sdkWorkspaceNavigation';
 import { checkPathsExist, dedupePaths, peekPathExists, MD_PATH_CANDIDATE_ATTR, MD_FILE_VERIFIED_ATTR } from '../../utils/mdCodePathVerify';
 import { BUILTIN_PRESETS } from '../../utils/builtinPresets';
-import defaultAvatarUrl from '../../img/default-avatar.svg';
+import { UserAvatar } from '../common/PortraitAvatar';
 import loadingPetUrl from '../../img/loading-pet.gif';
 import chatGptLoadingSvg from '../../img/chatgpt-loading.svg?raw';
 import styles from './ChatView.module.css';
@@ -1335,7 +1335,8 @@ class ChatView extends React.Component {
       // subAgent / teammate 的 tool_result 只走 requests 路径（不进 mainAgentSessions），
       // 必须在这里也调一次刷新检查，否则它们的文件修改完全感知不到
       this._toolFileMonitor.check();
-    } else if (prevProps.collapseToolResults !== this.props.collapseToolResults
+    } else if (prevProps.userProfile !== this.props.userProfile
+            || prevProps.collapseToolResults !== this.props.collapseToolResults
             || prevProps.expandThinking !== this.props.expandThinking
             || prevProps.showFullToolContent !== this.props.showFullToolContent
             || prevProps.minimalChat !== this.props.minimalChat
@@ -2309,7 +2310,9 @@ class ChatView extends React.Component {
       const tmModelResolver = (ts, role) => (role === 'assistant' ? tmModelInfo : null);
       const tmLabel = formatTeammateLabel(name, session.model);
       const { items: msgs } = this.renderSessionMessages(session.messages, `tm${si}`, tmModelResolver, {}, 0, { label: tmLabel });
-      allItems.push(...msgs);
+      for (const msg of msgs) {
+        allItems.push(msg.props.role === 'user' ? React.cloneElement(msg, { animateAvatar: false }) : msg);
+      }
       si++;
     }
 
@@ -2463,7 +2466,8 @@ class ChatView extends React.Component {
     const { showThinkingSummaries } = this.props;
     const activePromptIds = (this.state.ptyPromptHistory || []).filter(p => p.status === 'active').map(p => p.id).join(',');
     const toggleSig = `${collapseToolResults}|${expandThinking}|${showFullToolContent}|${this.props.minimalChat}|${showThinkingSummaries}|${this.props.cliMode}|${this.state.ptyPrompt?.id || ''}|${activePromptIds}|${this.props.userProfile?.name || ''}|${this.props.lang || ''}|${Object.keys(this.state.localAskAnswers || {}).join(',')}|${this.state.pendingAsk?.id || ''}`;
-    if (toggleSig !== this._itemCacheToggleSig) {
+    if (toggleSig !== this._itemCacheToggleSig || this._itemCacheAvatar !== this.props.userProfile?.avatar) {
+      this._itemCacheAvatar = this.props.userProfile?.avatar;
       this._sessionItemCache = [];
       this._itemCacheToggleSig = toggleSig;
     }
@@ -2713,7 +2717,7 @@ class ChatView extends React.Component {
           const sa = subAgentEntries[subIdx];
           if (sa.timestamp) tsItemMap[sa.timestamp] = rawAllItems.length;
           rawAllItems.push(
-            <ChatMessage key={`sub-${sa.requestIndex}-${sa.timestamp}`} role="sub-agent-chat" nativeAgentAvatar={this.props.sdkMode} runIdentity={sa.req?._agentThreadId || sa.req?._v2Descriptor?.threadId || sa.req?._threadId || sa.req?.body?.metadata?.thread_id} content={sa.content} toolResultMap={sa.toolResultMap} label={sa.label} avatarType={sa.avatarType} isTeammate={sa.isTeammate} timestamp={sa.timestamp} collapseToolResults={collapseToolResults} expandThinking={expandThinking} showFullToolContent={showFullToolContent} minimalChat={this.props.minimalChat} requestIndex={sa.requestIndex} onViewRequest={onViewRequest} onOpenFile={this.handleOpenToolFilePath} isHistoryLog={isHistoryLog} />
+            <ChatMessage key={`sub-${sa.requestIndex}-${sa.timestamp}`} role="sub-agent-chat" {...subAgentIdentity(sa.req)} content={sa.content} toolResultMap={sa.toolResultMap} label={sa.label} avatarType={sa.avatarType} isTeammate={sa.isTeammate} timestamp={sa.timestamp} collapseToolResults={collapseToolResults} expandThinking={expandThinking} showFullToolContent={showFullToolContent} minimalChat={this.props.minimalChat} requestIndex={sa.requestIndex} onViewRequest={onViewRequest} onOpenFile={this.handleOpenToolFilePath} isHistoryLog={isHistoryLog} />
           );
           subIdx++;
         }
@@ -2736,7 +2740,7 @@ class ChatView extends React.Component {
         if (bound && sa.timestamp > bound) break;
         if (sa.timestamp) tsItemMap[sa.timestamp] = rawAllItems.length;
         rawAllItems.push(
-          <ChatMessage key={`sub-${sa.requestIndex}-${sa.timestamp}`} role="sub-agent-chat" nativeAgentAvatar={this.props.sdkMode} runIdentity={sa.req?._agentThreadId || sa.req?._v2Descriptor?.threadId || sa.req?._threadId || sa.req?.body?.metadata?.thread_id} content={sa.content} toolResultMap={sa.toolResultMap} label={sa.label} avatarType={sa.avatarType} isTeammate={sa.isTeammate} timestamp={sa.timestamp} collapseToolResults={collapseToolResults} expandThinking={expandThinking} showFullToolContent={showFullToolContent} minimalChat={this.props.minimalChat} requestIndex={sa.requestIndex} onViewRequest={onViewRequest} onOpenFile={this.handleOpenToolFilePath} isHistoryLog={isHistoryLog} />
+          <ChatMessage key={`sub-${sa.requestIndex}-${sa.timestamp}`} role="sub-agent-chat" {...subAgentIdentity(sa.req)} content={sa.content} toolResultMap={sa.toolResultMap} label={sa.label} avatarType={sa.avatarType} isTeammate={sa.isTeammate} timestamp={sa.timestamp} collapseToolResults={collapseToolResults} expandThinking={expandThinking} showFullToolContent={showFullToolContent} minimalChat={this.props.minimalChat} requestIndex={sa.requestIndex} onViewRequest={onViewRequest} onOpenFile={this.handleOpenToolFilePath} isHistoryLog={isHistoryLog} />
         );
         subIdx++;
       }
@@ -2765,7 +2769,7 @@ class ChatView extends React.Component {
     // 镜像本轮最末活跃 lpid 给 componentDidUpdate 派生 pendingPtyPlan 用
     this._currentLastPendingPlanId = buildLpid;
 
-    // Avatar animation loading strategy: stale teammate rows are cloned to
+    // Avatar animation loading strategy: stale portrait rows are cloned to
     // static so a refresh of a long session does not start hundreds of SMIL
     // timelines at once (see avatarAnimationPostPass.js for the policy).
     applyAvatarAnimationTargets(allItems);
@@ -4753,12 +4757,7 @@ class ChatView extends React.Component {
             overlayInnerStyle={{ background: 'var(--bg-elevated)', border: '1px solid var(--border-light)', padding: 0 }}
           >
             <button className={styles.navBtn} title={t('ui.userPromptNav')}>
-              <img
-                src={this.props.userProfile?.avatar || defaultAvatarUrl}
-                className={styles.navAvatarImg}
-                alt="User"
-                onError={(e) => { e.target.onerror = null; e.target.src = defaultAvatarUrl; }}
-              />
+              <UserAvatar src={this.props.userProfile?.avatar} className={styles.navAvatarImg} alt="User" />
             </button>
           </Popover>
         )}
@@ -5003,14 +5002,16 @@ class ChatView extends React.Component {
         }
       } else if (role === 'assistant') {
         if (!collectedRolesMap.has('assistant')) {
-          collectedRolesMap.set('assistant', { key: 'assistant', name: modelInfo?.short || modelInfo?.name || 'Codex', avatarType: 'agent', color: modelInfo?.color, avatarSvg: modelInfo?.svg || null, avatarMonochrome: modelInfo?.monochrome === true });
+          const avatar = getModelAvatar(modelInfo);
+          collectedRolesMap.set('assistant', { key: 'assistant', name: modelInfo?.short || modelInfo?.name || 'Codex',
+            avatarType: 'agent', color: avatar.color, avatarSvg: avatar.svg, avatarMonochrome: avatar.monochrome });
         }
       } else if (role === 'sub-agent-chat') {
         const { key, name, avatarType } = getSubAgentFilterRole(item.props);
         if (!collectedRolesMap.has(key)) {
-          const portrait = item.props.isTeammate ? getTeammateAvatar(name, { animated: false }) : null;
+          const portrait = getSubAgentAvatar({ ...item.props, animateAvatar: false });
           collectedRolesMap.set(key, { key, name: name.length > 12 ? name.slice(0, 12) + '…' : name,
-            avatarType, avatarSvg: portrait?.svg, color: portrait?.color });
+            avatarType, avatarSvg: portrait.svg, color: portrait.color });
         }
       }
     }
@@ -5734,7 +5735,7 @@ class ChatView extends React.Component {
                 content: this._buildUserPromptNav(),
                 // Same avatar asset as the sidebar entry — keeps the "this is your prompts"
                 // visual metaphor after the move into the composer.
-                avatarSrc: this.props.userProfile?.avatar || defaultAvatarUrl,
+                avatarSrc: this.props.userProfile?.avatar,
               } : null}
               scheduleNavProps={this._useComposerPromptNav() && !this.props.isLocalLog
                 && (this.props.viewProject || this.props.projectName) ? {

@@ -4,6 +4,7 @@ import { uploadFileAndGetPath } from '../terminal/TerminalPanel';
 import { apiUrl } from '../../utils/apiUrl';
 import { isMobile, isPad } from '../../env';
 import { t, getLang } from '../../i18n';
+import { UserAvatar } from '../common/PortraitAvatar';
 import ImageLightbox from '../common/ImageLightbox';
 import ConfirmRemoveButton from '../common/ConfirmRemoveButton';
 import styles from './ChatInputBar.module.css';
@@ -783,12 +784,7 @@ function ChatInputBar({ inputRef, draftRef, inputEmpty, inputSuggestion, termina
                 title={t('ui.userPromptNav')}
                 aria-label={t('ui.userPromptNav')}
               >
-                <img
-                  src={promptNavPopover.avatarSrc}
-                  className={styles.plusBtnAvatar}
-                  alt=""
-                  aria-hidden="true"
-                />
+                <UserAvatar src={promptNavPopover.avatarSrc} className={styles.plusBtnAvatar} alt="" />
               </button>
             </Popover>
           )}
