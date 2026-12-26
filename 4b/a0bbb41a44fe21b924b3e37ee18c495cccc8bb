@@ -1,0 +1,123 @@
+packages/app/tests/log-v2-transport.test.js
+  s_1f125d15f4c8ae::t_4fddd143593281 2-3,9,140-146,152-169,171-198
+  s_1f125d15f4c8ae::t_08dac15ef078e2 147-151,199-201,203-205,208-213,217-221
+  s_1f125d15f4c8ae::t_4402eaa31b2d83 222,454-459,461-466,469-472
+  s_1f125d15f4c8ae::t_6cab87de9b98b3 122-139,170,202
+  s_1f125d15f4c8ae::t_2c46f79f3fdfe2 223
+  s_1f125d15f4c8ae::t_00ba0634c9a50b 5,755,759
+  s_1f125d15f4c8ae::t_21fbbb7e34090d 15,234,236-246,248-253,262-273,275-290,414-430
+  s_1f125d15f4c8ae::t_5ee7af2bfb5087 467-468
+  s_1f125d15f4c8ae::t_258e5d8c219b4a 206-207,214-216,224-233,431-453,460
+  s_1f125d15f4c8ae::t_768b014ea3027c 748-754,756-758,760-766
+  s_1f125d15f4c8ae::t_1dbeb9740004f2 235,247,254,257-261
+packages/app/lib/log-v2/storage.js
+  s_1f125d15f4c8ae::t_9bab0cd239144b 22,248,254-255,257-261,266,271-272
+  s_1f125d15f4c8ae::t_0cb673cc831890 59,330,333-334,340,396
+  s_1f125d15f4c8ae::t_5ee7af2bfb5087 357-360
+apps/web/tests/log-v2-workspace-cache.test.js
+  s_1f125d15f4c8ae::t_1e823f01f09ff0 24-25
+  s_1f125d15f4c8ae::t_36e99830a915e6 22-23,27-33
+packages/app/tests/log-v2-write-queue.test.js
+  s_1f125d15f4c8ae::t_6710054a9ba241 3,5,8,72-95
+  s_1f125d15f4c8ae::t_1dbeb9740004f2 9,62-71
+  s_1f125d15f4c8ae::t_9fcebc18481f15 96
+packages/app/lib/log-v2/write-queue.js
+  s_1f125d15f4c8ae::t_9bab0cd239144b 2,71
+scripts/tarball-baseline.json
+  s_1f125d15f4c8ae::t_9bab0cd239144b 454
+  s_1f125d15f4c8ae::t_aee7b94bef3da9 453
+packages/app/tests/log-v2-object-api.test.js
+  s_1f125d15f4c8ae::t_564f70f3ea2e62 4,10,17,123,131-138
+  s_1f125d15f4c8ae::t_d54e0e32ec49fe 344-346
+  s_1f125d15f4c8ae::t_f30c668549f3cc 162-223,316-343,347-386
+  s_1f125d15f4c8ae::t_768b014ea3027c 387-421
+  s_1f125d15f4c8ae::t_f4093ec0143baa 224-256,258-269,297-298
+  s_1f125d15f4c8ae::t_e5d2ccf76acd15 257,270-296
+packages/app/lib/log-v2/materializer.js
+  s_1f125d15f4c8ae::t_9bab0cd239144b 549
+  s_1f125d15f4c8ae::t_6b6402c107a09a 12,405-406
+packages/app/lib/log-v2/reader-worker.js
+  s_1f125d15f4c8ae::t_9562e3f0102c89 72
+  s_1f125d15f4c8ae::t_6b6402c107a09a 42-43,77,81-82,129-133,145-147
+  s_1f125d15f4c8ae::t_3057eb55f91049 10,44
+  s_1f125d15f4c8ae::t_00ba0634c9a50b 47-48,51
+packages/app/lib/log-v2/timeline-watcher.js
+  s_1f125d15f4c8ae::t_5ee7af2bfb5087 154,188
+  s_1f125d15f4c8ae::t_3057eb55f91049 46-52,134,184-187,189-196,205-208
+packages/app/lib/log-v2/timeline-read.js
+  s_1f125d15f4c8ae::t_bf258812261310 15,37,39,42,47,49,60-66,70-72,77-79,83-85,93,102,114,125,127,129,131,135-151,158-162,164-170,178,244,246-247,250-251,339-343,347-354,356-358
+  s_1f125d15f4c8ae::t_70faf16f821e6f 1,3,6-7,9-10,12-14,20-36,38,40-41,43-46,48,50-59,67-69,73-76,80,82,86-87,91-92,105-107,115-124,126,128,130,132-134,163,171-172,234,242-243,245,249,359
+  s_1f125d15f4c8ae::t_07c9e620f19fc4 81,99-100,103-104,108-113,176-177,179,184,186,218,228-229,233,344
+  s_1f125d15f4c8ae::t_f70fdbbcebf977 11,175,217,230,248
+  s_1f125d15f4c8ae::t_5ee7af2bfb5087 152-157
+packages/app/server/lib/log-v2-routes.js
+  s_1f125d15f4c8ae::t_750cf6dbab0047 7,30,159-160,162-168,195,425-438,446,468-471,474-476,478-480,484,503,517-518,523-524,530,639-640
+  s_1f125d15f4c8ae::t_bf258812261310 8,473,614,641
+  s_1f125d15f4c8ae::t_3057eb55f91049 830-833
+  s_1f125d15f4c8ae::t_27a077cf9c951a 23,114-126,128,130,132-141,143-156,174,183,185-193,211,217,450-451,464-465,472,477,486,497,504,511-515,551,553,555,566-573,598-602
+docs/log-v2-wire-protocol.md
+  s_1f125d15f4c8ae::t_1e9b586268abb9 19-22,123-131
+packages/app/lib/log-v2/transport.js
+  s_1f125d15f4c8ae::t_5ee7af2bfb5087 11,383
+  s_1f125d15f4c8ae::t_f70fdbbcebf977 385,388,651
+  s_1f125d15f4c8ae::t_00ba0634c9a50b 423-426
+  s_1f125d15f4c8ae::t_9562e3f0102c89 9-10,12,31-32,654,688-691
+  s_1f125d15f4c8ae::t_bf088c93539383 5,7-8,386-387,389-390,649-650,652-653,657,692
+  s_49b9bb90a6b7a4::t_9f881cd3af68da 382,391-392,398,404,427-428,447,466,484,511-513,584,588-590,599,655-656,660,669,675,693-695
+packages/app/lib/log-v2/write-worker.js
+  s_1f125d15f4c8ae::t_9bab0cd239144b 4,28
+packages/app/lib/log-v2/writer.js
+  s_1f125d15f4c8ae::t_9bab0cd239144b 735
+packages/app/lib/log-v2/timeline-version.js
+  s_1f125d15f4c8ae::t_f70fdbbcebf977 29-35,40-46
+  s_1f125d15f4c8ae::t_82a185da13ecb6 1-28,36-39,47
+tests/log-v2-client-archive.test.js
+  s_1f125d15f4c8ae::t_25d46c77a1b620 531,535-536,544,547-548,557-581
+.changeset/log-snapshot-boundary.md
+  s_1f125d15f4c8ae::t_1e9b586268abb9 1-5
+apps/web/src/AppBase.jsx
+  s_1f125d15f4c8ae::t_bbdcf1742c1495 1468,1490,2109,2135
+  s_1f125d15f4c8ae::t_1e823f01f09ff0 1477,2120
+apps/web/src/utils/logV2Transport.js
+  s_1f125d15f4c8ae::t_f169c00d0cf0b0 99,106-107,113-114
+  s_1f125d15f4c8ae::t_1e823f01f09ff0 121-123
+packages/app/server.js
+  s_1f125d15f4c8ae::t_21de45cac75c46 151,3180-3183,3191-3192
+apps/web/src/utils/logV2Cache.js
+  s_1f125d15f4c8ae::t_76cb2fb60dd1ae 1,15,121-130,132-136,145,158,181-182,185-187
+  s_1f125d15f4c8ae::t_1e823f01f09ff0 131,183-184
+.changeset/log-handle-lifetime.md
+  s_1f125d15f4c8ae::t_f5a2fae134eab7 1-5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "4ba0bbb41a44fe21b924b3e37ee18c495cccc8bb",
+  "prompts": {},
+  "sessions": {
+    "s_1f125d15f4c8ae": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b0b1-206d-7c52-bef1-3e192a78c086",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    },
+    "s_49b9bb90a6b7a4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c6f1f28e-e7c9-47ed-9f79-45565b355e87",
+        "model": "k3"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_08dac15ef078e2": 9,
+    "t_2b4d77517ef075": 9,
+    "t_4402eaa31b2d83": 9,
+    "t_4fddd143593281": 9,
+    "t_6401c54d4bdd66": 9,
+    "t_6cab87de9b98b3": 9
+  }
+}
