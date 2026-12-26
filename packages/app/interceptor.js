@@ -366,11 +366,10 @@ export function appendLogEntry(entry, context = {}) {
   try {
     writeContext.projectId = ensureProjectIdForCwd(LOG_DIR, cwd, writeContext.projectId);
     if (cwd === _projectPath) _projectId = writeContext.projectId;
-    const committedEntry = structuredClone(entry);
     const committedContext = Object.freeze({ ...writeContext });
     if (_logV2WriteQueue) {
-      const completion = _logV2WriteQueue.enqueue(entry, writeContext);
-      void completion.then(result => _onLogV2Commit?.(committedEntry, result, committedContext), () => {});
+      const completion = _logV2WriteQueue.enqueue(entry, writeContext,
+        (committedEntry, result) => _onLogV2Commit?.(committedEntry, result, committedContext));
       return {
         written: false,
         accepted: true,
@@ -381,6 +380,7 @@ export function appendLogEntry(entry, context = {}) {
         pendingWrites: _logV2WriteQueue.snapshot().pendingWrites,
       };
     }
+    const committedEntry = structuredClone(entry);
     const result = _logV2Coordinator.writeEntry(entry, writeContext);
     _onLogV2Commit?.(committedEntry, result, committedContext);
     return result;

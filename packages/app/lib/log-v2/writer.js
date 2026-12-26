@@ -648,8 +648,9 @@ export class LogV2Writer {
 
     let inputBinding = null;
     let nextThread = previousThread;
+    let nextInputRefs;
     if (split.input) {
-      const nextInputRefs = split.input.items.map((item) => writeContentObjectSync(
+      nextInputRefs = split.input.items.map((item) => writeContentObjectSync(
         this.sessionDir,
         item,
         { durable: this.durable, onCreate: onObjectCreate },
@@ -768,7 +769,7 @@ export class LogV2Writer {
           const turnHash = timelineRecord.turnId ? hashTurnId(timelineRecord.turnId) : null;
           const promptCountBefore = summary.userPrompts.length;
           if (inputBinding?.revision > summary.rootInputRevision) {
-            applyRootInputSnapshot(summary, split.input.items, inputBinding.revision);
+            applyRootInputSnapshot(summary, split.input.items, inputBinding.revision, nextInputRefs);
           }
           if (turnHash && turnHash !== summary.lastRootTurnId
               && summary.userPrompts.length === promptCountBefore) {

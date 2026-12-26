@@ -100,9 +100,11 @@ function occurrenceById(state, occurrenceId) {
  * from that removed suffix, while a normal tail append always creates a new
  * occurrence (so a user can intentionally send the same prompt twice).
  */
-export function applyRootInputSnapshot(state, input, rootInputRevision = state.rootInputRevision + 1) {
+export function applyRootInputSnapshot(state, input, rootInputRevision = state.rootInputRevision + 1, currentRefs) {
   if (!Array.isArray(input)) return state;
-  const hashes = input.map(itemHash);
+  // Only the writer supplies refs, freshly computed by writeContentObjectSync
+  // from this exact input. Rotation previews and rebuilds hash independently.
+  const hashes = currentRefs?.length === input.length ? currentRefs.map(ref => ref.hash) : input.map(itemHash);
   let retain = 0;
   while (retain < hashes.length
       && retain < state.activeRootInput.length

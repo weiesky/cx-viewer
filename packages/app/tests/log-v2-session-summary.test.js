@@ -155,6 +155,32 @@ test('root input revisions preserve real duplicate sends but ignore cumulative a
   assert.equal(state.activeRootInput.length, 3);
 });
 
+test('live input hashes and prompt occurrences match a fresh replay after edits, compaction and restart', t => {
+  const root = mkdtempSync(join(tmpdir(), 'cxv-v2-summary-edits-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const identity = resolveAppServerThreadIdentity({ id: 'summary-session', sessionId: 'summary-session' });
+  let writer = LogV2Writer.open(writerOptions(root));
+  const history = [
+    ['first', 'same'], ['other', 'same'], ['other', 'same', 'new'],
+    ['same', 'new'], [], ['same', 'same'], ['same', 'same'],
+  ];
+  for (const [i, texts] of history.entries()) {
+    if (i === 3) writer = LogV2Writer.open(writerOptions(root));
+    const value = entry(new Date(1800000000000 + i * 1000).toISOString(), texts.map(text => user(text)), 'turn-' + i);
+    if (i === 6) {
+      value.input = value.body.input;
+      delete value.body.input;
+    }
+    const result = writer.append(value, identity);
+    assert.ok(result.written && !result.summaryDegraded);
+    const live = readSessionSummary(writer.sessionDir);
+    const replay = rebuildSessionSummary(writer.sessionDir, { write: false });
+    assert.equal(live.rootInputRevision, replay.rootInputRevision);
+    assert.deepEqual(live.activeRootInput, replay.activeRootInput);
+    assert.deepEqual(live.userPrompts, replay.userPrompts);
+  }
+});
+
 test('distinct turns preserve an identical non-cumulative user prompt', () => {
   const root = mkdtempSync(join(tmpdir(), 'cxv-v2-summary-repeat-turn-'));
   try {
