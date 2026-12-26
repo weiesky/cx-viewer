@@ -14,7 +14,7 @@ const inside = (root, path) => {
 // Exec JSON omits the native last-usage/window pair. Resolve only this SDK
 // thread's durable path with a read-only RPC; never resume it or start a turn.
 export function createSdkExecContextReader({ threadId, cwd, codexPath, env = process.env,
-  startedAt, signal, clientFactory = createCodexAppServerClient }) {
+  startedAt, signal, parentThreadId, rootTurnId, onAgentEvent, clientFactory = createCodexAppServerClient }) {
   let path, client, closed = false, unavailable = false, unavailableReason = null;
   const cwdAliases = new Set([resolve(cwd)]);
   let offset = 0, identity = null, inode = null, turnId = null, activeTurnId = null, snapshot = null;
@@ -58,17 +58,33 @@ export function createSdkExecContextReader({ threadId, cwd, codexPath, env = pro
           || typeof payload.cwd !== 'string' || !cwdAliases.has(resolve(payload.cwd))) {
         throw new Error('Native SDK history identity mismatch');
       }
+      if (parentThreadId && payload.source?.subagent?.thread_spawn?.parent_thread_id !== parentThreadId) {
+        throw new Error('Native SDK child belongs to a different parent');
+      }
       identity = payload;
     }
     if (row.type !== 'event_msg') return;
     if (payload?.type === 'task_started') {
       activeTurnId = payload.turn_id;
-      if (!turnId && Date.parse(row.timestamp) >= startedAt) turnId = payload.turn_id;
+      // Forked files begin with copied parent turns. Only a child turn
+      // explicitly attributed to this root turn can publish its messages.
+      if (parentThreadId) {
+        turnId = payload.root_turn_id === rootTurnId && payload.turn_id !== rootTurnId ? payload.turn_id : null;
+      } else if (!turnId && Date.parse(row.timestamp) >= startedAt) turnId = payload.turn_id;
       // Another turn in the same file cannot overwrite this run's snapshot.
       if (payload.turn_id !== turnId) snapshot = null;
       return;
     }
-    if (!turnId || activeTurnId !== turnId || payload?.type !== 'token_count' || !payload.info) return;
+    if (!turnId || activeTurnId !== turnId) return;
+    if (payload?.turn_id === turnId && Number.isFinite(Date.parse(row.timestamp))) {
+      if (payload.type === 'item_completed' && payload.thread_id === threadId
+          && payload.item?.type === (parentThreadId ? 'AgentMessage' : 'SubAgentActivity')) {
+        onAgentEvent?.(payload, row.timestamp, identity);
+      } else if (parentThreadId && ['task_complete', 'turn_aborted'].includes(payload.type)) {
+        onAgentEvent?.(payload, row.timestamp, identity);
+      }
+    }
+    if (parentThreadId || payload?.type !== 'token_count' || !payload.info) return;
     const usage = payload.info.last_token_usage;
     if (!usage || !['input_tokens', 'output_tokens', 'total_tokens'].every(key =>
       Number.isSafeInteger(usage[key]) && usage[key] >= 0)) return;

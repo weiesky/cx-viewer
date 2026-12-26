@@ -7089,7 +7089,9 @@ export function pushSdkEntry(entry) {
         source: 'sdk',
         cwd: entry.body?.metadata?.cwd || entry.body?._cwd || process.env.CXV_PROJECT_DIR || process.cwd(),
         projectId: entry.project,
-        sessionId: entry.body?.metadata?.thread_id || entry.body?._threadId || null,
+        // Child replies share the SDK root archive but have independent thread cursors.
+        sessionId: (entry.subAgent && entry.body?.metadata?.session_id)
+          || entry.body?.metadata?.thread_id || entry.body?._threadId || null,
         threadId: entry.body?.metadata?.thread_id || entry.body?._threadId || null,
       });
     } catch {}

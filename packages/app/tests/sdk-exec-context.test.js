@@ -107,3 +107,21 @@ test('terminal reads finish a large existing history without exposing its earlie
   assert.equal(await reader.read(), null, 'the incremental read has not reached the current measurement');
   assert.equal((await reader.read({ complete: true })).usage.total_tokens, 90000);
 });
+
+test('exec child messages require verified parent, root turn, child thread and public item type', async t => {
+  for (const parent of ['root', 'other']) {
+    const f = fixture(t), items = [];
+    const meta = JSON.parse(f.meta);
+    meta.payload.source = { subagent: { thread_spawn: { parent_thread_id: parent } } };
+    const item = (thread_id, type, turn_id = 'own') => row({ type: 'item_completed', thread_id, turn_id, item: { type } });
+    writeFileSync(f.path, JSON.stringify(meta) + '\n'
+      + row({ type: 'task_started', root_turn_id: 'root-turn', turn_id: 'root-turn' })
+      + item('owned-thread', 'AgentMessage', 'root-turn')
+      + row({ type: 'task_started', root_turn_id: 'root-turn', turn_id: 'own' })
+      + item('foreign', 'AgentMessage') + item('owned-thread', 'Reasoning') + item('owned-thread', 'AgentMessage'));
+    const reader = f.make({ parentThreadId: 'root', rootTurnId: 'root-turn', onAgentEvent: e => items.push(e.item.type) });
+    await reader.read(); await reader.read();
+    assert.deepEqual(items, parent === 'root' ? ['AgentMessage'] : []);
+    await reader.close();
+  }
+});

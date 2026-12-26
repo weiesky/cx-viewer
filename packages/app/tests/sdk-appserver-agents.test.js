@@ -2,11 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSdkAppServerAgents } from '../lib/sdk-appserver-agents.js';
 
-function fixture({ readThread, ownsThread } = {}) {
+function fixture({ readThread, ownsThread, onMessage } = {}) {
   const frames = [];
   const tracker = createSdkAppServerAgents({ scope: { cwd: '/same', instanceKey: 'a' }, rootThreadId: 'root',
-    ownsThread: ownsThread || (async id => ['child', 'nested'].includes(id)),
+    onMessage, ownsThread: ownsThread || (async id => ['child', 'nested'].includes(id)),
     readThread: readThread || (async id => ({ id, source: { subAgent: { thread_spawn: {
+      agent_role: 'explorer',
       parent_thread_id: id === 'nested' ? 'child' : 'root', agent_nickname: id === 'child' ? 'Native Name' : 'Nested Name',
     } } } })), broadcast: f => frames.push(f) });
   const send = (method, params) => tracker.handle({ method, params });
@@ -25,6 +26,7 @@ test('only owned native child lifecycle controls the active snapshot, independen
   await f.send('thread/status/changed', { threadId: 'child', status: { type: 'idle' } });
   const agent = f.tracker.snapshot().agents[0];
   assert.equal(agent.status, 'in_progress'); assert.equal(agent.name, 'Native Name');
+  assert.equal(agent.agentRole, 'explorer');
   assert.equal(agent.createdAt, 123000); assert.equal(agent.lastToolName, null);
   await f.send('item/started', { threadId: 'child', turnId: 'turn', item: { id: 'shell', type: 'commandExecution', command: 'synthetic' } });
   assert.equal(f.tracker.snapshot().agents[0].lastToolName, 'shell_command');
@@ -87,4 +89,21 @@ test('owned forks without native subagent identity are excluded and a bounded ow
   assert.equal(f.tracker.snapshot().available, false); assert.deepEqual(f.frames.at(-1).agents, []);
   await Promise.all(work); // overflow happened before the first lookup starts
   assert.equal(release, undefined);
+});
+
+test('only completed public messages of the owned running child enter chat, once and outside snapshots', async () => {
+  const messages = [], f = fixture({ onMessage: msg => messages.push(msg) });
+  const reply = (threadId, turnId, type = 'agentMessage') => f.send('item/completed',
+    { threadId, turnId, item: { id: 'msg', type, text: 'child reply' } });
+  await f.turn('turn/started');
+  await reply('root', 'turn'); await reply('foreign', 'turn'); await reply('child', 'stale');
+  await reply('nested', 'unstarted'); assert.equal(f.tracker.snapshot().agents.length, 1);
+  await reply('child', 'turn', 'reasoning');
+  await reply('child', 'turn'); await reply('child', 'turn');
+  await f.turn('turn/completed'); await reply('child', 'turn');
+  assert.equal(messages.length, 1);
+  assert.equal(messages[0].role, 'explorer');
+  assert.equal(messages[0].parentId, 'root');
+  assert.equal(messages[0].text, 'child reply');
+  assert.doesNotMatch(JSON.stringify(f.frames), /child reply|messageIds/);
 });

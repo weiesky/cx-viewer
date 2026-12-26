@@ -3,12 +3,12 @@ import { isSdkResumeThreadId, isSdkToolItem, sdkToolName } from './sdk-adapter.j
 
 // Native thread/turn identity is authoritative; a spawn tool finishing or the
 // root turn ending says nothing about whether its children are still running.
-export function createSdkAppServerAgents({ scope, rootThreadId, readThread, ownsThread, broadcast }) {
+export function createSdkAppServerAgents({ scope, rootThreadId, readThread, ownsThread, broadcast, onMessage }) {
   const agents = new Map();
   let closed = false, available = true, tail = Promise.resolve(), queued = 0, queueBytes = 0;
   const snapshot = () => ({ type: 'sdk-agent-snapshot', ...scope, sessionId: rootThreadId, available,
     agents: [...agents.values()].filter(a => ['pending', 'in_progress'].includes(a.status))
-      .map(({ settled, ...agent }) => structuredClone(agent)) });
+      .map(({ settled, messageIds, parentId, ...agent }) => structuredClone(agent)) });
   const emit = () => { if (!closed) { try { broadcast(snapshot()); } catch {} } };
 
   async function find(id) {
@@ -26,11 +26,13 @@ export function createSdkAppServerAgents({ scope, rootThreadId, readThread, owns
     const spawn = source?.thread_spawn || source?.threadSpawn;
     if (!spawn) return null;
     const nickname = thread.agentNickname || spawn.agent_nickname || spawn.agentNickname;
-    const role = thread.agentRole || spawn.agent_role || spawn.agentRole;
+    const role = thread.agentRole || spawn.agent_role || spawn.agentRole || spawn.agent_type || spawn.agentType;
     const agent = { taskId: id, threadId: id, turnId: null, kind: 'subagent',
+      parentId: thread.parentThreadId || spawn.parent_thread_id || spawn.parentThreadId,
+      agentRole: typeof role === 'string' ? role : null,
       name: typeof nickname === 'string' ? nickname : null,
       title: typeof nickname === 'string' ? nickname : (typeof role === 'string' ? role : ''),
-      status: 'pending', createdAt: null, lastToolName: null, settled: new Set() };
+      status: 'pending', createdAt: null, lastToolName: null, settled: new Set(), messageIds: new Set() };
     agents.set(id, agent); return agent;
   }
 
@@ -51,12 +53,20 @@ export function createSdkAppServerAgents({ scope, rootThreadId, readThread, owns
       }
       return;
     }
-    const agent = await find(event.threadId);
+    // A message without a preceding owned start must not create a pending card.
+    const agent = event.type === 'message' ? agents.get(event.threadId) : await find(event.threadId);
     if (!agent || closed || !available) return;
+    if (event.type === 'message') {
+      if (agent.status !== 'in_progress' || agent.turnId !== event.turnId || agent.messageIds.has(event.id)) return;
+      agent.messageIds.add(event.id);
+      onMessage({ rootId: rootThreadId, parentId: agent.parentId, threadId: agent.threadId, name: agent.title || agent.threadId,
+        role: agent.agentRole, text: event.text, timestamp: event.timestamp, itemId: event.id, turnId: event.turnId });
+      return;
+    }
     if (event.type === 'start') {
       if (!event.turnId || agent.settled.has(event.turnId)) return;
       if (agent.turnId !== event.turnId) {
-        agent.turnId = event.turnId; agent.lastToolName = null;
+        agent.turnId = event.turnId; agent.lastToolName = null; agent.messageIds.clear();
         agent.createdAt = Number.isFinite(event.startedAt) ? event.startedAt * 1000 : null;
       }
       agent.status = 'in_progress';
@@ -84,7 +94,11 @@ export function createSdkAppServerAgents({ scope, rootThreadId, readThread, owns
         turnId: p.turn?.id, startedAt: p.turn?.startedAt, status: p.turn?.status,
       };
       else if (method === 'thread/closed') event = { type: 'close', threadId: p.threadId };
-      else if (['item/started', 'item/completed'].includes(method)
+      else if (onMessage && method === 'item/completed' && p.item?.type === 'agentMessage'
+          && typeof p.item.id === 'string' && p.item.id && typeof p.item.text === 'string' && p.item.text.trim()) {
+        event = { type: 'message', threadId: p.threadId, turnId: p.turnId, id: p.item.id,
+          text: p.item.text, timestamp: new Date().toISOString() };
+      } else if (['item/started', 'item/completed'].includes(method)
           && p.item?.type === 'collabAgentToolCall' && p.item.tool === 'spawnAgent') {
         const ids = Array.isArray(p.item.receiverThreadIds) ? p.item.receiverThreadIds.filter(id => typeof id === 'string'
           && ['pendingInit', 'running'].includes(p.item.agentsStates?.[id]?.status)) : [];
@@ -98,8 +112,8 @@ export function createSdkAppServerAgents({ scope, rootThreadId, readThread, owns
       } else return Promise.resolve();
       if (!isSdkResumeThreadId(event.threadId)) return Promise.resolve();
       if (event.type !== 'spawn' && event.threadId === rootThreadId) return Promise.resolve();
-      // Only retain lifecycle fields, never child text/image payloads. Bound
-      // pending ownership checks too; on overflow hide the incomplete table.
+      // Only completed public messages may carry text through this bounded
+      // ownership queue. Snapshots contain lifecycle fields only.
       const bytes = Buffer.byteLength(JSON.stringify(event));
       if (queued >= 1024 || queueBytes + bytes > 16 * 1024 * 1024) {
         available = false; agents.clear(); emit(); return Promise.resolve();

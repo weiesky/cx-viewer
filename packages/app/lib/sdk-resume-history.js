@@ -100,7 +100,7 @@ export async function readSdkResumeHistory(logDir, file, { cwd, projectId }) {
     if (response?.status >= 200 && response.status < 300 && Array.isArray(response.body?.content)
         && response.body.content.length) {
       messages = [...input, { role: 'assistant', content: response.body.content,
-        ...(timedSdkHistory ? { _sdkTimestamp: entry.timestamp } : {}) }];
+        ...(timedSdkHistory ? { _sdkTimestamp: response.timestamp || entry.timestamp } : {}) }];
     } else if (timedSdkHistory && response?.status >= 400 && Array.isArray(response.body?.content) && response.body.content.length) {
       messages = [...input, { role: 'assistant', content: response.body.content,
         _sdkTimestamp: entry.timestamp, _sdkFeedback: true }];

@@ -427,6 +427,8 @@ function createSdkSession(instanceKey, queueStore = null) {
   let _systemPrompt = null;
   let _nativeApprovals = null;
   let _nativeAgents = null;
+  let _execAgentSnapshot = null;
+  let _hasChildReplies = false;
   let _configOverrides = [];
   let _sessionId = null;
   let _model = null;
@@ -1013,6 +1015,24 @@ function createSdkSession(instanceKey, queueStore = null) {
           ? { logDir: LOG_DIR, resolveModel: _systemPrompt.resolveModel } : null;
         const options = { Codex: _Codex, cwd: _cwd, instanceKey, systemPrompt,
           codexPath: _codexPath, codexOptions: _codexOptions, threadOptions: _threadOptions, proxyPort: _sdkProxyPort };
+        const onMessage = ({ rootId, parentId, threadId, name, role, timestamp, model, text, itemId, turnId }) => {
+          if (generation !== _sessionGeneration || rootId !== _sessionId || !_onEntry) return;
+          // Publish the accepted prompt before the first child reply. The
+          // final root entry replaces this revision at the same request key.
+          if (!_hasChildReplies && _turnTimestamp && !_finalEntryEmittedThisTurn && !_compacting) {
+            _hasChildReplies = true;
+            _onEntry(sdkToJSONLEntry(null, _accumulatedMessages, _model, _projectName, {
+              timestamp: _turnTimestamp, requestId: _streamingRequestId, threadId: rootId, cwd: _cwd, inProgress: true,
+              metadata: { source: 'codex-sdk', instance_key: instanceKey, transport: _transportKind },
+            }));
+          }
+          const entry = sdkToJSONLEntry({ message: { content: [{ type: 'text', text }] } }, [],
+            model || _model, _projectName, { timestamp, threadId, cwd: _cwd, tools: [],
+              url: `codex://sdk/subagent/${encodeURIComponent(threadId)}/${encodeURIComponent(itemId)}`,
+              metadata: { source: 'codex-sdk', instance_key: instanceKey, transport: _transportKind,
+                session_id: rootId, parent_thread_id: parentId || rootId, agent_role: role, turn_id: turnId } });
+          _onEntry({ ...entry, mainAgent: false, subAgent: true, subAgentName: name, _agentThreadId: threadId });
+        };
         if (_transportKind === 'appserver') {
           const native = createSdkAppServerTransport({ ...options,
             configOverrides: _configOverrides,
@@ -1022,7 +1042,7 @@ function createSdkSession(instanceKey, queueStore = null) {
               _nativeApprovals?.close();
               _nativeAgents?.close();
               _nativeAgents = createSdkAppServerAgents({ scope: { cwd: _cwd, instanceKey }, rootThreadId: native.threadId,
-                readThread: id => native.readThread(id), ownsThread: id => native.ownsThread(id),
+                readThread: id => native.readThread(id), ownsThread: id => native.ownsThread(id), onMessage,
                 broadcast: _broadcastWs || (() => {}) });
               _nativeApprovals = createSdkAppServerApprovals({
                 scope: { cwd: _cwd, instanceKey, sessionId: native.threadId },
@@ -1069,7 +1089,14 @@ function createSdkSession(instanceKey, queueStore = null) {
             },
           });
           _transport = native;
-        } else _transport = createSdkExecTransport(options);
+        } else _transport = createSdkExecTransport({ ...options, onMessage,
+          onAgents(rootId, agents) {
+            if (generation !== _sessionGeneration || rootId !== _sessionId) return;
+            _execAgentSnapshot = { type: 'sdk-agent-snapshot', cwd: _cwd, instanceKey,
+              sessionId: rootId, available: true, agents };
+            try { _broadcastWs?.(_execAgentSnapshot); } catch {}
+          },
+        });
       }
       controller.signal.throwIfAborted();
       const streamed = compact
@@ -1322,9 +1349,12 @@ function createSdkSession(instanceKey, queueStore = null) {
       metadata: { source: 'codex-sdk', instance_key: instanceKey, transport: _transportKind },
     });
 
+    // Retain the request timestamp for archive identity and streaming lookup.
+    // A delegated turn's answer was produced after the child replies.
+    if (_hasChildReplies) entry.response.timestamp = new Date().toISOString();
     if (_onEntry) _onEntry(entry);
     if (finalContent.length > 0) {
-      _accumulatedMessages.push({ role: 'assistant', content: finalContent, _sdkTimestamp: _turnTimestamp });
+      _accumulatedMessages.push({ role: 'assistant', content: finalContent, _sdkTimestamp: entry.response.timestamp || _turnTimestamp });
     }
     _pendingAssistantContent = [];
     _finalEntryEmittedThisTurn = true;
@@ -1641,6 +1671,7 @@ function createSdkSession(instanceKey, queueStore = null) {
 
   function _resetTurnState() {
     _turnTimestamp = null;
+    _hasChildReplies = false;
     _turnStartTime = null;
     _streamingRequestId = null;
     _streamingChunkCount = 0;
@@ -1678,6 +1709,10 @@ function createSdkSession(instanceKey, queueStore = null) {
     _slowUpstreams.clear();
     _lastFailedTurn = null;
     _nativeAgents?.close(); _nativeAgents = null;
+    if (_execAgentSnapshot?.agents.length) {
+      try { _broadcastWs?.({ ..._execAgentSnapshot, agents: [] }); } catch {}
+    }
+    _execAgentSnapshot = null;
     _nativeApprovals?.close(); _nativeApprovals = null;
     _queueEpoch = randomUUID();
     _compacting = false;
@@ -1715,7 +1750,7 @@ function createSdkSession(instanceKey, queueStore = null) {
     cancelAskHosting: id => _nativeApprovals?.cancelAskHosting(id) || false,
     getMcpStatusSnapshot: () => cloneJson(_lastMcpStatus),
     getContextUsageSnapshot: () => cloneJson(_contextSnapshot),
-    getAgentState: () => _nativeAgents?.snapshot() || { type: 'sdk-agent-snapshot', sessionId: _sessionId,
+    getAgentState: () => _nativeAgents?.snapshot() || _execAgentSnapshot || { type: 'sdk-agent-snapshot', sessionId: _sessionId,
       cwd: _cwd, instanceKey, available: true, agents: [] },
     get revision() { return `${_sessionGeneration}:${_activityRevision}`; },
     linksFile,

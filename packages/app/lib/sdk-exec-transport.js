@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import { createSdkExecMonitor } from './sdk-exec-agents.js';
 import { createSdkExecContextReader } from './sdk-exec-context.js';
 import { createCodexAppServerClient } from './codex-appserver-client.js';
 import { createSdkAppServerTransport, serializeAppServerConfig } from './sdk-appserver-transport.js';
@@ -10,7 +11,7 @@ const SDK_EXEC_RUNNER = fileURLToPath(new URL('./sdk-exec-runner.mjs', import.me
 // The manager owns queueing, proxy startup and cancellation. This transport owns
 // only the official SDK client/thread; preserve the existing supervised child.
 export function createSdkExecTransport({ Codex, cwd, instanceKey, codexPath, codexOptions, threadOptions, proxyPort, systemPrompt,
-  contextReaderFactory = createSdkExecContextReader }) {
+  onAgents, onMessage, contextReaderFactory = createSdkExecContextReader }) {
   const options = {
     ...codexOptions,
     // The official SDK serializes baseUrl as openai_base_url. Environment
@@ -45,11 +46,13 @@ export function createSdkExecTransport({ Codex, cwd, instanceKey, codexPath, cod
         let reader, context, revision;
         try {
           for await (const event of streamed.events) {
-            if (event.type === 'thread.started' && !reader) reader = contextReaderFactory({
-              threadId: event.thread_id, cwd, codexPath: executable, env: options.env, startedAt, signal });
+            if (event.type === 'thread.started' && !reader) {
+              reader = createSdkExecMonitor({ threadId: event.thread_id, cwd, codexPath: executable,
+                env: options.env, startedAt, signal }, contextReaderFactory, { onAgents, onMessage });
+            }
             // Publish thread ownership before the first context update.
             if (event.type === 'thread.started') { yield event; continue; }
-            context = await reader?.read({ complete: event.type === 'turn.completed' });
+            context = await reader?.read(event.type === 'turn.completed' || event.type === 'turn.failed');
             const next = context && JSON.stringify(context);
             if (next && next !== revision) { revision = next; yield { type: 'context.updated', ...context }; }
             yield event.type === 'turn.completed'
