@@ -15,7 +15,7 @@ export const IMAGE_EXTS = /\.(?:png|jpe?g|gif|webp|avif|svg|bmp|ico|apng|jfif)$/
 // Match the complete local destination, never a basename or a substring of
 // a command, user prompt, tool result or another link. Decode once, like the
 // chat Markdown click handler. No conversation text is copied or retained.
-export function assistantLinksImage(messages, pending, path) {
+export function assistantLinksFile(messages, pending, path) {
   const linked = text => {
     if (typeof text !== 'string' || !text.includes('](')) return false;
     // Support angle-bracket destinations and parenthesized filename suffixes.

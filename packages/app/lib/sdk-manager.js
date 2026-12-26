@@ -23,7 +23,7 @@ import { seedSdkProxy, clearSdkProxy } from './workspace-proxy.js';
 import { readCodexGlobalConfig } from './codex-config.js';
 import { buildContextWindowEvent } from './context-watcher.js';
 import { parseCodexInvocation, stripResumeInvocation } from "@cxv/core/cli-args";
-import { assistantLinksImage } from '@cxv/core/userImageRefs';
+import { assistantLinksFile } from '@cxv/core/userImageRefs';
 import { createHash, randomUUID } from 'node:crypto';
 import { basename, resolve } from 'node:path';
 import { createSdkExecTransport } from './sdk-exec-transport.js';
@@ -165,8 +165,8 @@ export function getSdkStreamProgress(anchor) {
   return sessionForAnchor(anchor)?.getStreamProgress() || null;
 }
 
-export function sdkLinksImage(anchor, path) {
-  return sessionForAnchor(anchor)?.linksImage(path) || false;
+export function sdkLinksFile(anchor, path) {
+  return sessionForAnchor(anchor)?.linksFile(path) || false;
 }
 
 export function listSdkModels(anchor) {
@@ -1496,15 +1496,15 @@ function createSdkSession(instanceKey, queueStore = null) {
     return _queryBusy && !_finalEntryEmittedThisTurn ? _buildStreamProgress() : null;
   }
 
-  function linksImage(path) {
+  function linksFile(path) {
     // A link may already be clickable while its agent message is streaming.
     if (_queryBusy && !_finalEntryEmittedThisTurn) {
       for (const item of _currentItems.values()) {
         if ((item.type === 'agent_message' || item.type === 'agentMessage')
-            && assistantLinksImage([], item.text, path)) return true;
+            && assistantLinksFile([], item.text, path)) return true;
       }
     }
-    return assistantLinksImage(_accumulatedMessages, null, path);
+    return assistantLinksFile(_accumulatedMessages, null, path);
   }
 
   function _streamContentFromItems() {
@@ -1718,7 +1718,7 @@ function createSdkSession(instanceKey, queueStore = null) {
     getAgentState: () => _nativeAgents?.snapshot() || { type: 'sdk-agent-snapshot', sessionId: _sessionId,
       cwd: _cwd, instanceKey, available: true, agents: [] },
     get revision() { return `${_sessionGeneration}:${_activityRevision}`; },
-    linksImage,
+    linksFile,
     resume,
     initSdkSession, sendUserMessage, retryInterruptedTurn, interruptTurn, resolveApproval, stopSession, listModels, setModel, getPlanUsage,
     getTurnResult: () => ({ completed: _finalEntryEmittedThisTurn && !_taskTurnFailed, failed: _taskTurnFailed }),

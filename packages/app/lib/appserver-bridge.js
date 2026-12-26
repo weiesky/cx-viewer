@@ -1,5 +1,5 @@
 import { readCodexGlobalConfig } from './codex-config.js';
-import { assistantLinksImage } from '@cxv/core/userImageRefs';
+import { assistantLinksFile } from '@cxv/core/userImageRefs';
 /**
  * appserver-bridge.js — Codex App-Server WebSocket 中间代理
  *
@@ -2547,9 +2547,9 @@ export function createAppServerBridge() {
     });
   }
 
-  function appServerLinksImage(path) {
+  function appServerLinksFile(path) {
     const state = _threadStates.get(_mainThreadId);
-    return !!state && assistantLinksImage(state.messages, state.pendingContent, path);
+    return !!state && assistantLinksFile(state.messages, state.pendingContent, path);
   }
 
   function getAppServerRuntimeContext() {
@@ -2879,7 +2879,7 @@ export function createAppServerBridge() {
     _flushAppServerRawSidecarsForTests,
     _getAppServerRawStateForTests,
     getAppServerRuntimeContext,
-    appServerLinksImage,
+    appServerLinksFile,
     getAppServerInputState,
     startAppServerBridge
   };
@@ -2902,7 +2902,7 @@ export const {
   _flushAppServerRawSidecarsForTests,
   _getAppServerRawStateForTests,
   getAppServerRuntimeContext,
-  appServerLinksImage,
+  appServerLinksFile,
   getAppServerInputState,
   startAppServerBridge
 } = createAppServerBridge();

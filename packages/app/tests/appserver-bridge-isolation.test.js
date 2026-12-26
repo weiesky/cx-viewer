@@ -24,7 +24,7 @@ test('independent native bridges keep same-numbered RPC, loop and transcript sta
     bridge._parseAppServerServerMessageForTests({ id: 1, result: { turn: { id: `turn-${index}`, status: 'inProgress' } } }, 'same-connection');
     server(bridge, 'item/completed', { threadId, turnId: `turn-${index}`, item: { id: 'answer', type: 'agentMessage',
       text: `answer-${index} [preview](/tmp/screen-${index}.png)` } });
-    assert.equal(bridge.appServerLinksImage(`/tmp/screen-${index}.png`), true);
+    assert.equal(bridge.appServerLinksFile(`/tmp/screen-${index}.png`), true);
     server(bridge, 'turn/completed', { threadId, turn: { id: `turn-${index}`, status: 'completed' } });
   }
   assert.equal(a.getAppServerRuntimeContext().threadId, 'thread-0');
@@ -33,12 +33,12 @@ test('independent native bridges keep same-numbered RPC, loop and transcript sta
     assert.ok(rows.length > 0);
     assert.ok(rows.every(row => row.context.cwd === `/fixture/${index}/same`));
     assert.ok(!JSON.stringify(rows).includes(`answer-${1 - index}`));
-    assert.equal([a, b][index].appServerLinksImage(`/tmp/screen-${1 - index}.png`), false);
+    assert.equal([a, b][index].appServerLinksFile(`/tmp/screen-${1 - index}.png`), false);
     assert.equal(loops[index][0].cwd, `/fixture/${index}/same`);
   }
   a._resetAppServerBridgeForTests();
-  assert.equal(a.appServerLinksImage('/tmp/screen-0.png'), false);
-  assert.equal(b.appServerLinksImage('/tmp/screen-1.png'), true);
+  assert.equal(a.appServerLinksFile('/tmp/screen-0.png'), false);
+  assert.equal(b.appServerLinksFile('/tmp/screen-1.png'), true);
   assert.equal(b.getAppServerRuntimeContext().threadId, 'thread-1');
   const packet = { id: 1, method: 'turn/start', params: {} };
   a.setApprovalsReviewer('auto_review'); b.setApprovalsReviewer('user');
@@ -63,7 +63,7 @@ test('native child turns retain the configured role separately from the display 
     const turn = entries.find(entry => entry.url === 'codex://app-server/turn');
     assert.equal(turn?.subAgentName, 'Sage');
     assert.equal(turn?.body.metadata.agent_role, 'explorer');
-    assert.equal(bridge.appServerLinksImage('/tmp/child.png'), false);
+    assert.equal(bridge.appServerLinksFile('/tmp/child.png'), false);
   } finally { bridge._resetAppServerBridgeForTests(); }
 });
 

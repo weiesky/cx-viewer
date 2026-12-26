@@ -42,7 +42,7 @@ import { revealInOs, openTerminalAt } from './lib/os-open.js';
 import { assertNativeFilePath, isNativeFilePathPublic, isWriteAllowed } from './lib/file-access-policy.js';
 import { readTargetFiles } from './lib/target-files.js';
 import { AUDIO_EXTENSIONS, audioExtOf, serveAudioStream } from './server/lib/audio-stream.js';
-import { fileBrowserAccess, readChatImagePreview } from './lib/file-browser-access.js';
+import { fileBrowserAccess, readChatFilePreview } from './lib/file-browser-access.js';
 import { probeFilesExist } from './lib/files-exists.js';
 import { ensureProjectIdForCwd, resolveProjectIdForCwd } from './lib/log-v2/project-id.js';
 import { t, detectLanguage } from './i18n.js';
@@ -126,7 +126,7 @@ import { executeScheduledTask } from './lib/scheduled-task-executor.js';
 import { workspaceUploadPaths } from './lib/workspace-upload-paths.js';
 import { handleScheduledTaskRoute } from './lib/scheduled-task-routes.js';
 import { handleVoicePackRoute } from './lib/voice-pack-routes.js';
-import { appServerLinksImage, getAppServerAgentLoopSnapshot } from './lib/appserver-bridge.js';
+import { appServerLinksFile, getAppServerAgentLoopSnapshot } from './lib/appserver-bridge.js';
 import { reconcileVoicePackPrefs } from './server/lib/voice-pack-manager.js';
 import { mergeApprovalModalPrefs } from "@cxv/core/approval-modal-prefs";
 import {
@@ -4759,27 +4759,30 @@ async function handleViewerRequest(req, res) {
       res.writeHead(200, headers);
       res.end(data);
     } catch (err) {
-      // Only the standalone image viewer can request this fallback. The
-      // client flag is not proof: look up the exact live conversation.
+      // Only a single, explicitly linked preview can escape the project root.
+      // Never grant the HTML document access to neighbouring temporary files.
+      const html = parsedUrl.searchParams.get('chatHtml') === '1';
       if (err.code === 'INVALID_PATH' && url === '/api/file-raw' && isTargetFileAdmin
-          && !isEditorSession && !parsedUrl.searchParams.has('kind') && parsedUrl.searchParams.get('chatImage') === '1') {
-        const image = readChatImagePreview(cwd, reqPath, {
-          head: method === 'HEAD',
+          && !isEditorSession && !parsedUrl.searchParams.has('kind')
+          && html !== (parsedUrl.searchParams.get('chatImage') === '1')) {
+        const preview = readChatFilePreview(cwd, reqPath, {
+          head: method === 'HEAD', html,
           workspaces: [...(sdkManager?.listSdkSessions() || []), ...(ptyWorkspaces?.list() || [])],
-          linksImage(path) {
-            if (req.cxvPtySession) return ptyWorkspaces.runtime(req.cxvPtySession.instanceKey)?.linksImage?.(path);
-            if (isSdkMode) return requestSdkView?.instanceKey && sdkManager.sdkLinksImage(requestSdkView, path);
-            return appServerLinksImage(path);
+          linksFile(path) {
+            if (req.cxvPtySession) return ptyWorkspaces.runtime(req.cxvPtySession.instanceKey)?.linksFile?.(path);
+            if (isSdkMode) return requestSdkView?.instanceKey && sdkManager.sdkLinksFile(requestSdkView, path);
+            return appServerLinksFile(path);
           },
         });
         res.setHeader('Cache-Control', 'private, no-store');
-        if (!image) {
-          sendJson(res, 404, { error: 'Image unavailable', reason: 'realpath-failed' });
+        if (!preview) {
+          sendJson(res, 404, { error: html ? 'HTML unavailable' : 'Image unavailable', reason: 'realpath-failed' });
           return;
         }
-        res.writeHead(200, { 'Content-Type': image.type, 'Content-Length': image.size,
-          'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': 'sandbox' });
-        res.end(image.bytes);
+        res.writeHead(200, { 'Content-Type': preview.type, 'Content-Length': preview.size,
+          'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': html
+            ? "sandbox; default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" : 'sandbox' });
+        res.end(preview.bytes);
         return;
       }
       const status = err.status || ERROR_STATUS_MAP[err.code] || 500;

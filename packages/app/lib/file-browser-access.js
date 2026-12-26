@@ -3,6 +3,7 @@
 import { closeSync, constants, fstatSync, lstatSync, openSync, realpathSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { extname, isAbsolute, join, resolve, sep } from 'node:path';
+import { isUtf8 } from 'node:buffer';
 import { assertPublicFilePath } from './credential-file-policy.js';
 import { isPathContained, readFileBytes } from './file-api.js';
 import { getAllowedRoots, isReadAllowed, isWriteAllowed, reasonToStatus } from './file-access-policy.js';
@@ -31,9 +32,9 @@ export function fileBrowserAccess(parsedUrl, cwd, {
   };
 }
 
-// This exception is for a linked raster only. Never expose the temp root to
+// This exception is for a linked preview only. Never expose the temp root to
 // ordinary reads, file existence probes, downloads or editor sessions.
-function temporaryImagePath(path) {
+function temporaryPreviewPath(path) {
   if (!isAbsolute(path) || resolve(path) !== path || /[\x00-\x1f]/.test(path)) return null;
   if (path.split(sep).some(part => part.startsWith('.') || part.toLowerCase() === 'cx-viewer-uploads')) return null;
   for (const root of process.platform === 'win32' ? [tmpdir()] : [tmpdir(), '/tmp']) {
@@ -54,12 +55,13 @@ function rasterType(ext, bytes) {
   return null;
 }
 
-export function readChatImagePreview(cwd, path, { linksImage, workspaces, head }) {
-  if (typeof path !== 'string' || path.length > 4096 || !/\.(?:png|jpe?g|gif|webp)$/i.test(path)) return null;
+export function readChatFilePreview(cwd, path, { linksFile, workspaces, head, html }) {
+  if (typeof path !== 'string' || path.length > 4096) return null;
+  if (html ? !/\.html?$/i.test(path) : !/\.(?:png|jpe?g|gif|webp)$/i.test(path)) return null;
   let fd;
   try {
-    const file = temporaryImagePath(path);
-    if (!file || !linksImage(path)) return null;
+    const file = temporaryPreviewPath(path);
+    if (!file || !linksFile(path)) return null;
     const before = lstatSync(file);
     if (!before.isFile() || before.nlink !== 1 || realpathSync(file) !== file
         || (process.getuid && before.uid !== process.getuid())) return null;
@@ -75,9 +77,10 @@ export function readChatImagePreview(cwd, path, { linksImage, workspaces, head }
     if (!stat.isFile() || stat.nlink !== 1 || stat.size < 1 || stat.size > 10 * 1024 * 1024
         || stat.dev !== before.dev || stat.ino !== before.ino || realpathSync(file) !== file) return null;
     assertPublicFilePath(file, stat);
-    const size = head ? Math.min(12, stat.size) : stat.size;
+    const size = head && !html ? Math.min(12, stat.size) : stat.size;
     const bytes = readFileBytes(fd, size);
-    const type = rasterType(extname(file).toLowerCase(), bytes);
+    if (html && (!isUtf8(bytes) || bytes.includes(0))) return null;
+    const type = html ? 'text/html; charset=utf-8' : rasterType(extname(file).toLowerCase(), bytes);
     const after = fstatSync(fd);
     if (!type || bytes.length !== size || after.size !== stat.size || after.ctimeMs !== stat.ctimeMs) return null;
     return { type, size: stat.size, bytes: head ? undefined : bytes };
