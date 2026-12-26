@@ -7363,6 +7363,26 @@ const i18nData = {
     "tr": "Konuşmaya eşlenemedi",
     "uk": "Неможливо зіставити з діалогом"
   },
+  "ui.minute": {
+    "zh": "{m}分",
+    "en": "{m}m",
+    "zh-TW": "{m}分",
+    "ko": "{m}분",
+    "ja": "{m}分",
+    "de": "{m}m",
+    "es": "{m}m",
+    "fr": "{m}m",
+    "it": "{m}m",
+    "da": "{m}m",
+    "pl": "{m}m",
+    "ru": "{m}м",
+    "ar": "{m}د",
+    "no": "{m}m",
+    "pt-BR": "{m}m",
+    "th": "{m}นาที",
+    "tr": "{m}dk",
+    "uk": "{m}хв"
+  },
   "ui.minuteSecond": {
     "zh": "{m}分{s}秒",
     "en": "{m}m{s}s",
@@ -7382,6 +7402,26 @@ const i18nData = {
     "th": "{m}นาที{s}วินาที",
     "tr": "{m}dk{s}sn",
     "uk": "{m}хв{s}с"
+  },
+  "ui.millisecond": {
+    "zh": "{ms}毫秒",
+    "en": "{ms}ms",
+    "zh-TW": "{ms}毫秒",
+    "ko": "{ms}밀리초",
+    "ja": "{ms}ミリ秒",
+    "de": "{ms}ms",
+    "es": "{ms}ms",
+    "fr": "{ms}ms",
+    "it": "{ms}ms",
+    "da": "{ms}ms",
+    "pl": "{ms}ms",
+    "ru": "{ms}мс",
+    "ar": "{ms}ملث",
+    "no": "{ms}ms",
+    "pt-BR": "{ms}ms",
+    "th": "{ms}มิลลิวินาที",
+    "tr": "{ms}ms",
+    "uk": "{ms}мс"
   },
   "ui.second": {
     "zh": "{s}秒",

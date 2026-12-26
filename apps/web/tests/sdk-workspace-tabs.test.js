@@ -1292,7 +1292,7 @@ test('SDK shell-only progress uses existing tool cards and results before any ca
   assert.equal(messages().length, 0, 'a pinned historical view never receives current live tools');
 });
 
-test('shell folding starts at four, tracks the latest pair and keeps independent runs expandable', t => {
+test('shell folding starts at four and keeps the toggle beside only the latest command', t => {
   fixture(t);
   const { ChatMessage } = require(output);
   const shell = n => ({ type: 'tool_use', id: 'cmd' + n, name: 'shell_command', input: { command: 'echo ' + n } });
@@ -1301,23 +1301,60 @@ test('shell folding starts at four, tracks the latest pair and keeps independent
   const commands = [1, 2, 3, 4, 5].map(shell);
   const render = blocks => message.renderAssistantContent(blocks);
   const keys = nodes => nodes.map(node => node.key);
+  const foldedRow = (node, last, count) => {
+    const [button, command] = node.props.children;
+    assert.equal(button.type, 'button');
+    assert.equal(button.props.children, '...');
+    assert.equal(button.props['aria-expanded'], false);
+    assert.ok(button.props['aria-label'].includes(count + ' shell_command'));
+    assert.equal(command.key, 'stag-cmd' + last);
+    return button;
+  };
   assert.deepEqual(keys(render(commands.slice(0, 3))), ['stag-cmd1', 'stag-cmd2', 'stag-cmd3']);
   const four = render(commands.slice(0, 4));
-  assert.deepEqual(keys(four), ['shell-fold-cmd1', 'stag-cmd3', 'stag-cmd4']);
-  assert.equal(four[0].props.children, '...');
-  assert.equal(four[0].props['aria-expanded'], false);
-  assert.deepEqual(keys(render(commands)), ['shell-fold-cmd1', 'stag-cmd4', 'stag-cmd5']);
+  assert.deepEqual(keys(four), ['shell-fold-cmd1']);
+  const expand = foldedRow(four[0], 4, 3);
+  assert.deepEqual(keys(render(commands)), ['shell-fold-cmd1']);
+  foldedRow(render(commands)[0], 5, 4);
   const mixed = [...commands, { type: 'tool_use', name: 'exec_command', id: 'other' }, ...[6, 7, 8, 9].map(shell)];
-  four[0].props.onClick();
+  expand.props.onClick();
   const expanded = render(mixed);
-  assert.equal(expanded[0].props['aria-expanded'], true);
+  const [collapse] = expanded[0].props.children;
+  assert.equal(collapse.props['aria-expanded'], true);
+  assert.equal(require('react').Children.toArray(expanded[0].props.children).length, 1);
   assert.deepEqual(keys(expanded).slice(1), ['stag-cmd1', 'stag-cmd2', 'stag-cmd3', 'stag-cmd4', 'stag-cmd5',
-    'stag-other', 'shell-fold-cmd6', 'stag-cmd8', 'stag-cmd9']);
-  expanded[0].props.onClick();
-  assert.equal(render(mixed)[0].props['aria-expanded'], false);
+    'stag-other', 'shell-fold-cmd6']);
+  foldedRow(expanded.at(-1), 9, 3);
+  collapse.props.onClick();
+  foldedRow(render(mixed)[0], 5, 4);
   const split = [...commands.slice(0, 2), { type: 'text', text: 'break' }, ...commands.slice(2)];
-  assert.equal(render(split).filter(node => node.type === 'button').length, 0);
-  assert.deepEqual(keys(message._renderAssistantContentInOrder(commands, {}, [], new Set())), keys(render(commands)));
+  assert.equal(render(split).filter(node => node.key?.startsWith('stag-')).length, 5);
+  const inOrder = message._renderAssistantContentInOrder(commands, {}, [], new Set());
+  assert.deepEqual(keys(inOrder), keys(render(commands)));
+  foldedRow(inOrder[0], 5, 4);
+});
+
+test('shell folding keeps the latest full result and never hides approvals, denials or inline images', t => {
+  fixture(t);
+  const { ChatMessage } = require(output);
+  const commands = [1, 2, 3, 4].map(n => ({
+    type: 'tool_use', id: 'cmd' + n, name: 'shell_command', input: { command: 'echo ' + n },
+  }));
+  const results = Object.fromEntries(commands.map(({ id, name }) => [id, { toolName: name, resultText: 'output ' + id }]));
+  const full = new ChatMessage({ role: 'assistant', showFullToolContent: true });
+  const nodes = full.renderAssistantContent(commands, results);
+  assert.deepEqual(nodes.map(node => node.key), ['shell-fold-cmd1', 'tr-cmd4']);
+  assert.equal(nodes[0].props.children[1].key, 'cmd4');
+  assert.equal(nodes[1].props.children.props.resultText, 'output cmd4');
+
+  const compact = new ChatMessage({ role: 'assistant', cliMode: true, activeDangerousPrompt: { options: [] } });
+  const keys = map => compact.renderAssistantContent(commands, map).map(node => node.key);
+  assert.deepEqual(keys({ ...results, cmd4: undefined }),
+    ['stag-cmd1', 'stag-cmd2', 'stag-cmd3', 'stag-cmd4', 'danger-cmd4']);
+  assert.deepEqual(keys({ ...results, cmd2: { isPermissionDenied: true } }),
+    ['stag-cmd1', 'stag-cmd2', 'tr-denied-cmd2', 'stag-cmd3', 'stag-cmd4']);
+  assert.deepEqual(keys({ ...results, cmd2: { images: [{ sourceType: 'data' }] } }),
+    ['stag-cmd1', 'stag-cmd2', 'tr-cmd2', 'stag-cmd3', 'stag-cmd4']);
 });
 
 test('merged history folds commands spanning member messages without dropping their own props', t => {
@@ -1326,6 +1363,7 @@ test('merged history folds commands spanning member messages without dropping th
   const members = [1, 2, 3, 4].map(n => React.createElement(ChatMessage, {
     key: n, role: 'assistant', runMember: true, timestamp: n,
     content: [{ type: 'tool_use', name: 'shell_command', id: 'h' + n, input: { command: 'pwd' } }],
+    toolResultMap: { ['h' + n]: { toolName: 'shell_command', resultText: 'member output ' + n } },
   }));
   const parent = new ChatMessage({ role: 'assistant', runMembers: members });
   parent.setState = update => Object.assign(parent.state, update(parent.state));
@@ -1335,8 +1373,11 @@ test('merged history folds commands spanning member messages without dropping th
     return child.renderRunMember().props.children;
   });
   const folded = render();
-  assert.deepEqual(folded.map(node => node.key), ['shell-fold-h1', 'stag-h3', 'stag-h4']);
-  folded[0].props.onClick();
+  assert.deepEqual(folded.map(node => node.key), ['shell-fold-h1']);
+  const [toggle, last] = folded[0].props.children;
+  assert.equal(last.key, 'stag-h4');
+  assert.equal(descendants(last.props.content(), node => node.props.children === 'member output 4').length, 1);
+  toggle.props.onClick();
   assert.equal(render().length, 5);
   assert.deepEqual(parent.renderToolRun().map(node => node.props.timestamp), [1, 2, 3, 4]);
 });
@@ -1354,14 +1395,25 @@ test('shell labels use the command clock in compact and full mode, including fai
   const label = block => text(message._renderSimplifiedToolPill(block));
   assert.match(label(tool), /^09:08:07shell_command: pwd.*失败1分2秒$/);
   assert.match(text(message.renderToolCall(tool)), /^09:08:07shell_command.*失败1分2秒pwd$/);
-  assert.doesNotMatch(label({ ...tool, _cxvTimeline: undefined }), /09:|分/);
-  assert.doesNotMatch(label({ ...tool, _cxvTimeline: { startMs, endMs: startMs - 1 } }), /分/);
-  assert.match(label({ ...tool, _cxvTimeline: { startMs, endMs: startMs } }), /0分0秒$/);
-  assert.match(label({ ...tool, _cxvTimeline: { startMs, endMs: startMs + 1999 } }), /0分2秒$/);
-  assert.match(label({ ...tool, _cxvTimeline: { startMs, endMs: startMs + 59999 } }), /1分0秒$/);
+  assert.doesNotMatch(label({ ...tool, _cxvTimeline: undefined }), /09:|[分秒]/);
+  assert.doesNotMatch(label({ ...tool, _cxvTimeline: { startMs } }), /[分秒]/);
+  assert.doesNotMatch(label({ ...tool, _cxvTimeline: { startMs, endMs: startMs - 1 } }), /[分秒]/);
+  for (const [ms, duration] of [
+    [0, '0毫秒'], [1, '1毫秒'], [380, '380毫秒'], [999, '999毫秒'],
+    [1000, '1秒0毫秒'], [1007, '1秒7毫秒'], [1999, '1秒999毫秒'], [59999, '59秒999毫秒'],
+    [60000, '1分'], [60999, '1分'], [61999, '1分1秒'], [120000, '2分'],
+  ]) {
+    const timed = { ...tool, _cxvTimeline: { startMs, endMs: startMs + ms } };
+    assert.equal(label(timed).split('失败').at(-1), duration);
+    assert.equal(text(message.renderToolCall(timed)).split('失败').at(-1), duration + 'pwd');
+  }
+  setLang('en');
+  assert.match(label({ ...tool, _cxvTimeline: { startMs, endMs: startMs + 1234 } }), /1s234ms$/);
+  assert.match(label({ ...tool, _cxvTimeline: { startMs, endMs: startMs + 60000 } }), /1m$/);
+  setLang('zh');
   message.props = { toolStatusMap: { clock: 'in_progress' } };
-  assert.match(label(tool), /^09:08:07shell_command[^分]*$/);
-  assert.doesNotMatch(label({ ...tool, name: 'exec_command' }), /09:|分/);
+  assert.match(label(tool), /^09:08:07shell_command[^分秒]*$/);
+  assert.doesNotMatch(label({ ...tool, name: 'exec_command' }), /09:|[分秒]/);
 });
 
 test('long live shell output shows each new tail in full cards and compact popovers', t => {

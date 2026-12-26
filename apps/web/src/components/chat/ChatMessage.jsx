@@ -45,6 +45,13 @@ import markdownStyles from '../viewers/MarkdownBlock.module.css';
 
 const { Text } = Typography;
 
+function formatShellDuration(ms) {
+  const m = Math.floor(ms / 60000);
+  const s = Math.floor(ms / 1000) % 60;
+  if (m) return s ? t('ui.minuteSecond', { m, s }) : t('ui.minute', { m });
+  return (s ? t('ui.second', { s }) : '') + t('ui.millisecond', { ms: ms % 1000 });
+}
+
 function AskValidationBadge({ resultText }) {
   if (!resultText) return null;
   return (
@@ -326,12 +333,12 @@ class ChatMessage extends React.Component {
     if (tu.name !== 'shell_command' || !Number.isSafeInteger(startMs) || startMs <= 0) return <>{label}{status}</>;
     const start = new Date(startMs);
     if (Number.isNaN(start.getTime())) return <>{label}{status}</>;
-    const seconds = Number.isSafeInteger(endMs) && endMs >= startMs && this.props.toolStatusMap?.[tu.id] !== 'in_progress'
-      ? Math.round((endMs - startMs) / 1000) : null;
+    const duration = Number.isSafeInteger(endMs) && endMs >= startMs && this.props.toolStatusMap?.[tu.id] !== 'in_progress'
+      ? formatShellDuration(endMs - startMs) : null;
     return <>
       <span className={styles.shellTime}>{formatHms(start)}</span>
       {label}{status}
-      {seconds != null && <span className={styles.shellTime}>{t('ui.minuteSecond', { m: Math.floor(seconds / 60), s: seconds % 60 })}</span>}
+      {duration && <span className={styles.shellTime}>{duration}</span>}
     </>;
   }
 
@@ -1171,6 +1178,17 @@ class ChatMessage extends React.Component {
     );
   }
 
+  _toggleShellRun(runKey, event) {
+    // In merged history the button moves between members and is remounted.
+    this._focusShellRun = event?.currentTarget?.matches(':focus') ? runKey : null;
+    this.setState(prev => {
+      const expandedShellRuns = new Set(prev.expandedShellRuns);
+      if (expandedShellRuns.has(runKey)) expandedShellRuns.delete(runKey);
+      else expandedShellRuns.add(runKey);
+      return { expandedShellRuns };
+    }, () => { this._focusShellRun = null; });
+  }
+
   // A live bubble owns one content array. A merged history bubble may
   // distribute the same run over many messages with separate result maps.
   _shellFolds(messages) {
@@ -1178,24 +1196,21 @@ class ChatMessage extends React.Component {
     const run = [];
     const flush = () => {
       if (run.length > 3) {
-        const first = run[0], count = run.length - 2;
+        const first = run[0], count = run.length - 1;
         const runKey = `${first._cxvTimeline?.startMs ?? ''}:${first.id}`;
         const expanded = this.state.expandedShellRuns?.has(runKey) || false;
         const title = `${t(expanded ? 'ui.collapse' : 'ui.expand')} ${count} shell_command`;
         const toggle = (
           <button key={`shell-fold-${first.id}`} type="button" className={styles.shellFold}
             aria-expanded={expanded} aria-label={title} title={title}
-            onClick={() => this.setState(prev => {
-              const expandedShellRuns = new Set(prev.expandedShellRuns);
-              if (expandedShellRuns.has(runKey)) expandedShellRuns.delete(runKey);
-              else expandedShellRuns.add(runKey);
-              return { expandedShellRuns };
-            })}>
+            ref={this._focusShellRun === runKey ? node => node?.focus({ preventScroll: true }) : null}
+            onClick={event => this._toggleShellRun(runKey, event)}>
             {expanded ? t('ui.collapse') : '...'}
           </button>
         );
-        folds.set(first, { toggle, hidden: !expanded });
-        if (!expanded) for (let i = 1; i < count; i++) folds.set(run[i], { hidden: true });
+        // In a merged run only the last member owns the latest command's result and timestamp.
+        if (!expanded) for (let i = 0; i < count; i++) folds.set(run[i], { hidden: true });
+        folds.set(expanded ? first : run[count], { toggle, expanded });
       }
       run.length = 0;
     };
@@ -1216,10 +1231,15 @@ class ChatMessage extends React.Component {
   }
 
   _appendTool(nodes, tu, tr, fold, isFirstPending) {
-    if (fold?.toggle) nodes.push(fold.toggle);
     if (fold?.hidden) return;
     const compact = !this.props.showFullToolContent && !isFullDisplayTool(tu.name) && !this._getToolPatchOperations(tu).length;
-    nodes.push(compact ? this._renderSimplifiedToolPill(tu, tr) : this.renderToolCall(tu));
+    const call = compact ? this._renderSimplifiedToolPill(tu, tr) : this.renderToolCall(tu);
+    if (fold?.toggle) {
+      nodes.push(<div key={fold.toggle.key} className={styles.shellFoldRow}>
+        {fold.toggle}{!fold.expanded && call}
+      </div>);
+    }
+    if (!fold || fold.expanded) nodes.push(call);
     if (isFirstPending && this.props.activeDangerousPrompt && this.props.cliMode) {
       nodes.push(this.renderDangerApproval(tu.id, this.props.activeDangerousPrompt));
     }
