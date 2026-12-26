@@ -51,3 +51,22 @@ test('waiting and streaming share a theme-aware ChatGPT logo with a static reduc
   for (const strand of strands) assert.equal(strand, poses[0]);
   assert.doesNotMatch(svg, /<script|<foreignObject|\shref=/i);
 });
+
+test('the inner tip of each loading strand meets its neighbour in every pose', () => {
+  const svg = readFileSync(new URL('../src/img/chatgpt-loading.svg', import.meta.url), 'utf8');
+  const poses = [...svg.matchAll(/d: path\("([^"]+)"\);\s*stroke-width: ([\d.]+)/g)];
+  assert.ok(poses.length > 1);
+  for (const [, d, width] of poses) {
+    const [x, y, x1, y1, x2, y2, x3, y3] = d.match(/[-.\d]+/g).map(Number);
+    // Rotate the tip by 60° and check that it lands inside the first curve's stroke.
+    const tipX = (x - Math.sqrt(3) * y) / 2;
+    const tipY = (Math.sqrt(3) * x + y) / 2;
+    let distance = Infinity;
+    for (let i = 0; i <= 32; i++) {
+      const t = i / 32, u = 1 - t;
+      const cubic = (a, b, c, d) => u ** 3 * a + 3 * u * u * t * b + 3 * u * t * t * c + t ** 3 * d;
+      distance = Math.min(distance, Math.hypot(cubic(x, x1, x2, x3) - tipX, cubic(y, y1, y2, y3) - tipY));
+    }
+    assert.ok(distance <= width / 2, `open inner ring at ${d}`);
+  }
+});
