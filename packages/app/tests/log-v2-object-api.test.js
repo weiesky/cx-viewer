@@ -221,6 +221,168 @@ function snapshotFixture(t, shardPrompts = 0) {
   return { logDir, file, append, rewrite, snapshot, page };
 }
 
+test('growing snapshots only reuse identical immutable records within a single authority', async t => {
+  const f = snapshotFixture(t);
+  const original = await readV2WireSnapshotAsync(f.logDir, f.file, { limit: 2 });
+  const [first] = (await f.snapshot({ readSnapshot: async () => original })).frames;
+  const oldValue = original.pageIndex.values[0];
+  const oldEntry = original.liveCheckpoint.entries[0];
+  const oldNode = original.liveCheckpoint.threads[0].nodes[0];
+  f.append(13);
+  await f.snapshot({ scope: ['local', 'sdk', 'sibling'] });
+  await f.snapshot({ readOnly: true });
+  await f.snapshot({ scope: null });
+  assert.equal(Object.isFrozen(oldValue), false);
+  const next = await f.snapshot();
+  assert.equal(next.frames[0].cursor.throughSeq, 13);
+  assert.ok(Object.isFrozen(oldValue.winner.descriptor.parts['root.meta']));
+  assert.ok(Object.isFrozen(oldEntry.parts));
+  assert.ok(Object.isFrozen(oldNode.append[0]));
+  assert.throws(() => { oldValue.winner.descriptor.seq = 1234; }, TypeError);
+  const page1 = await f.page(first);
+  const page2 = await f.page(next.frames[0]);
+  assert.deepEqual(page1.frames[1].winners.map(w => w.descriptor.seq), [6, 7, 8, 9, 10]);
+  assert.deepEqual(page2.frames[1].winners.map(w => w.descriptor.seq), [7, 8, 9, 10, 11]);
+  const changed = f.rewrite();
+  f.append(14);
+  const [afterEdit] = (await f.snapshot()).frames;
+  let last = await f.page(afterEdit);
+  while (last.frames[0].hasMore) last = await f.page(afterEdit, last.frames[0].pageToken);
+  assert.equal(last.frames[1].winners[0].descriptor.eventId, changed);
+  assert.equal((await f.page(first, page1.frames[0].pageToken)).status, 409);
+});
+
+test('coincident snapshots share only a matching read, not handles, page tokens or object access', async t => {
+  const f = snapshotFixture(t);
+  let calls = 0;
+  const readSnapshot = (...args) => { calls++; return readV2WireSnapshotAsync(...args); };
+  const batch = overrides => Promise.all(overrides.map(opts => f.snapshot({ readSnapshot, ...opts })));
+  const results = await batch([{}, {}, {}, {}]);
+  assert.equal(calls, 1);
+  const starts = results.map(r => r.frames[0]);
+  assert.equal(new Set(starts.map(s => s.objectHandle)).size, 4);
+  for (const r of results) assert.deepEqual(r.frames.slice(1), results[0].frames.slice(1));
+  const [a, b] = starts;
+  const first = await f.page(a);
+  const hash = first.frames[1].winners[0].descriptor.parts['root.meta'].hash;
+  const hydrate = s => resolveV2ObjectBatch(f.logDir, { handle: s.objectHandle, archive: s.archive, hashes: [hash] });
+  assert.equal(hydrate(a).length, 1);
+  assert.throws(() => hydrate(b), { code: 'ACCESS_DENIED' });
+  const token = first.frames[0].pageToken;
+  const other = await f.page(b, token);
+  assert.notEqual(other.frames[0].pageToken, token);
+  assert.deepEqual(other.frames[1], first.frames[1]);
+  assert.equal((await f.page(a, 'wrong')).body, first.body);
+  await batch([{}, { scope: ['local', 'sdk', 'other'] }, { limit: 3 }, { readOnly: true }, { scope: null }, { scope: null }]);
+  assert.equal(calls, 7);
+  const conditional = await batch([{ knownCursor: { ...a.cursor, windowCount: 2 } }, {}]);
+  assert.equal(calls, 8);
+  assert.equal(conditional[0].frames[0].notModified, true);
+  assert.equal(conditional[1].frames[1].winners.length, 2);
+});
+
+test('changing the sampled boundary before the worker opens forces a private read for the follower', async t => {
+  const f = snapshotFixture(t);
+  let release;
+  const barrier = new Promise(resolve => { release = resolve; });
+  let calls = 0;
+  const readSnapshot = async (...args) => {
+    calls++;
+    await barrier;
+    return readV2WireSnapshotAsync(...args);
+  };
+  const pair = [f.snapshot({ readSnapshot }), f.snapshot({ readSnapshot })];
+  assert.equal(calls, 1);
+  f.append(13);
+  const newer = f.snapshot({ readSnapshot });
+  assert.equal(calls, 2, 'a changed file cannot join the preceding task');
+  release();
+  for (const r of await Promise.all([...pair, newer])) {
+    assert.equal(r.frames[0].cursor.throughSeq, 13);
+    assert.deepEqual(r.frames[1].winners.map(w => w.descriptor.seq), [12, 13]);
+  }
+  assert.equal(calls, 3);
+});
+
+test('a shard publication during a shared read retires the result for both callers', async t => {
+  const f = snapshotFixture(t, 12);
+  let reads = 0;
+  const readSnapshot = async (...args) => {
+    const snapshot = await readV2WireSnapshotAsync(...args);
+    if (++reads === 1) f.append(13);
+    return snapshot;
+  };
+  const results = await Promise.all([f.snapshot({ readSnapshot }), f.snapshot({ readSnapshot })]);
+  assert.equal(reads, 2);
+  for (const response of results) {
+    assert.equal(response.frames[0].shard.part, 1);
+    assert.equal(response.frames[0].cursor.throughSeq, 13);
+  }
+});
+
+test('a slow response cannot hold the other snapshot or cache a completed task', async t => {
+  const f = snapshotFixture(t);
+  let reads = 0;
+  const readSnapshot = (...args) => { reads++; return readV2WireSnapshotAsync(...args); };
+  const slow = mockResponse();
+  const write = slow.write;
+  slow.write = chunk => { write(chunk); return false; };
+  const blocked = serveLogV2Snapshot(new EventEmitter(), slow, {
+    logDir: f.logDir, file: f.file, limit: 2, scope: ['local', 'sdk', 'fixture'], readSnapshot,
+  });
+  const other = await f.snapshot({ readSnapshot });
+  assert.equal(other.status, 200);
+  assert.equal(reads, 1);
+  assert.equal(slow.writableEnded, undefined);
+  const later = await f.snapshot({ readSnapshot });
+  assert.equal(reads, 2);
+  assert.notEqual(later.frames[0].objectHandle, other.frames[0].objectHandle);
+  slow.write = write;
+  slow.emit('drain');
+  await blocked;
+  assert.equal(slow.writableEnded, true);
+});
+
+test('only the last disconnect cancels the shared worker and a failed read leaves no reusable promise', async t => {
+  const f = snapshotFixture(t);
+  const signals = [];
+  let release;
+  const barrier = new Promise(resolve => { release = resolve; });
+  const readSnapshot = async (dir, file, options, signal) => {
+    signals.push(signal);
+    await barrier;
+    return readV2WireSnapshotAsync(dir, file, options, signal);
+  };
+  const request = res => serveLogV2Snapshot(new EventEmitter(), res, {
+    logDir: f.logDir, file: f.file, scope: ['local', 'sdk', 'fixture'], readSnapshot,
+  });
+  const cancel = res => { res.destroyed = true; res.emit('close'); };
+  const a = mockResponse(), b = mockResponse();
+  const both = Promise.all([request(a), request(b)]);
+  cancel(a);
+  assert.equal(signals.length, 1);
+  assert.equal(signals[0].aborted, false);
+  release();
+  await both;
+  assert.equal(a.status, 0);
+  assert.equal(b.status, 200);
+  const c = mockResponse(), d = mockResponse();
+  const abandoned = Promise.all([request(c), request(d)]);
+  cancel(c);
+  cancel(d);
+  assert.equal(signals[1].aborted, true);
+  const replacement = mockResponse();
+  await Promise.all([abandoned, request(replacement)]);
+  assert.equal(replacement.status, 200);
+  assert.equal(signals.length, 3);
+  let failures = 0;
+  const fail = async () => { failures++; throw Object.assign(new Error('transient'), { code: 'EBUSY' }); };
+  const failed = await Promise.all([f.snapshot({ readSnapshot: fail }), f.snapshot({ readSnapshot: fail })]);
+  assert.deepEqual(failed.map(r => r.status), [500, 500]);
+  assert.equal(failures, 1);
+  assert.equal((await f.snapshot()).status, 200);
+});
+
 test('abandoned snapshot reads cannot evict another tab or accept a stale recovery', async t => {
   const f = snapshotFixture(t);
   const snap = readV2WireSnapshot(f.logDir, f.file, { limit: 2 });

@@ -11,7 +11,7 @@ import { materializeWireDescriptor, restoreWireArchiveState } from '../lib/log-v
 import { readContentObjectSync } from '../lib/log-v2/storage.js';
 import { inspectSessionArchive } from '../lib/log-v2/inspect.js';
 import { validateSessionManifest } from '../lib/log-v2/schema.js';
-import { activeTimelinePath, publishTimelineShard, readShardBaseline, readShardLayout, scanSessionTimelineSync } from '../lib/log-v2/shards.js';
+import { activeTimelinePath, publishTimelineShard, readShardBaseline, readShardLayout, restoreShardBaseline, scanSessionTimelineSync } from '../lib/log-v2/shards.js';
 
 function fixture(t) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'cxv-shards-')));
@@ -25,6 +25,27 @@ function fixture(t) {
   const snapshot = readV2WireSnapshot(root, file, { includeRevisionState: true });
   return { root, writer, file, checkpoint: snapshot.checkpoint };
 }
+
+test('each shard replay receives the validated state without inheriting earlier mutations', t => {
+  const { writer, checkpoint } = fixture(t);
+  const dir = writer.sessionDir;
+  publishTimelineShard(dir, checkpoint, 1, { durable: false });
+  const layout = readShardLayout(dir);
+  assert.deepEqual(restoreShardBaseline(dir, 0, layout), { baseline: null, state: null });
+  const { baseline, state } = restoreShardBaseline(dir, 1, layout);
+  assert.deepEqual(state, restoreWireArchiveState(baseline.checkpoint));
+  state.threads.clear();
+  state.entries.clear();
+  const second = restoreShardBaseline(dir, 1, layout);
+  assert.equal(second.state.threads.size, 1);
+  assert.equal(second.state.entries.size, 1);
+  assert.deepEqual(second.baseline, readShardBaseline(dir, 1));
+  const path = join(dir, 'parts', '1', 'baseline.json');
+  const bytes = readFileSync(path);
+  bytes[0] ^= 1;
+  writeFileSync(path, bytes);
+  assert.throws(() => restoreShardBaseline(dir, 1, layout), /checksum/i);
+});
 
 test('shard publication preserves original bytes and uses one manifest commit point', t => {
   const { writer, checkpoint } = fixture(t);

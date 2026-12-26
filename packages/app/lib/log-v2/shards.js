@@ -66,7 +66,13 @@ export function partForSequence(cuts, seq) {
 }
 
 export function readShardBaseline(sessionDir, part, layout = readShardLayout(sessionDir)) {
-  if (part === 0) return null;
+  return restoreShardBaseline(sessionDir, part, layout).baseline;
+}
+
+// Validation already reconstructs the revision maps. Give this caller its
+// own mutable state for replay, without caching it across reads or writers.
+export function restoreShardBaseline(sessionDir, part, layout) {
+  if (part === 0) return { baseline: null, state: null };
   if (part > layout.activePart) fail('V2 shard is not published');
   const cut = layout.cuts[part - 1];
   const value = readJsonReferenceSync(safePath(timelinePartDir(sessionDir, part), 'baseline.json'), cut.baselineRef, { rootDir: sessionDir });
@@ -75,12 +81,12 @@ export function readShardBaseline(sessionDir, part, layout = readShardLayout(ses
       || value.checkpoint?.archive?.sessionId !== layout.manifest.sessionId
       || value.checkpoint.throughSeq !== cut.throughSeq || value.checkpoint.timelineBytes !== 0
       || value.checkpoint.winners?.length !== 0) fail('V2 shard baseline identity mismatch');
-  restoreWireArchiveState(value.checkpoint); // Validate revision chains and every reference shape.
+  const state = restoreWireArchiveState(value.checkpoint); // Validate revision chains and every reference shape.
   for (const [token, sizes] of Object.entries(value.threadBounds || {})) {
     if (!/^t_[a-f0-9]{64}$/.test(token)
         || ['entries.jsonl', 'input.jsonl'].some(name => !Number.isSafeInteger(sizes[name]) || sizes[name] < 0)) fail('Invalid V2 shard thread watermark');
   }
-  return value;
+  return { baseline: value, state };
 }
 
 /** Whole-history consumers (export/inspection/summary repair), never cold UI. */

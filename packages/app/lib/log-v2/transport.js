@@ -1,8 +1,8 @@
 import { closeSync, existsSync, openSync, readFileSync, readSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { applyWireCommit, checkpointWireArchiveState, createWireArchiveState, restoreWireArchiveState } from "@cxv/core/log-v2/reducer";
-import { partForSequence, readShardBaseline, readShardLayout, timelinePartDir } from './shards.js';
+import { applyWireCommit, checkpointWireArchiveState, createWireArchiveState } from "@cxv/core/log-v2/reducer";
+import { partForSequence, restoreShardBaseline, readShardLayout, timelinePartDir } from './shards.js';
 import { validateRequestSummary } from "@cxv/core/log-v2/request-summary";
 import { validateTimelineRecord } from './schema.js';
 import { readContentObjectSync, readJsonReferenceSync, scanJsonlRangeSync, scanJsonlSync } from './storage.js';
@@ -117,8 +117,8 @@ function loadRequestSummaries(sessionDir, wantedSeqs = null) {
   return summaries;
 }
 
-function requestSummaryLocator(sessionDir, seq) {
-  const part = partForSequence(readShardLayout(sessionDir).cuts, seq);
+function requestSummaryLocator(sessionDir, cuts, seq) {
+  const part = partForSequence(cuts, seq);
   const locator = summaryIndexes.get(join(timelinePartDir(sessionDir, part), 'request-summaries.jsonl'))?.locators.get(seq);
   return locator ? Object.freeze({ offset: locator.offset, length: locator.length, ...(part ? { part } : {}) }) : null;
 }
@@ -390,8 +390,8 @@ export function readV2WireSnapshot(logDir, file, {
 function buildSnapshot(source, { limit, throughSeq, includeRevisionState, deferSummaries, expectedCursor, pendingCheck }) {
   const { sessionDir, logDir, file, layout, archive, part } = source;
   startTimeline(source);
-  const baseline = readShardBaseline(sessionDir, part, layout);
-  const state = baseline ? restoreWireArchiveState(baseline.checkpoint) : createWireArchiveState(archive);
+  const { baseline, state: restored } = restoreShardBaseline(sessionDir, part, layout);
+  const state = restored ?? createWireArchiveState(archive);
   if (!sameWireArchive(state.archive, archive)) throw new Error('V2 shard archive generation mismatch');
   let expectedSeq = state.throughSeq + 1;
 
@@ -467,7 +467,7 @@ function buildSnapshot(source, { limit, throughSeq, includeRevisionState, deferS
     shard,
     values: Object.freeze(fullCheckpoint.winners.map(winner => Object.freeze({
       winner,
-      summaryLocator: requestSummaryLocator(sessionDir, winner.descriptor.seq),
+      summaryLocator: requestSummaryLocator(sessionDir, layout.cuts, winner.descriptor.seq),
     }))),
   });
   const liveCheckpoint = includeRevisionState
@@ -613,8 +613,7 @@ export function readV2WireCommitsAfter(logDir, file, {
   }
   const pending = [];
   const layout = readShardLayout(sessionDir, manifest);
-  const baseline = readShardBaseline(sessionDir, layout.activePart, layout);
-  const state = baseline ? restoreWireArchiveState(baseline.checkpoint) : createWireArchiveState(archive);
+  const state = restoreShardBaseline(sessionDir, layout.activePart, layout).state ?? createWireArchiveState(archive);
   if (afterSeq < state.throughSeq) throw Object.assign(new Error('V2 replay cursor precedes the active shard'), { code: 'CXV_LOG_V2_WIRE_RESET_REQUIRED' });
   let expectedSeq = state.throughSeq + 1;
   const scan = scanJsonlSync(timelinePath, ({ value, offset, length }) => {

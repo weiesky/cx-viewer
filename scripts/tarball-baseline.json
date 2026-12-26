@@ -798,6 +798,7 @@
   "server/lib/delta-reconstructor.js",
   "server/lib/error-report.js",
   "server/lib/log-v2-routes.js",
+  "server/lib/log-v2-snapshots.js",
   "server/lib/pty-chat-queue.js",
   "server/lib/tools-xml-formatter.js",
   "server/lib/ultra-agents-api.js",

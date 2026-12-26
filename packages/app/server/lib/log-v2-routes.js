@@ -13,6 +13,7 @@ import {
   sameWireArchive,
 } from "@cxv/core/log-v2/wire-schema";
 import { watchV2Timeline } from '../../lib/log-v2/timeline-watcher.js';
+import { readWindow, reuseSnapshotRecords } from './log-v2-snapshots.js';
 
 const OBJECT_HANDLE_TTL_MS = 30 * 60 * 1000;
 const MAX_OBJECT_HANDLES = 64;
@@ -156,23 +157,39 @@ export function getV2ObjectHandleStats() {
   return { handles: objectHandles.size, indexes: frozenPageIndexes.size };
 }
 
-function sharedFrozenSnapshotState(snapshot, file, readOnly, scope) {
+function snapshotGroup(snapshot, file, readOnly, scope) {
   const index = snapshot.pageIndex;
   const cursor = snapshot.end.cursor;
   // Only the HTTP server can establish the instance and authority. A caller
   // without that context keeps its own index, even for an identical cursor.
   if (!scope || !index?.cutsHash || !index.sessionDir || !index.logDir || index.file !== file
-      || !Number.isSafeInteger(index.part) || !cursor.fileId || !cursor.fileVersion || !cursor.tailHash) return snapshot;
-  const key = JSON.stringify([scope, readOnly, index.logDir, index.sessionDir, file, index.part, index.cutsHash,
-    cursor.archive.projectId, cursor.archive.sessionId, cursor.archive.generation,
-    cursor.throughSeq, cursor.timelineBytes, cursor.fileId, cursor.fileVersion, cursor.tailHash]);
+      || !Number.isSafeInteger(index.part) || !cursor.fileId || !cursor.fileVersion || !cursor.tailHash) return null;
+  return JSON.stringify([scope, readOnly, index.logDir, index.sessionDir, file, index.part, index.cutsHash,
+    cursor.archive.projectId, cursor.archive.sessionId, cursor.archive.generation, cursor.fileId]);
+}
+
+function compactWindow(snapshot, file, readOnly, scope, signal) {
+  const group = snapshotGroup(snapshot, file, readOnly, scope);
+  if (!group) return snapshot;
+  // A newer snapshot must keep its own cursor, order, locators and bindings.
+  // Matching the group only selects a candidate for value-by-value comparison.
+  const previous = [...frozenPageIndexes.values()].reverse().find(item => item.group === group);
+  if (!previous || previous.state.pageIndex.cursor.throughSeq >= snapshot.end.cursor.throughSeq) return snapshot;
+  return reuseSnapshotRecords(snapshot, previous.state, signal);
+}
+
+function sharedFrozenSnapshotState(snapshot, file, readOnly, scope) {
+  const group = snapshotGroup(snapshot, file, readOnly, scope);
+  if (!group) return snapshot;
+  const cursor = snapshot.end.cursor;
+  const key = JSON.stringify([group, cursor.throughSeq, cursor.timelineBytes, cursor.fileVersion, cursor.tailHash]);
   const existing = frozenPageIndexes.get(key);
   if (existing) {
     existing.lastAccessAt = Date.now();
     return existing.state;
   }
   const state = Object.freeze({ pageIndex: snapshot.pageIndex, liveCheckpoint: readOnly ? null : snapshot.liveCheckpoint });
-  frozenPageIndexes.set(key, { state, lastAccessAt: Date.now() });
+  frozenPageIndexes.set(key, { group, state, lastAccessAt: Date.now() });
   while (frozenPageIndexes.size > MAX_FROZEN_PAGE_INDEXES) {
     const oldest = [...frozenPageIndexes].sort((left, right) => left[1].lastAccessAt - right[1].lastAccessAt)[0];
     frozenPageIndexes.delete(oldest[0]);
@@ -468,7 +485,7 @@ export async function serveLogV2Snapshot(req, res, {
     const readChecked = async target => {
       for (let attempt = 0; ; attempt++) {
         try {
-          const result = await readSnapshot(logDir, target, { limit });
+          const result = await readWindow(readSnapshot, res, { logDir, file: target, limit, readOnly, scope }, compactWindow);
           if (!disconnected() && result.pageIndex) {
             await verifyV2WireCursorFile(logDir, target, result.end.cursor, SNAPSHOT_CHANGED);
           }

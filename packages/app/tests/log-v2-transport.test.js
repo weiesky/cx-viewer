@@ -623,6 +623,36 @@ test('wire transport rebuilds correctness-critical summaries from canonical meta
   }
 });
 
+test('one snapshot reads a bounded number of manifests and tolerates replaced summary locators', async t => {
+  const { root, file, timeline, append } = activeWireFixture(t);
+  for (let i = 1; i <= 12; i++) append(i);
+  const expected = readV2WireSnapshot(root, file);
+  const read = fs.readFileSync;
+  let manifests = 0;
+  let snapshot;
+  try {
+    fs.readFileSync = (path, ...args) => {
+      if (typeof path === 'string' && path.endsWith('manifest.json')) manifests++;
+      return read(path, ...args);
+    };
+    syncBuiltinESMExports();
+    snapshot = readV2WireSnapshot(root, file, { limit: 2 });
+  } finally {
+    fs.readFileSync = read;
+    syncBuiltinESMExports();
+  }
+  assert.ok(manifests < 6, 'layout must not be re-opened once per winner: ' + manifests);
+  assert.deepEqual(snapshot.summaries, expected.summaries.slice(-2));
+  const page = readV2WirePageFromIndex(snapshot.pageIndex, {
+    cursor: snapshot.end.cursor, beforeSeq: 11, limit: 10, deferSummaries: true,
+  });
+  const path = join(dirname(timeline), 'request-summaries.jsonl');
+  writeFileSync(path + '.new', '{broken}\n' + readFileSync(path));
+  fs.renameSync(path + '.new', path);
+  const summaries = await readV2WireSummariesAsync(root, file, page.summaryWinners);
+  assert.deepEqual(summaries, expected.summaries.slice(0, 10));
+});
+
 test('wire snapshot rebuilds summaries only for the selected window and pages older summaries lazily', () => {
   const root = mkdtempSync(join(tmpdir(), 'cxv-v2-wire-selected-summary-'));
   try {
