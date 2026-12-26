@@ -1,0 +1,31 @@
+.changeset/chat-shell-command-display.md
+  s_1f125d15f4c8ae::t_d316daf7e32ffa 1-5
+apps/web/src/components/chat/ChatMessage.module.css
+  s_1f125d15f4c8ae::t_d316daf7e32ffa 439-440,442-452,454
+  s_1f125d15f4c8ae::t_5731fffeeb22b6 441
+apps/web/src/i18n.js
+  s_1f125d15f4c8ae::t_d316daf7e32ffa 7366-7385,7406-7425
+apps/web/src/components/chat/ChatMessage.jsx
+  s_1f125d15f4c8ae::t_d316daf7e32ffa 48-54,336-337,341,1199,1211-1213,1236-1242
+  s_1f125d15f4c8ae::t_8ef1b9f80126c2 1181-1191,1206-1207
+apps/web/tests/sdk-workspace-tabs.test.js
+  s_1f125d15f4c8ae::t_e096abc2e3a43f 1337-1357,1366,1379,1398-1400,1416
+  s_1f125d15f4c8ae::t_8a47e5d259c187 1295,1304-1312,1315-1318,1320,1322-1324,1326-1329,1331-1334,1376-1378,1380,1401-1413,1415
+  s_1f125d15f4c8ae::t_8967e592f927ea 1335-1336
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "fe2e14047f3d70c80c32b205d3bea8da4edcf695",
+  "prompts": {},
+  "sessions": {
+    "s_1f125d15f4c8ae": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b0b1-206d-7c52-bef1-3e192a78c086",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  }
+}
