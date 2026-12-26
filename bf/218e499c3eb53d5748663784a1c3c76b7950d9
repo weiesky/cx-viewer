@@ -1,0 +1,66 @@
+apps/web/src/components/chat/ChatMessage.module.css
+  s_1f125d15f4c8ae::t_cd9d99132a5008 378,389-394,396,400-405,407-409,421-426,444-445
+  s_1f125d15f4c8ae::t_6e22c86a4fdc96 379-388,395,397-399,406,410-420,427-443
+.changeset/chat-live-turn-progress.md
+  s_1f125d15f4c8ae::t_8dceaf7182acbb 1-5
+apps/web/src/components/chat/ChatMessage.jsx
+  s_1f125d15f4c8ae::t_c0b064cc1f2f21 55-82,1144-1146,1149,1155,1160-1165,1529
+  s_1f125d15f4c8ae::t_4da6dd39769e44 1127-1131,1142-1143,1147-1148,1150-1154,1156-1159,1166-1181,1183,1254,1289,1296-1297
+apps/web/tests/sdk-workspace-tabs.test.js
+  s_1f125d15f4c8ae::t_04b5c953b9dc6c 1293-1294,1316-1317,1379-1405
+  s_1f125d15f4c8ae::t_80974ca8813b31 1297-1315,1318-1378
+  s_1f125d15f4c8ae::t_d08f2053c19812 1295-1296
+apps/web/src/components/chat/ChatView.jsx
+  s_1f125d15f4c8ae::t_3ab1f7b749c0f8 4992-4993,4996,5013,5022
+  s_1f125d15f4c8ae::t_edd93cbb61ab1e 1208-1209,4974-4975
+apps/web/src/i18n.js
+  s_1f125d15f4c8ae::t_11dab7d62b11a4 8537-8556
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "bf218e499c3eb53d5748663784a1c3c76b7950d9",
+  "prompts": {},
+  "sessions": {
+    "s_1f125d15f4c8ae": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b0b1-206d-7c52-bef1-3e192a78c086",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_01ef3c6866fb8b": 20,
+    "t_04b5c953b9dc6c": 18,
+    "t_0ab511cdf33b60": 20,
+    "t_0ba0ad4ac1beae": 20,
+    "t_1088025b6d9a77": 20,
+    "t_11dab7d62b11a4": 18,
+    "t_191e852400e6c5": 20,
+    "t_211a82bf26d850": 20,
+    "t_3ab1f7b749c0f8": 18,
+    "t_45b5acdcad4507": 20,
+    "t_4da6dd39769e44": 18,
+    "t_64fc7b8b796833": 20,
+    "t_6e22c86a4fdc96": 18,
+    "t_80974ca8813b31": 18,
+    "t_84b7c889c7e208": 20,
+    "t_8dceaf7182acbb": 18,
+    "t_8f8505e6fa87a8": 20,
+    "t_a70184fa0cfb9e": 20,
+    "t_b976aa0ba6c791": 20,
+    "t_bd82f1184ed3bb": 20,
+    "t_c0b064cc1f2f21": 18,
+    "t_c4f77391303e83": 20,
+    "t_cba2c1b08ecad8": 20,
+    "t_cd9d99132a5008": 18,
+    "t_dfb0d71ef5270b": 20,
+    "t_e59dd9f98c27d8": 20,
+    "t_edd93cbb61ab1e": 18,
+    "t_f5f374f2af54d4": 20,
+    "t_f999410cd13169": 20,
+    "t_fd877068feddda": 20
+  }
+}
