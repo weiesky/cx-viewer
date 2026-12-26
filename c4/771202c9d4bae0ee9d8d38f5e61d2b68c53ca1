@@ -1,0 +1,26 @@
+packages/app/tests/log-v2-write-queue.test.js
+  s_1f125d15f4c8ae::t_8f62a225bd4f74 120,140,176
+packages/app/lib/log-v2/write-queue.js
+  s_1f125d15f4c8ae::t_8f62a225bd4f74 119,130,132-135,140-142,144-146,148,154
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "c4771202c9d4bae0ee9d8d38f5e61d2b68c53ca1",
+  "prompts": {},
+  "sessions": {
+    "s_1f125d15f4c8ae": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b0b1-206d-7c52-bef1-3e192a78c086",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_8f62a225bd4f74": 14,
+    "t_ba06f121e5ced2": 14,
+    "t_cca0ff5a650208": 14
+  }
+}
