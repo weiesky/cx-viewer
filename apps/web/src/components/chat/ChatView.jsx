@@ -3,7 +3,7 @@ import ReactDOM from 'react-dom';
 import { htmlToMarkdown } from '../../utils/markdownCopy';
 import { selectionInSingleAssistantQuoteRegion, selectionInSingleAssistantMarkdown, selectionPopupPosition, buildQuotePrefix, isSlashCommandText, truncateQuote } from './selectionQuote';
 import { Empty, Typography, Divider, Spin, Popover, Modal, Button, message } from 'antd';
-import ChatMessage from './ChatMessage';
+import ChatMessage, { ChatLoading } from './ChatMessage';
 import QueueEditModal from './QueueEditModal';
 import { parseQueuedPromptForEdit, buildEditedQueueText, QUEUE_EDIT_MAX_LEN, summarizeQueuedPromptForDisplay } from '../../utils/queueEditDraft';
 import ActiveAgentsBar from './ActiveAgentsBar';
@@ -5093,9 +5093,9 @@ class ChatView extends React.Component {
     // 乐观停止：点「停止」后立即按非运行态渲染（按钮 + 页内指示器），无需等 AppBase 的 SSE+2s。
     const uiStreaming = this.props.isStreaming && !this.state.stopOptimistic;
     const spinnerNode = uiStreaming ? (
-      <div
+      <ChatLoading
         className={`${styles.streamingSpinnerWrap}${streamingLiveItem ? ' ' + styles.streamingSpinnerHidden : ''}`}
-        dangerouslySetInnerHTML={{ __html: chatGptLoadingSvg }}
+        svg={chatGptLoadingSvg}
       />
     ) : null;
 

@@ -31,7 +31,7 @@ test('waiting and streaming share a theme-aware ChatGPT logo with a static reduc
   assert.doesNotMatch(view, /codex\/(orbiting|shimmer)\.svg/);
   for (const name of ['OpenAI', 'Codex']) {
     const provider = helpers.split(`name: '${name}',`)[1].split('\n  },')[0];
-    assert.match(provider, /svgAnimated: chatGptLoadingSvg/);
+    assert.match(provider, /svgAnimated: chatGptAvatarSvg/);
   }
   assert.match(svg, /stroke="currentColor"/);
   assert.doesNotMatch(svg, /opacity|rgba\(/i);
@@ -40,9 +40,10 @@ test('waiting and streaming share a theme-aware ChatGPT logo with a static reduc
   assert.match(spinnerRules, /visibility:\s*hidden/);
   assert.doesNotMatch(spinnerRules, /opacity/);
   assert.match(svg, /@media \(prefers-reduced-motion: no-preference\)[\s\S]*?animation:/);
-  const strands = [...svg.matchAll(/<path [^>]*\bd="([^"]+)"/g)].map(match => match[1]);
+  const knot = svg.match(/<g class="cxv-knot">([\s\S]*?)<\/g>/)[1];
+  const strands = [...knot.matchAll(/<path [^>]*\bd="([^"]+)"/g)].map(match => match[1]);
   assert.equal(strands.length, 6);
-  const poses = [...svg.matchAll(/d: path\("([^"]+)"\)/g)].map(match => match[1]);
+  const poses = [...svg.matchAll(/d: path\("([^"]+)"\);/g)].map(match => match[1]);
   assert.ok(new Set(poses).size > 1, 'the knot changes shape');
   // CSS can only interpolate matching path commands. The first pose also
   // provides the static logo when motion or CSS path animation is unavailable.
@@ -52,21 +53,71 @@ test('waiting and streaming share a theme-aware ChatGPT logo with a static reduc
   assert.doesNotMatch(svg, /<script|<foreignObject|\shref=/i);
 });
 
-test('the inner tip of each loading strand meets its neighbour in every pose', () => {
+test('a standard GPT weave precedes every eye and both passes return to the logo', () => {
   const svg = readFileSync(new URL('../src/img/chatgpt-loading.svg', import.meta.url), 'utf8');
-  const poses = [...svg.matchAll(/d: path\("([^"]+)"\);\s*stroke-width: ([\d.]+)/g)];
+  const pairMs = Number(svg.match(/--cxv-pair: ([\d.]+)s/)[1]) * 1000;
+  assert.match(svg, /animation: cxv-weave var\(--cxv-pair\)/);
+  assert.match(svg, /animation: cxv-bloom var\(--cxv-pair\)/);
+  assert.match(svg, /animation: cxv-iris calc\(5 \* var\(--cxv-pair\)\)/);
+  assert.match(svg, /animation-delay: calc\(var\(--cxv-slot\) \* var\(--cxv-pair\) \+ 2\.9s\)/);
+  const logoStops = svg.match(/@keyframes cxv-bloom\s*\{\s*([\d.,% ]+)\{/)[1].split(',').map(parseFloat);
+  assert.deepEqual(logoStops.map(p => Math.round(p * pairMs / 100)), [0, 2610, 2958, 6264, 6322]);
+  const weaveEnd = Number(svg.match(/([\d.]+)% \{ transform: rotate\(60deg\); \}/)[1]);
+  assert.equal(Math.round(weaveEnd * pairMs / 100), 2900);
+  assert.match(svg, /100% \{ transform: rotate\(0deg\); \}/);
+  const eyes = [...svg.matchAll(/class="cxv-eye cxv-(\w+)" transform="scale\(0\)" style="--cxv-slot: (\d+)"/g)];
+  assert.deepEqual(eyes.map(m => m[1]), ['tomoe', 'itachi', 'star', 'ripples', 'koto']);
+  eyes.forEach((m, i) => assert.equal(Number(m[2]), i));
+  assert.equal(svg.match(/rotate\(\d+\) translate\(0 -3\.35\)/g).length, 3);
+  assert.equal(svg.match(/rotate\(\d+\) translate\(0 -6\.6\)/g).length, 3);
+});
+
+test('each eye takes 1566ms to turn once at full size and keeps both 928ms transitions', () => {
+  const svg = readFileSync(new URL('../src/img/chatgpt-loading.svg', import.meta.url), 'utf8');
+  const pairMs = Number(svg.match(/--cxv-pair: ([\d.]+)s/)[1]) * 1000;
+  const iris = svg.split('@keyframes cxv-iris')[1];
+  const [start, end] = [...iris.matchAll(/([\d.]+)% \{ transform: rotate\(-?\d+deg\) scale\(1\)/g)]
+    .map(m => Math.round(Number(m[1]) * 5 * pairMs / 100));
+  assert.deepEqual([start, end - start, pairMs - 2900 - end], [928, 1566, 928]);
+  const poses = [...iris.matchAll(/rotate\((-?\d+)deg\) scale\(([\d.]+)\)/g)];
+  assert.deepEqual(poses.map(m => Number(m[2])), [0, .36, 1, 1, .36, 0]);
+  assert.deepEqual(poses.map(m => Number(m[1])), [0, 0, 0, -360, -360, -360]);
+});
+
+test('both strand ends stay on their neighbours throughout each morph', () => {
+  const svg = readFileSync(new URL('../src/img/chatgpt-loading.svg', import.meta.url), 'utf8');
+  const knot = svg.match(/<g class="cxv-knot">([\s\S]*?)<\/g>/)[1];
+  assert.doesNotMatch(knot, /animation-delay/);
+  const poses = [...svg.matchAll(/d: path\("([^"]+)"\);/g)];
   assert.ok(poses.length > 1);
-  for (const [, d, width] of poses) {
-    const [x, y, x1, y1, x2, y2, x3, y3] = d.match(/[-.\d]+/g).map(Number);
-    // Rotate the tip by 60° and check that it lands inside the first curve's stroke.
-    const tipX = (x - Math.sqrt(3) * y) / 2;
-    const tipY = (Math.sqrt(3) * x + y) / 2;
-    let distance = Infinity;
-    for (let i = 0; i <= 32; i++) {
-      const t = i / 32, u = 1 - t;
-      const cubic = (a, b, c, d) => u ** 3 * a + 3 * u * u * t * b + 3 * u * t * t * c + t ** 3 * d;
-      distance = Math.min(distance, Math.hypot(cubic(x, x1, x2, x3) - tipX, cubic(y, y1, y2, y3) - tipY));
+  // Rotation commutes with linear interpolation, so these two joins hold
+  // between keyframes as long as all six strands use the same clock.
+  for (const [, d] of poses) {
+    const p = d.match(/[-.\d]+/g).map(Number);
+    for (const [from, to] of [[0, 6], [24, 36]]) {
+      const x = (p[from] - Math.sqrt(3) * p[from + 1]) / 2;
+      const y = (Math.sqrt(3) * p[from] + p[from + 1]) / 2;
+      assert.ok(Math.hypot(x - p[to], y - p[to + 1]) < .001, 'misaligned join at ' + d);
     }
-    assert.ok(distance <= width / 2, `open inner ring at ${d}`);
   }
+});
+
+test('the hexagon rounds before each eye opens and stays round until it closes', () => {
+  const svg = readFileSync(new URL('../src/img/chatgpt-loading.svg', import.meta.url), 'utf8');
+  const [, stops, arc] = svg.match(/([\d.,%\s]+)\{\s*d: path\("(M0 4\.45 C[^C]+)C/);
+  const [x, y, x1, y1, x2, y2, x3, y3] = arc.match(/[-.\d]+/g).map(Number);
+  for (let i = 0; i <= 16; i++) {
+    const t = i / 16, u = 1 - t;
+    const cubic = (a, b, c, d) => u ** 3 * a + 3 * u * u * t * b + 3 * u * t * t * c + t ** 3 * d;
+    const radius = Math.hypot(cubic(x, x1, x2, x3), cubic(y, y1, y2, y3));
+    assert.ok(Math.abs(radius - y) < .001);
+  }
+  const [a, b, c, d] = stops.split(',').map(parseFloat);
+  const [, open, close] = svg.match(/@keyframes cxv-iris\s*\{\s*0%, ([\d.]+)%[\s\S]*?([\d.]+)%, 100%/);
+  // Eye percentages span five pairs and start after the 2.9s GPT weave.
+  const offset = 100 * 2.9 / Number(svg.match(/--cxv-pair: ([\d.]+)s/)[1]);
+  const start = offset + 5 * Number(open);
+  const end = offset + 5 * Number(close);
+  assert.ok(a < start && start < b);
+  assert.ok(c < end && end < d);
 });
