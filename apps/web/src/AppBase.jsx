@@ -139,7 +139,6 @@ class AppBase extends React.Component {
       localLogsLoading: false,
       showAll: false,
       lang: getLang(),
-      userProfile: null,    // { name, avatar }
       projectName: workspace?.target.projectName || '',
       // codex 自己存的项目偏好 model（~/.codex.json projects[cwd].lastModelUsage 推断），
       // 用作 AppHeader 血条 calibration 'auto' 启动期的回落 hint（避 haiku init ping 误判 200K）。
@@ -960,12 +959,6 @@ class AppBase extends React.Component {
     // setLang / setCodexConfigDir 已由 Provider 处理,这里不再重复。
     // initSSE 仍可读 this._prefsReady(getter 代理到 context),resume_prompt 行为不变。
     this.context._prefsReady.then(data => this._hydratePrefsFromData(data));
-
-    // 获取系统用户头像和名字
-    fetch(apiUrl('/api/user-profile'))
-      .then(res => res.json())
-      .then(data => { if (!this._unmounted) this.setState({ userProfile: data }); })
-      .catch(() => { });
 
     this._initializeViewerFromLocation();
   }

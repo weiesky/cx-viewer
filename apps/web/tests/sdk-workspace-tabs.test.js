@@ -954,14 +954,50 @@ test('resume confirmation refuses a sibling identity and rechecks scope before s
 test('workspace history navigation remounts the scoped provider and supports back without touching server sessions', t => {
   const f = fixture(t, { component: 'WorkspaceRoot', props: { children: 'view' } });
   f.draw(); const initial = f.tree.key;
-  assert.equal(f.requests.length, 0);
+  assert.equal(f.requests.length, 1);
   window.location.search = '?instance=b&token=synthetic';
   f.windowEvents.get('popstate')(); f.draw();
   assert.notEqual(f.tree.key, initial); assert.equal(f.tree.props.children, 'view');
   window.location.search = '?instance=a&token=synthetic';
   f.windowEvents.get('popstate')(); f.draw(); assert.equal(f.tree.key, initial);
-  assert.equal(f.requests.length, 0); assert.deepEqual(f.navigations, []);
+  assert.deepEqual(f.requests.map(r => new URL(r.url, window.location.href).pathname), ['/api/user-profile']);
+  assert.deepEqual(f.navigations, []);
   f.cleanup(); assert.equal(f.windowEvents.has('popstate'), false);
+});
+
+test('workspace switches reuse the system photo on the first render and share an unfinished profile request', async t => {
+  const React = require('react');
+  const f = fixture(t, { component: 'WorkspaceRoot', props: { children: React.createElement('view') } });
+  let resolveProfile, requests = 0;
+  const pending = new Promise(resolve => { resolveProfile = resolve; });
+  globalThis.fetch = async () => { requests++; return { ok: true, json: () => pending }; };
+  const go = instance => {
+    window.location.search = '?instance=' + instance;
+    f.windowEvents.get('popstate')();
+    f.draw();
+    return f.tree.props.children.props.userProfile;
+  };
+  f.draw();
+  assert.equal(go('b'), null);
+  assert.equal(requests, 1);
+  const profile = { name: 'Ada', avatar: 'data:image/jpeg;base64,AA==' };
+  resolveProfile(profile); await f.tick(); f.draw();
+  assert.equal(f.tree.props.children.props.userProfile, profile);
+  for (const instance of ['a', 'b', 'c', 'a']) assert.equal(go(instance), profile);
+  assert.equal(requests, 1);
+});
+
+test('a failed system profile read can retry on the next workspace switch', async t => {
+  const React = require('react');
+  const f = fixture(t, { component: 'WorkspaceRoot', props: { children: React.createElement('view') } });
+  let requests = 0;
+  const profile = { name: 'Ada', avatar: null };
+  globalThis.fetch = async () => ({ ok: ++requests > 1, json: async () => profile });
+  f.draw(); await f.tick();
+  window.location.search = '?instance=b';
+  f.windowEvents.get('popstate')(); f.draw(); await f.tick(); f.draw();
+  assert.equal(f.tree.props.children.props.userProfile, profile);
+  assert.equal(requests, 2);
 });
 
 test('live tab switches paint the exact target immediately without reusing session or approval data', async t => {
