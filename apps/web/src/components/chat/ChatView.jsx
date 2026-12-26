@@ -92,6 +92,7 @@ import { CLOSED_SLASH_MENU, getSlashMenuContext, normalizeSdkCommands, buildSlas
 import { isMobile, isIOS, isPad } from '../../env';
 import { t } from '../../i18n';
 import { apiUrl } from '../../utils/apiUrl';
+import { isChatImagePath } from '../../utils/chatImage';
 import { tryOpenWithSystem } from '../../utils/fileOpen';
 import { sdkWorkspaceScope } from '../../utils/sdkWorkspaceNavigation';
 import { checkPathsExist, dedupePaths, peekPathExists, MD_PATH_CANDIDATE_ATTR, MD_FILE_VERIFIED_ATTR } from '../../utils/mdCodePathVerify';
@@ -4381,6 +4382,12 @@ class ChatView extends React.Component {
   handleChatMdKeydown = (e) => {
     if (e.key !== 'Enter' && e.key !== ' ') return;
     if (e.repeat) return; // 长按 repeat 会反复打开同一文件
+    const img = e.target.closest('.chat-md img[data-md-image]');
+    if (img?.src) {
+      e.preventDefault();
+      this.setState({ mdLightboxSrc: img.src });
+      return;
+    }
     const fileLink = e.target.closest('.chat-md a[data-md-file]');
     if (fileLink) {
       e.preventDefault();
@@ -4406,9 +4413,14 @@ class ChatView extends React.Component {
     if (!cd) return;
     let markdown, html;
     try {
-      const div = document.createElement('div');
-      div.appendChild(sel.getRangeAt(0).cloneContents());
-      html = div.innerHTML;
+      // Restore local paths in inert markup so copying never requests /tmp/... as a URL.
+      const template = document.createElement('template');
+      template.content.appendChild(sel.getRangeAt(0).cloneContents());
+      for (const img of template.content.querySelectorAll('img[data-md-image]')) {
+        const path = img.dataset.mdImage;
+        if (isChatImagePath(path)) img.setAttribute('src', encodeURI(path));
+      }
+      html = template.innerHTML;
       markdown = htmlToMarkdown(html);
     } catch (err) {
       reportSwallowed('chat.copy-markdown', err);
@@ -5175,7 +5187,7 @@ class ChatView extends React.Component {
       <ImageLightbox src={this.state.mdLightboxSrc} alt="" onClose={() => this.setState({ mdLightboxSrc: null })} />
     );
     const messageList = (noData || loading) ? (
-      <div className={styles.messageListWrap} {...markdownEvents}>
+      <div className={styles.messageListWrap} {...markdownEvents} onCopy={this.handleMessageListCopy}>
         {mdLightbox}
         <div ref={this.containerRef} className={styles.container}>
           {shardBtn}

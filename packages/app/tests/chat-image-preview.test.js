@@ -33,7 +33,7 @@ test.after(async () => {
 
 test('only the current conversation can preview its exact temporary Markdown image', async () => {
   const file = realpathSync(image('截图 one.png'));
-  const link = '[preview](' + encodeURI(file) + ')';
+  const link = '![preview](' + encodeURI(file) + ')';
   await resume([assistant(link)]);
   const head = await request(file, { method: 'HEAD' });
   assert.equal(head.status, 200);

@@ -33,7 +33,7 @@ export function splitFrozenTail(text) {
 
 // 仅用于 trailingCursor=true（流式中）的渲染路径；
 // 非流式或完成消息仍走 renderMarkdown 的单次全量解析 + 缓存。
-export function renderIncremental(text) {
+export function renderIncremental(text, chatImages = false) {
   const [frozen, tail] = splitFrozenTail(text);
-  return renderMarkdown(frozen) + (tail ? renderMarkdown(tail) : '');
+  return renderMarkdown(frozen, chatImages) + (tail ? renderMarkdown(tail, chatImages) : '');
 }

@@ -3,14 +3,15 @@ import DOMPurify from 'dompurify';
 import { escapeHtml } from './helpers';
 import { setupMermaidAutoRender } from '../hooks/useMermaidRender';
 import { measureParse } from './markdownProfiler';
-import { renderMdLink } from './markdownLinkRenderer';
+import { renderMdLink, renderMdImage } from './markdownLinkRenderer';
 import { renderMdCodespan } from './markdownCodeSpanRenderer';
 
 setupMermaidAutoRender();
 
-marked.use({ renderer: { link: renderMdLink, codespan: renderMdCodespan } });
+marked.use({ renderer: { link: renderMdLink, image: renderMdImage, codespan: renderMdCodespan } });
 
 const _mdCache = new Map();
+const _chatImageCache = new Map();
 const _memoryMdCache = new Map();
 const _MD_CACHE_MAX = 1024;
 const _MEMORY_MD_CACHE_MAX = 16;
@@ -22,23 +23,24 @@ const MEMORY_HTML_TAGS = [
 const MEMORY_HTML_ATTRS = ['href', 'title', 'id', 'class', 'open', 'colspan', 'rowspan'];
 const MEMORY_RELATIVE_URI = /^(?:#|(?!\/)(?![a-z][a-z0-9+.-]*:)[^\\\u0000-\u001f]*)$/i;
 
-export function renderMarkdown(text) {
+export function renderMarkdown(text, chatImages = false) {
   if (!text) return '';
-  const hit = _mdCache.get(text);
+  const cache = chatImages && text.includes('![') ? _chatImageCache : _mdCache;
+  const hit = cache.get(text);
   if (hit !== undefined) return hit;
 
   let html;
   try {
-    html = measureParse(() => DOMPurify.sanitize(marked.parse(text, { breaks: true }), { ADD_ATTR: ['target'] }));
+    html = measureParse(() => DOMPurify.sanitize(marked.parse(text, { breaks: true, chatImages }), { ADD_ATTR: ['target'] }));
   } catch (e) {
     html = escapeHtml(text);
   }
 
-  if (_mdCache.size >= _MD_CACHE_MAX) {
+  if (cache.size >= (cache === _chatImageCache ? 64 : _MD_CACHE_MAX)) {
     // evict oldest (Map preserves insertion order)
-    _mdCache.delete(_mdCache.keys().next().value);
+    cache.delete(cache.keys().next().value);
   }
-  _mdCache.set(text, html);
+  cache.set(text, html);
   return html;
 }
 

@@ -341,7 +341,7 @@ class ChatMessage extends React.Component {
           />
         );
       }
-      return <MarkdownBlock key={i} text={seg.content} trailingCursor={i === lastMdIdx} />;
+      return <MarkdownBlock key={i} text={seg.content} chatImages trailingCursor={i === lastMdIdx} />;
     });
   }
 

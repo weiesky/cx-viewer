@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { t as i18n } from '../../i18n';
 import { apiUrl, withViewParams, withTargetParams } from '../../utils/apiUrl';
 import { sanitizeSvg } from '../../utils/svgSanitize';
+import { isChatImagePath, readChatImageBlob } from '../../utils/chatImage';
 import styles from './ImageViewer.module.css';
 
 function formatFileSize(bytes) {
@@ -17,8 +18,7 @@ const ZOOM_STEP = 0.25;
 export default function ImageViewer({ filePath, onClose, editorSession, project, instance, target }) {
   // Project files and scoped attachments keep their normal resolution. Only
   // request a conversation check for an absolute, standalone raster preview.
-  const chatImage = !editorSession && !target && /^(?:\/|[a-z]:[\\/])/i.test(filePath)
-    && /\.(?:png|jpe?g|gif|webp)$/i.test(filePath);
+  const chatImage = !editorSession && !target && isChatImagePath(filePath);
   const mode = editorSession ? '&editorSession=true' : chatImage ? '&chatImage=1' : '';
   const imgSrc = apiUrl(withViewParams(withTargetParams(`/api/file-raw?path=${encodeURIComponent(filePath)}${mode}`, target), { project, instance }));
   // A delayed HEAD/error must not overwrite a newer file or workspace.
@@ -72,9 +72,8 @@ function ImagePreview({ imgSrc, filePath, chatImage, onClose }) {
         return;
       }
       if (chatImage) {
-        const blob = await response.blob();
+        const blob = await readChatImageBlob(response);
         if (signal.aborted) return;
-        if (!/^image\/(png|jpeg|gif|webp)$/i.test(blob.type)) throw new Error('Unexpected image type');
         objectUrl = URL.createObjectURL(blob);
         setFileSize(blob.size);
         setImageUrl(objectUrl);
