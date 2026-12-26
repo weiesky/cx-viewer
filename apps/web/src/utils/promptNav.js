@@ -38,6 +38,33 @@ export const IMAGE_REF_PLACEHOLDER = '◻';
 // content, so it is not collected).
 const NAV_TOOL_KIND = { [CODEX_PLAN_TOOL_NAME]: 'plan', [CODEX_ASK_TOOL_NAME]: 'ask' };
 
+function promptAnchor(props) {
+  if (props.role === 'user') return props.text;
+  if (props.role === 'context-compaction') return props.descriptor?.sourceKey;
+  if (props.role === 'assistant' && Array.isArray(props.content)) {
+    return props.content.find(b => b?.type === 'tool_use' && Object.hasOwn(NAV_TOOL_KIND, b.name))?.id;
+  }
+}
+
+// Prepending a page can reuse a positional React key for another message.
+// Prefer the actual element, then verify the row even when the key matches.
+export function findPromptRowIndex(rows, target) {
+  if (!rows || !target?.props) return -1;
+  const exact = rows.indexOf(target);
+  if (exact >= 0) return exact;
+  const { role, displayTs, timestamp } = target.props;
+  const time = displayTs || timestamp;
+  const anchor = promptAnchor(target.props);
+  let match = -1;
+  for (let i = 0; i < rows.length; i++) {
+    const props = rows[i]?.props;
+    if (!props || props.role !== role || (props.displayTs || props.timestamp) !== time || promptAnchor(props) !== anchor) continue;
+    if (target.key != null && rows[i].key === target.key) return i;
+    if (time != null && anchor) match = match === -1 ? i : -2;
+  }
+  return match >= 0 ? match : -1;
+}
+
 // Truncate display text: same 80-char + ellipsis rule as plain prompts.
 function truncateDisplay(text) {
   return text.length > 80 ? text.substring(0, 80) + '...' : text;

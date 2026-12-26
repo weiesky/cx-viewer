@@ -2644,6 +2644,145 @@ test('desktop prompt navigation skips history controls ahead of the requested bu
 });
 
 
+function promptScrollFixture(t) {
+  const { ChatView, raf } = coldIngestFixture(t), React = require('react');
+  const view = new ChatView({ cliMode: true, sdkMode: true, requests: [], mainAgentSessions: [{ sessionId: 'active' }] });
+  const writes = [], jumps = [], el = new EventTarget();
+  let now = 1000, top = 1800, nextHeight = 2000;
+  Object.defineProperty(el, 'scrollTop', { get: () => top, set: value => { writes.push(value); top = value; } });
+  el.clientHeight = 200;
+  el.scrollHeight = 2000;
+  const makeRows = labels => labels.map((text, i) => React.createElement('span', {
+    key: 's0-user-' + i, role: 'user', text, timestamp: 'shared',
+  }));
+  let rows = makeRows(['first', 'second', 'last']);
+  view.containerRef.current = el;
+  view._stickyController._now = () => now;
+  view._stickyController.bind(el);
+  t.after(() => view._stickyController.dispose());
+  view._scrollHighlight.bind = () => {};
+  view.buildAllItems = () => rows;
+  view.setState = (patch, callback) => {
+    Object.assign(view.state, typeof patch === 'function' ? patch(view.state) : patch);
+    view.render();
+    if (patch.allItems) el.scrollHeight = nextHeight;
+    el.children = view._currentVisible.map(row => ({ hasAttribute: () => false, scrollIntoView: () => jumps.push(row.props.text) }));
+    callback?.();
+  };
+  view.setState({ allItems: rows, visibleCount: rows.length });
+  const update = props => {
+    const previous = view.props;
+    view.props = { ...previous, ...props };
+    view.componentDidUpdate(previous, { ...view.state });
+  };
+  const prepend = (labels, height) => {
+    rows = makeRows(labels);
+    nextHeight = height;
+    update({ shardPrependCount: (view.props.shardPrependCount || 0) + 1 });
+  };
+  return { view, el, writes, jumps, update, prepend,
+    select: i => view._selectLoadedPrompt(rows[i], rows[i].props.timestamp),
+    move: value => { top = value; el.dispatchEvent(new Event('scroll')); },
+    frame: () => { now += 16; const tasks = [...raf.values()]; raf.clear(); tasks.forEach(fn => fn()); },
+  };
+}
+
+test('prompt navigation interrupts an active follow and survives early streaming, resize and rerender', t => {
+  const { view, el, writes, jumps, update, select, move, frame } = promptScrollFixture(t);
+  const sticky = view._stickyController;
+  sticky.startSmoothFollow(el);
+  select(1);
+  assert.equal(sticky.isLocked(), false);
+  update({ streamingLatest: { content: [] } });
+  sticky.handleScrollerResize(el);
+  view.startRender();
+  frame(); frame();
+  move(600); frame();
+  assert.deepEqual(jumps, ['second']);
+  assert.deepEqual(writes, []);
+  assert.equal(view.state.stickyBottom, false);
+  view.handleStickToBottom();
+  assert.equal(sticky.isUserScrolling(), false);
+  assert.equal(view.state.stickyBottom, true);
+  assert.deepEqual(writes, [el.scrollHeight]);
+});
+
+test('history arriving during a prompt jump skips same-height writes and relocates the latest selected row', t => {
+  const { view, writes, jumps, select, move, frame, prepend } = promptScrollFixture(t);
+  select(0); select(1);
+  move(1400); frame();
+  prepend(['first', 'second', 'last'], 2000);
+  assert.deepEqual(writes, [], 'even writing the same scrollTop cancels smooth scrolling');
+  assert.deepEqual(jumps, ['first', 'second']);
+  prepend(['older', 'first', 'second', 'last'], 2200);
+  assert.deepEqual(jumps, ['first', 'second', 'second']);
+  assert.equal(view.state.highlightVisibleIdx, 2);
+  assert.equal(view._currentVisible[2].props.text, 'second');
+});
+
+test('manual scrolling supersedes prompt navigation and preserves the normal prepend anchor', t => {
+  const { el, writes, jumps, select, move, frame, prepend } = promptScrollFixture(t);
+  select(1); move(1100); frame();
+  el.dispatchEvent(Object.assign(new Event('wheel'), { deltaY: -20 }));
+  move(800); frame();
+  prepend(['older', 'first', 'second', 'last'], 2200);
+  assert.deepEqual(writes, [1000]);
+  assert.deepEqual(jumps, ['second']);
+});
+
+test('a late history page keeps the settled prompt in place without restarting the jump', t => {
+  const { view, writes, jumps, select, move, frame, prepend } = promptScrollFixture(t);
+  select(1); move(600);
+  for (let i = 0; i < 20; i++) frame();
+  assert.equal(view._stickyController.isUserScrolling(), false);
+  prepend(['older', 'first', 'second', 'last'], 2200);
+  assert.deepEqual(writes, [800]);
+  assert.deepEqual(jumps, ['second']);
+  assert.equal(view.state.highlightVisibleIdx, 2);
+});
+
+test('a session change cancels a pending jump and its highlight', t => {
+  const { view, update, select, jumps, prepend } = promptScrollFixture(t);
+  select(0);
+  update({ sdkResumeId: 'replacement' });
+  assert.equal(view._stickyController.isUserScrolling(), false);
+  assert.equal(view.state.highlightVisibleIdx, -1);
+  prepend(['older', 'first', 'second', 'last'], 2200);
+  assert.deepEqual(jumps, ['first']);
+});
+
+test('mobile prompt navigation keeps the Virtuoso scroller bound through streaming renders', t => {
+  fixture(t);
+  // The bundle selects the mobile renderer once, on module load.
+  window.location.search = '?mobile=1';
+  const desktop = require.cache[output];
+  delete require.cache[output];
+  let ChatView;
+  try { ({ ChatView } = require(output)); }
+  finally { require.cache[output] = desktop; }
+  const view = new ChatView({ cliMode: true, sdkMode: true, requests: [], mainAgentSessions: [] });
+  view.setState = (patch, cb) => { Object.assign(view.state, patch); cb?.(); };
+  view._scrollHighlight.bind = () => {};
+  view.state.allItems = [require('react').createElement('span', { role: 'user', timestamp: 't', text: 'target' })];
+  view.state.visibleCount = 1;
+  const props = () => descendants(view.render(), node => !!node.props?.scrollerRef)[0].props;
+  const { scrollerRef } = props();
+  const el = Object.assign(new EventTarget(), { scrollHeight: 900, clientHeight: 300, scrollTop: 600 });
+  scrollerRef(el);
+  t.after(() => view._stickyController.dispose());
+  const jumps = [];
+  view.virtuosoRef.current = { scrollToIndex: value => jumps.push(value.index) };
+  view._selectLoadedPrompt(view._currentVisible[0], 't');
+  view.props = { ...view.props, streamingLatest: { content: [] } };
+  const next = props();
+  assert.equal(next.scrollerRef, scrollerRef);
+  assert.equal(next.followOutput, false);
+  assert.equal(view._stickyController.isUserScrolling(), true);
+  assert.deepEqual(jumps, [0]);
+  scrollerRef(null);
+  assert.equal(view._stickyController.isUserScrolling(), false);
+});
+
 test('prompt navigation reveals the exact folded row when neighboring rows share its timestamp', t => {
   const f = fixture(t), React = require('react');
   const view = new f.ChatView({ cliMode: true, sdkMode: true, requests: [], mainAgentSessions: [{ sessionId: 'active' }] });

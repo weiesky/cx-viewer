@@ -22,11 +22,13 @@ export class ScrollHighlightController {
       if (!container) return;
       this._boundEl = container;
       this._onScroll = () => {
+        // Detach first. Disposing after scheduling would cancel this fade's cleanup.
+        this.dispose();
         this.host.setState({ highlightFading: true });
         this._clearTimer = setTimeout(() => {
+          this._clearTimer = null;
           this.host.setState({ highlightTs: null, highlightFading: false, highlightVisibleIdx: -1 });
         }, 2000);
-        this.dispose();
       };
       container.addEventListener('scroll', this._onScroll, { passive: true });
     }, 500);

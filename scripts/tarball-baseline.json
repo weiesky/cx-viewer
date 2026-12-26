@@ -315,6 +315,7 @@
   "docs/plugin-templates/panel/src/Panel.jsx",
   "docs/plugins.md",
   "docs/plugins.zh.md",
+  "docs/refactor/cx-viewer-log-optimization.zh.md",
   "docs/refactor/package-boundaries.zh.md",
   "electron/diag.js",
   "electron/main.js",

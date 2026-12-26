@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { buildPromptNavItems, IMAGE_REF_PLACEHOLDER, shouldUseComposerPromptNav } from '../src/utils/promptNav.js';
+import { buildPromptNavItems, findPromptRowIndex, IMAGE_REF_PLACEHOLDER, shouldUseComposerPromptNav } from '../src/utils/promptNav.js';
+import { ScrollHighlightController } from '../src/components/chat/controllers/scrollHighlightController.js';
 
 function visible(text, timestamp) {
   return { props: { role: 'user', text, timestamp } };
@@ -10,6 +11,39 @@ function visible(text, timestamp) {
 function compaction(timestamp, prompts = [{ segments: [{ type: 'text', text: 'secret prompt' }] }]) {
   return { props: { role: 'context-compaction', timestamp, record: { present: true, prompts } } };
 }
+
+test('a prepend can shift prompt and card keys without changing the target', () => {
+  const prompt = { key: '0', ...visible('target', 'shared') };
+  const card = (key, id) => ({ key, props: { role: 'assistant', displayTs: 'shared', timestamp: 'carrier',
+    content: [{ type: 'tool_use', name: 'request_user_input', id }] } });
+  const rows = [{ key: '0', ...visible('older', 'shared') }, { key: '1', ...visible('target', 'shared') },
+    card('2', 'other'), card('3', 'ask')];
+  assert.equal(findPromptRowIndex(rows, prompt), 1);
+  assert.equal(findPromptRowIndex(rows, card('2', 'ask')), 3);
+  assert.equal(findPromptRowIndex(rows, card('2', 'missing')), -1);
+  assert.equal(findPromptRowIndex([...rows, { ...prompt, key: '4' }], prompt), -1, 'ambiguous replacement');
+  const legacy = { key: 'untimed', ...visible('legacy', null) };
+  assert.equal(findPromptRowIndex([{ ...legacy }], legacy), 0);
+});
+
+test('prompt highlight expires after scrolling without clearing a later selection', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const el = new EventTarget();
+  const state = { highlightVisibleIdx: 1 };
+  const controller = new ScrollHighlightController({ getScrollContainer: () => el, setState: patch => Object.assign(state, patch) });
+  t.after(() => controller.dispose());
+  controller.bind();
+  t.mock.timers.tick(500);
+  el.dispatchEvent(new Event('scroll'));
+  assert.equal(state.highlightFading, true);
+  state.highlightVisibleIdx = 2;
+  controller.bind();
+  t.mock.timers.tick(2000);
+  assert.equal(state.highlightVisibleIdx, 2);
+  el.dispatchEvent(new Event('scroll'));
+  t.mock.timers.tick(2000);
+  assert.equal(state.highlightVisibleIdx, -1);
+});
 
 test('prompt navigation includes compaction as a content-free structural target', () => {
   const items = buildPromptNavItems([

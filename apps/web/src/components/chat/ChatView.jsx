@@ -20,7 +20,7 @@ import GitDiffView from '../git/GitDiffView';
 import ToolApprovalPanel from '../approval/ToolApprovalPanel';
 import { getModelInfo, getEffectiveModel, getDisplayedSessionModelName, getSessionIdentityCandidates, resolveProducerModelInfo, AUTO_APPROVE_INSTANT } from '../../utils/helpers';
 import { formatPromptNavTime, formatHms } from '../../utils/formatters';
-import { buildPromptNavItems, IMAGE_REF_PLACEHOLDER, shouldUseComposerPromptNav } from '../../utils/promptNav';
+import { buildPromptNavItems, findPromptRowIndex, IMAGE_REF_PLACEHOLDER, shouldUseComposerPromptNav } from '../../utils/promptNav';
 import { getTeammateAvatar } from '../../utils/teammateAvatars';
 import { applyAvatarAnimationTargets } from '../../utils/avatarAnimationPostPass';
 import { mergeToolRuns } from '../../utils/toolRunMerge.js';
@@ -814,6 +814,14 @@ class ChatView extends React.Component {
     return ChatView._cachedOverlayBleed;
   }
 
+  // Virtuoso calls the previous ref with null when its identity changes. Keep
+  // it stable so a stream render cannot reset the in-flight user scroll.
+  _bindVirtuosoScroller = (el) => {
+    this._virtuosoScrollerEl = el;
+    this._stickyController.bind(el);
+    this._bindChatScrollbarRO();
+  };
+
   // (Re)bind when the scroller node is swapped (loading ↔ loaded, Virtuoso mount).
   // A classic scrollbar appearing/disappearing shrinks/grows the content box, which
   // ResizeObserver reports; only rebinding/mount does the direct measurement.
@@ -886,17 +894,26 @@ class ChatView extends React.Component {
     const viewChanged = (prevProps.projectName && prevProps.projectName !== this.props.projectName)
       || (prevProps.viewInstance && prevProps.viewInstance !== this.props.viewInstance)
       || prevProps.isLocalLog !== this.props.isLocalLog;
-    if (this._foldExpansion && (viewChanged || this._foldExpansion.fold !== this._foldState())) {
+    const sessionChanged = viewChanged || prevProps.sessionUpperBoundTs !== this.props.sessionUpperBoundTs
+      || (prevProps.sdkMode && !this.props.sdkMode)
+      || (this.props.sdkResumeId && prevProps.sdkResumeId !== this.props.sdkResumeId);
+    const navigationChanged = sessionChanged || prevProps.attachedSid !== this.props.attachedSid;
+    if (this._foldExpansion && (navigationChanged || this._foldExpansion.fold !== this._foldState())) {
       this._cancelFoldExpansion();
+    }
+    if (navigationChanged) {
+      if (this._stickyController.navigationTarget) this._stickyController.resetUserScrollState();
+      if (this.state.highlightVisibleIdx >= 0) {
+        this._scrollHighlight.dispose();
+        this.setState({ highlightVisibleIdx: -1, highlightTs: null, highlightFading: false });
+      }
     }
     if (viewChanged) {
       this._lastPtyQueueAction = null;
       if (this.state.htmlPreviewFile) this.setState({ htmlPreviewFile: null });
       if (this.state.ptyQueuedInputs.length) this.setState({ ptyQueuedInputs: [] });
     }
-    if (viewChanged || prevProps.sessionUpperBoundTs !== this.props.sessionUpperBoundTs
-      || (prevProps.sdkMode && !this.props.sdkMode)
-      || (this.props.sdkResumeId && prevProps.sdkResumeId !== this.props.sdkResumeId)) {
+    if (sessionChanged) {
       this._clearOptimisticQueueSweepTimer();
       if (this.state.optimisticQueueMessages.length) this.setState({ optimisticQueueMessages: [] });
     }
@@ -917,7 +934,6 @@ class ChatView extends React.Component {
       const added = (this.props.shardPrependCount || 0) - (prevProps.shardPrependCount || 0);
       if (added > 0) {
         const prevItems = this.state.allItems || [];
-        const prevLen = prevItems.length;
         const rawItems = this.buildAllItems();
         if (this.props.isLocalLog) {
           this._mobileExtraItems += added;
@@ -929,23 +945,7 @@ class ChatView extends React.Component {
             if (offset >= 0) fold.offset = offset;
           }
         }
-        const allItems = this._applyMobileSlice(rawItems);
-        const addedCount = allItems.length - prevLen;
-        if (useVirtuoso && this.virtuosoRef.current) {
-          this.setState({ allItems, visibleCount: allItems.length }, () => {
-            if (this.virtuosoRef.current && addedCount > 0) this.virtuosoRef.current.scrollToIndex({ index: addedCount, align: 'start' });
-          });
-        } else {
-          const el = this.containerRef.current;
-          const prevScrollHeight = el ? el.scrollHeight : 0;
-          const prevScrollTop = el ? el.scrollTop : 0;
-          this.setState({ allItems, visibleCount: allItems.length }, () => {
-            if (el) {
-              this._stickyController.suppressOnce();
-              el.scrollTop = prevScrollTop + (el.scrollHeight - prevScrollHeight);
-            }
-          });
-        }
+        this._commitHistoryPrepend(this._applyMobileSlice(rawItems));
       }
     }
 
@@ -1338,6 +1338,7 @@ class ChatView extends React.Component {
     }
     // scrollToTimestamp 变化时（如从 raw 模式切回 chat），重建 items 并滚动定位
     if (!prevProps.scrollToTimestamp && this.props.scrollToTimestamp) {
+      if (this._stickyController.navigationTarget) this._stickyController.resetUserScrollState();
       // Include a requested older bubble before applying the render window.
       const rawItems = this.buildAllItems();
       const targetIdx = this._scrollTargetIdx;
@@ -1544,7 +1545,7 @@ class ChatView extends React.Component {
         const targetTs = this.props.scrollToTimestamp;
         this._scrollTargetRef = React.createRef();
         if (targetTs) {
-          this.setState({ highlightTs: targetTs, highlightFading: false });
+          this.setState({ highlightTs: targetTs, highlightFading: false, highlightVisibleIdx: -1 });
           this._scrollHighlight.bind();
         }
         if (this.props.onScrollTsDone) this.props.onScrollTsDone();
@@ -1572,7 +1573,7 @@ class ChatView extends React.Component {
       const targetTs = this.props.scrollToTimestamp;
       this._scrollTargetRef = React.createRef();
       if (targetTs) {
-        this.setState({ highlightTs: targetTs, highlightFading: false });
+        this.setState({ highlightTs: targetTs, highlightFading: false, highlightVisibleIdx: -1 });
         this._scrollHighlight.bind();
       }
       if (this.props.onScrollTsDone) this.props.onScrollTsDone();
@@ -1595,6 +1596,7 @@ class ChatView extends React.Component {
   _closeTokenStatsPopover = () => this.setState({ tokenStatsPopoverOpen: false });
 
   handleStickToBottom = () => {
+    if (this._foldExpansion?.afterReveal) this._cancelFoldExpansion();
     // 显式动作清除用户滚动窗口：在 setState 之前同步调，让 userScrolling:false 与
     // stickyBottom:true 同一 React 批次 commit，followOutput 不出现中间帧
     this._stickyController.resetUserScrollState();
@@ -1886,31 +1888,39 @@ class ChatView extends React.Component {
 
   handleLoadMore = (onCommit, ownsView) => {
     if (this.props.isLocalLog) this._mobileExtraItems += MOBILE_LOAD_MORE_STEP;
-    const prevLen = this.state.allItems?.length || 0;
-    const rawItems = this.buildAllItems();
-    const allItems = this._applyMobileSlice(rawItems);
-    const addedCount = allItems.length - prevLen;
-    if (useVirtuoso && this.virtuosoRef.current) {
-      this.setState({ allItems, visibleCount: allItems.length }, () => {
-        if ((!ownsView || ownsView()) && this.virtuosoRef.current && addedCount > 0) {
-          this.virtuosoRef.current.scrollToIndex({ index: addedCount, align: 'start' });
-        }
-        onCommit?.();
-      });
-    } else {
-      const el = this.containerRef.current;
-      const prevScrollHeight = el ? el.scrollHeight : 0;
-      const prevScrollTop = el ? el.scrollTop : 0;
-      this.setState({ allItems, visibleCount: allItems.length }, () => {
-        if (el && (!ownsView || ownsView())) {
-          // Keep the same top bubble when the older items are inserted.
-          this._stickyController.suppressOnce();
-          el.scrollTop = prevScrollTop + (el.scrollHeight - prevScrollHeight);
-        }
-        onCommit?.();
-      });
-    }
+    this._commitHistoryPrepend(this._applyMobileSlice(this.buildAllItems()), onCommit, ownsView);
   };
+
+  _commitHistoryPrepend(allItems, onCommit, ownsView) {
+    const added = allItems.length - (this.state.allItems?.length || 0);
+    const el = this.containerRef.current;
+    const height = el?.scrollHeight;
+    const top = el?.scrollTop;
+    const highlighted = this._currentVisible?.[this.state.highlightVisibleIdx];
+    const target = this._stickyController.navigationTarget;
+    this.setState({ allItems, visibleCount: allItems.length }, () => {
+      // A newer click, a manual scroll or a different view owns the viewport now.
+      if (this._unmounted || (ownsView && !ownsView()) || el !== this.containerRef.current
+          || target !== this._stickyController.navigationTarget) return onCommit?.();
+      const delta = el ? el.scrollHeight - height : 0;
+      const index = findPromptRowIndex(this._currentVisible, target?.row || highlighted);
+      if (target && index >= 0 && (delta || added || index !== target.index)) {
+        this._scrollToPromptNavItem(index, target.timestamp);
+      } else {
+        if (highlighted && index !== this.state.highlightVisibleIdx) {
+          this.setState({ highlightVisibleIdx: index, ...(index < 0 && { highlightTs: null }) });
+        }
+        if (useVirtuoso && this.virtuosoRef.current && added > 0) {
+          this.virtuosoRef.current.scrollToIndex({ index: added, align: 'start' });
+        } else if (delta && el.scrollTop !== top + delta) {
+          // Even assigning the current value cancels native smooth scrolling.
+          this._stickyController.suppressOnce();
+          el.scrollTop = top + delta;
+        }
+      }
+      onCommit?.();
+    });
+  }
 
   _getScrollContainer() {
     return useVirtuoso ? this._virtuosoScrollerEl : this.containerRef.current;
@@ -2434,7 +2444,7 @@ class ChatView extends React.Component {
 
     // Server-side pagination: "load earlier conversations" button
     // 仅展示当前会话时隐藏跨会话的「加载更早」按钮（更早内容本就不展示）。
-    if (!this.props.shards && !onlyCurrentSession && (this.props.hasMoreHistory || this.props.loadingMore)) {
+    if (!this.props.shards && !onlyCurrentSession && this.props.hasMoreHistory) {
       rawAllItems.push(
         <div key="load-more-history" className={styles.loadMoreWrap}>
           {this.props.loadingMore ? (
@@ -4780,16 +4790,17 @@ class ChatView extends React.Component {
 
   _selectLoadedPrompt(target, timestamp) {
     if (!target) return;
-    const matches = row => row === target || (target.key != null && row?.key === target.key);
-    const findVisible = () => this._currentVisible?.findIndex(matches) ?? -1;
+    const findVisible = () => findPromptRowIndex(this._currentVisible, target);
     const index = findVisible();
     if (index >= 0) {
+      if (this._foldExpansion?.afterReveal) this._cancelFoldExpansion();
       this._scrollToPromptNavItem(index, timestamp);
-    } else if (this._promptNavRows?.some(matches)) {
+    } else if (findPromptRowIndex(this._promptNavRows, target) >= 0) {
+      if (this._stickyController.navigationTarget) this._stickyController.resetUserScrollState();
       if (this.state.promptNavOpen) this.setState({ promptNavOpen: false });
       if (this.props.isLocalLog) {
         const items = this.buildAllItems();
-        const targetIndex = items.findIndex(matches);
+        const targetIndex = findPromptRowIndex(items, target);
         if (targetIndex < 0) return;
         this._mobileExtraItems = Math.max(this._mobileExtraItems, items.length - targetIndex - ITEM_LIMIT);
         const allItems = this._applyMobileSlice(items);
@@ -4806,7 +4817,8 @@ class ChatView extends React.Component {
    * @param {string|null} timestamp — 消息时间戳（用于高亮，遗留消息可能为 null）
    */
   _scrollToPromptNavItem(visibleIdx, timestamp) {
-    if (visibleIdx == null || visibleIdx < 0) return;
+    if (!this._currentVisible?.[visibleIdx]) return;
+    this._stickyController.beginNavigation({ row: this._currentVisible[visibleIdx], index: visibleIdx, timestamp });
     if (this.state.promptNavOpen) this.setState({ promptNavOpen: false });
     // 触发高亮（有 timestamp 时显示蓝色虚线动画）
     if (timestamp) {
@@ -4816,6 +4828,10 @@ class ChatView extends React.Component {
       });
     } else {
       // 无 timestamp 的遗留消息：仅滚动，不触发高亮
+      if (this.state.highlightTs != null) {
+        this._scrollHighlight.dispose();
+        this.setState({ highlightTs: null, highlightFading: false, highlightVisibleIdx: -1 });
+      }
       this._doScrollToVisibleIdx(visibleIdx);
     }
   }
@@ -5212,7 +5228,7 @@ class ChatView extends React.Component {
               if (needsHighlight) el = React.cloneElement(el, { highlight: highlightFading ? 'fading' : 'active' });
               return isScrollTarget ? <div ref={this._scrollTargetRef}>{el}</div> : el;
             }}
-            scrollerRef={(ref) => { this._virtuosoScrollerEl = ref; this._stickyController.bind(ref); this._bindChatScrollbarRO(); }}
+            scrollerRef={this._bindVirtuosoScroller}
             context={{ header: this._virtuosoHeader, footer: this._virtuosoFooter }}
             components={this._virtuosoComponents || (this._virtuosoComponents = {
               Scroller: VirtuosoScroller,
