@@ -42,7 +42,7 @@ import { revealInOs, openTerminalAt } from './lib/os-open.js';
 import { assertNativeFilePath, isNativeFilePathPublic, isWriteAllowed } from './lib/file-access-policy.js';
 import { readTargetFiles } from './lib/target-files.js';
 import { AUDIO_EXTENSIONS, audioExtOf, serveAudioStream } from './server/lib/audio-stream.js';
-import { fileBrowserAccess } from './lib/file-browser-access.js';
+import { fileBrowserAccess, readChatFilePreview } from './lib/file-browser-access.js';
 import { probeFilesExist } from './lib/files-exists.js';
 import { ensureProjectIdForCwd, resolveProjectIdForCwd } from './lib/log-v2/project-id.js';
 import { t, detectLanguage } from './i18n.js';
@@ -126,7 +126,7 @@ import { executeScheduledTask } from './lib/scheduled-task-executor.js';
 import { workspaceUploadPaths } from './lib/workspace-upload-paths.js';
 import { handleScheduledTaskRoute } from './lib/scheduled-task-routes.js';
 import { handleVoicePackRoute } from './lib/voice-pack-routes.js';
-import { getAppServerAgentLoopSnapshot } from './lib/appserver-bridge.js';
+import { appServerLinksFile, getAppServerAgentLoopSnapshot } from './lib/appserver-bridge.js';
 import { reconcileVoicePackPrefs } from './server/lib/voice-pack-manager.js';
 import { mergeApprovalModalPrefs } from "@cxv/core/approval-modal-prefs";
 import {
@@ -148,6 +148,7 @@ import {
 } from "./lib/ask/codex-request-user-input.js";
 import {
   createActiveV2RecoveryState,
+  parseKnownV2Cursor,
   serveLogV2Live,
   serveLogV2Objects,
   serveLogV2Page,
@@ -329,12 +330,14 @@ export function setSystemPromptRuntimeCapability(capability) {
 }
 
 export function getSystemPromptRuntimeCapability(view = null) {
-  if (view?.transport === 'pty' && !view.active) {
-    const capability = ptyWorkspaces.runtime(view.instanceKey)?.systemPromptCapability;
+  if ((isSdkMode && view?.instanceKey) || (view?.transport === 'pty' && !view.active)) {
+    const capability = isSdkMode ? sdkManager.getSdkSystemPromptCapability(view)
+      : ptyWorkspaces.runtime(view.instanceKey)?.systemPromptCapability;
+    const transport = isSdkMode ? `sdk-${view.transport}` : 'app-server-bridge';
     return { status: capability?.verified ? 'supported' : 'unsupported',
       append: capability?.verified === true && capability.append === true,
       override: capability?.verified === true && capability.override === true,
-      transport: capability?.verified ? 'app-server-bridge' : 'direct', version: capability?.version || null };
+      transport: capability?.verified ? transport : (isSdkMode ? 'sdk' : 'direct'), version: capability?.version || null };
   }
   if (_systemPromptRuntimeCapability) return { ..._systemPromptRuntimeCapability };
   return {
@@ -2512,7 +2515,9 @@ async function handleViewerRequest(req, res) {
         return;
       }
       if (url === '/api/expert/model-prompts' && method === 'GET') {
-        const modelId = getWorkspaceProxyProfile(cwd, 'main', false, isSdkMode ? requestSdkView?.instanceKey : null)?.activeModel || _defaultConfig?.model || readCodexGlobalConfig().model || null;
+        const modelId = getWorkspaceProxyProfile(cwd, 'main', false, isSdkMode ? requestSdkView?.instanceKey : null)?.activeModel
+          || (isSdkMode && requestSdkView?.instanceKey && sdkManager.getSdkStreamingState(requestSdkView)?.model)
+          || _defaultConfig?.model || readCodexGlobalConfig().model || null;
         const selected = selectSystemPrompt({logDir:LOG_DIR,cwd,model:modelId});
         const matched = selected && selected.name !== 'DEFAULT' ? {name:selected.name,scope:selected.scope,mode:selected.mode} : null;
         sendJson(res, 200, {
@@ -3176,23 +3181,10 @@ async function handleViewerRequest(req, res) {
       } catch { /* The workspace closed while the snapshot was being read. */ }
       return null;
     };
-    const knownThroughSeq = Number(parsedUrl.searchParams.get('knownThroughSeq'));
-    const knownTimelineBytes = Number(parsedUrl.searchParams.get('knownTimelineBytes'));
-    const knownGeneration = parsedUrl.searchParams.get('knownGeneration');
-    const knownCursor = knownGeneration
-      && Number.isSafeInteger(knownThroughSeq) && knownThroughSeq >= 0
-      && Number.isSafeInteger(knownTimelineBytes) && knownTimelineBytes >= 0
-      ? {
-          archive: {
-            projectId: parsedUrl.searchParams.get('knownProjectId') || '',
-            sessionId: parsedUrl.searchParams.get('knownSessionId') || '',
-            generation: knownGeneration,
-          },
-          throughSeq: knownThroughSeq,
-          timelineBytes: knownTimelineBytes,
-          fileId: parsedUrl.searchParams.get('knownFileId') || '',
-          tailHash: parsedUrl.searchParams.get('knownTailHash') || '',
-        }
+    // Share only within an authenticated local workspace. Remote and
+    // unresolved instance requests get independent server-side indexes.
+    const scope = isLocal && requestSdkView?.instanceKey
+      ? ['local', req.cxvPtySession ? 'pty' : 'sdk', requestSdkView.instanceKey, requestProjectDir]
       : null;
     await serveLogV2Snapshot(req, res, {
       logDir: LOG_DIR,
@@ -3200,7 +3192,8 @@ async function handleViewerRequest(req, res) {
       limit,
       readSnapshot: readV2WireSnapshotAsync,
       readOnly,
-      knownCursor,
+      knownCursor: parseKnownV2Cursor(parsedUrl.searchParams),
+      scope,
       sessionLinkIdentity,
       recoverActiveFile: readOnly ? null : (file, error) => recoverActiveV2SessionFile(file, error, requestSdkView),
     });
@@ -4766,6 +4759,32 @@ async function handleViewerRequest(req, res) {
       res.writeHead(200, headers);
       res.end(data);
     } catch (err) {
+      // Only a single, explicitly linked preview can escape the project root.
+      // Never grant the HTML document access to neighbouring temporary files.
+      const html = parsedUrl.searchParams.get('chatHtml') === '1';
+      if (err.code === 'INVALID_PATH' && url === '/api/file-raw' && isTargetFileAdmin
+          && !isEditorSession && !parsedUrl.searchParams.has('kind')
+          && html !== (parsedUrl.searchParams.get('chatImage') === '1')) {
+        const preview = readChatFilePreview(cwd, reqPath, {
+          head: method === 'HEAD', html,
+          workspaces: [...(sdkManager?.listSdkSessions() || []), ...(ptyWorkspaces?.list() || [])],
+          linksFile(path) {
+            if (req.cxvPtySession) return ptyWorkspaces.runtime(req.cxvPtySession.instanceKey)?.linksFile?.(path);
+            if (isSdkMode) return requestSdkView?.instanceKey && sdkManager.sdkLinksFile(requestSdkView, path);
+            return appServerLinksFile(path);
+          },
+        });
+        res.setHeader('Cache-Control', 'private, no-store');
+        if (!preview) {
+          sendJson(res, 404, { error: html ? 'HTML unavailable' : 'Image unavailable', reason: 'realpath-failed' });
+          return;
+        }
+        res.writeHead(200, { 'Content-Type': preview.type, 'Content-Length': preview.size,
+          'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': html
+            ? "sandbox; default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" : 'sandbox' });
+        res.end(preview.bytes);
+        return;
+      }
       const status = err.status || ERROR_STATUS_MAP[err.code] || 500;
       const message = status === 500 ? `Cannot read file: ${err.message}` : err.message;
       res.writeHead(status, { 'Content-Type': 'application/json' });
@@ -7070,7 +7089,9 @@ export function pushSdkEntry(entry) {
         source: 'sdk',
         cwd: entry.body?.metadata?.cwd || entry.body?._cwd || process.env.CXV_PROJECT_DIR || process.cwd(),
         projectId: entry.project,
-        sessionId: entry.body?.metadata?.thread_id || entry.body?._threadId || null,
+        // Child replies share the SDK root archive but have independent thread cursors.
+        sessionId: (entry.subAgent && entry.body?.metadata?.session_id)
+          || entry.body?.metadata?.thread_id || entry.body?._threadId || null,
         threadId: entry.body?.metadata?.thread_id || entry.body?._threadId || null,
       });
     } catch {}

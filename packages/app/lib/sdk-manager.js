@@ -23,6 +23,7 @@ import { seedSdkProxy, clearSdkProxy } from './workspace-proxy.js';
 import { readCodexGlobalConfig } from './codex-config.js';
 import { buildContextWindowEvent } from './context-watcher.js';
 import { parseCodexInvocation, stripResumeInvocation } from "@cxv/core/cli-args";
+import { assistantLinksFile } from '@cxv/core/userImageRefs';
 import { createHash, randomUUID } from 'node:crypto';
 import { basename, resolve } from 'node:path';
 import { createSdkExecTransport } from './sdk-exec-transport.js';
@@ -156,8 +157,16 @@ export function getSdkStreamingState(anchor) {
   return sessionForAnchor(anchor)?.getStreamingState() || null;
 }
 
+export function getSdkSystemPromptCapability(anchor) {
+  return sessionForAnchor(anchor)?.systemPromptCapability;
+}
+
 export function getSdkStreamProgress(anchor) {
   return sessionForAnchor(anchor)?.getStreamProgress() || null;
+}
+
+export function sdkLinksFile(anchor, path) {
+  return sessionForAnchor(anchor)?.linksFile(path) || false;
 }
 
 export function listSdkModels(anchor) {
@@ -415,8 +424,11 @@ export async function spawnEphemeralSession(prompt, { cwd, project, instanceKey:
 function createSdkSession(instanceKey, queueStore = null) {
   let _transport = null;
   let _transportKind = 'exec';
+  let _systemPrompt = null;
   let _nativeApprovals = null;
   let _nativeAgents = null;
+  let _execAgentSnapshot = null;
+  let _hasChildReplies = false;
   let _configOverrides = [];
   let _sessionId = null;
   let _model = null;
@@ -625,6 +637,7 @@ function createSdkSession(instanceKey, queueStore = null) {
     broadcastWs,
     permissionMode,
     codexPath,
+    systemPrompt = null,
     codexArgs = [],
     transport = 'exec',
   } = {}, parsed = parseSdkCodexArgs(codexArgs, {}, transport)) {
@@ -644,6 +657,7 @@ function createSdkSession(instanceKey, queueStore = null) {
     _broadcastWs = broadcastWs;
     _codexPath = codexPath || null;
     _transportKind = transport;
+    _systemPrompt = systemPrompt;
 
     _codexOptions = parsed.codexOptions;
     _configOverrides = [...(parsed.configOverrides || [])];
@@ -995,8 +1009,30 @@ function createSdkSession(instanceKey, queueStore = null) {
         await waitForSdkProxyStartup(controller.signal);
         if (generation !== _sessionGeneration) return;
         controller.signal.throwIfAborted();
-        const options = { Codex: _Codex, cwd: _cwd, instanceKey,
+        // Probe lazily on editor access or a fresh thread. Restoring an archive
+        // must not launch Codex or read today's templates into its history.
+        const systemPrompt = !_sessionId && _systemPrompt?.capability()?.verified
+          ? { logDir: LOG_DIR, resolveModel: _systemPrompt.resolveModel } : null;
+        const options = { Codex: _Codex, cwd: _cwd, instanceKey, systemPrompt,
           codexPath: _codexPath, codexOptions: _codexOptions, threadOptions: _threadOptions, proxyPort: _sdkProxyPort };
+        const onMessage = ({ rootId, parentId, threadId, name, role, timestamp, model, text, itemId, turnId }) => {
+          if (generation !== _sessionGeneration || rootId !== _sessionId || !_onEntry) return;
+          // Publish the accepted prompt before the first child reply. The
+          // final root entry replaces this revision at the same request key.
+          if (!_hasChildReplies && _turnTimestamp && !_finalEntryEmittedThisTurn && !_compacting) {
+            _hasChildReplies = true;
+            _onEntry(sdkToJSONLEntry(null, _accumulatedMessages, _model, _projectName, {
+              timestamp: _turnTimestamp, requestId: _streamingRequestId, threadId: rootId, cwd: _cwd, inProgress: true,
+              metadata: { source: 'codex-sdk', instance_key: instanceKey, transport: _transportKind },
+            }));
+          }
+          const entry = sdkToJSONLEntry({ message: { content: [{ type: 'text', text }] } }, [],
+            model || _model, _projectName, { timestamp, threadId, cwd: _cwd, tools: [],
+              url: `codex://sdk/subagent/${encodeURIComponent(threadId)}/${encodeURIComponent(itemId)}`,
+              metadata: { source: 'codex-sdk', instance_key: instanceKey, transport: _transportKind,
+                session_id: rootId, parent_thread_id: parentId || rootId, agent_role: role, turn_id: turnId } });
+          _onEntry({ ...entry, mainAgent: false, subAgent: true, subAgentName: name, _agentThreadId: threadId });
+        };
         if (_transportKind === 'appserver') {
           const native = createSdkAppServerTransport({ ...options,
             configOverrides: _configOverrides,
@@ -1006,7 +1042,7 @@ function createSdkSession(instanceKey, queueStore = null) {
               _nativeApprovals?.close();
               _nativeAgents?.close();
               _nativeAgents = createSdkAppServerAgents({ scope: { cwd: _cwd, instanceKey }, rootThreadId: native.threadId,
-                readThread: id => native.readThread(id), ownsThread: id => native.ownsThread(id),
+                readThread: id => native.readThread(id), ownsThread: id => native.ownsThread(id), onMessage,
                 broadcast: _broadcastWs || (() => {}) });
               _nativeApprovals = createSdkAppServerApprovals({
                 scope: { cwd: _cwd, instanceKey, sessionId: native.threadId },
@@ -1053,7 +1089,14 @@ function createSdkSession(instanceKey, queueStore = null) {
             },
           });
           _transport = native;
-        } else _transport = createSdkExecTransport(options);
+        } else _transport = createSdkExecTransport({ ...options, onMessage,
+          onAgents(rootId, agents) {
+            if (generation !== _sessionGeneration || rootId !== _sessionId) return;
+            _execAgentSnapshot = { type: 'sdk-agent-snapshot', cwd: _cwd, instanceKey,
+              sessionId: rootId, available: true, agents };
+            try { _broadcastWs?.(_execAgentSnapshot); } catch {}
+          },
+        });
       }
       controller.signal.throwIfAborted();
       const streamed = compact
@@ -1281,7 +1324,6 @@ function createSdkSession(instanceKey, queueStore = null) {
   function _emitCompletedEntry(usage, contextWindow) {
     if (_finalEntryEmittedThisTurn) return;
     const finalContent = _stripInternalFields(_pendingAssistantContent);
-    const messagesSnapshot = cloneJson(_accumulatedMessages);
 
     const assistantMsg = {
       message: {
@@ -1296,7 +1338,8 @@ function createSdkSession(instanceKey, queueStore = null) {
       },
     };
 
-    const entry = sdkToJSONLEntry(assistantMsg, messagesSnapshot, _model, _projectName, {
+    // The adapter snapshots body.input synchronously, before the callback and final reply append.
+    const entry = sdkToJSONLEntry(assistantMsg, _accumulatedMessages, _model, _projectName, {
       timestamp: _turnTimestamp,
       requestId: _streamingRequestId,
       threadId: _sessionId || _transport?.threadId || null,
@@ -1306,9 +1349,12 @@ function createSdkSession(instanceKey, queueStore = null) {
       metadata: { source: 'codex-sdk', instance_key: instanceKey, transport: _transportKind },
     });
 
+    // Retain the request timestamp for archive identity and streaming lookup.
+    // A delegated turn's answer was produced after the child replies.
+    if (_hasChildReplies) entry.response.timestamp = new Date().toISOString();
     if (_onEntry) _onEntry(entry);
     if (finalContent.length > 0) {
-      _accumulatedMessages.push({ role: 'assistant', content: finalContent, _sdkTimestamp: _turnTimestamp });
+      _accumulatedMessages.push({ role: 'assistant', content: finalContent, _sdkTimestamp: entry.response.timestamp || _turnTimestamp });
     }
     _pendingAssistantContent = [];
     _finalEntryEmittedThisTurn = true;
@@ -1480,6 +1526,17 @@ function createSdkSession(instanceKey, queueStore = null) {
     return _queryBusy && !_finalEntryEmittedThisTurn ? _buildStreamProgress() : null;
   }
 
+  function linksFile(path) {
+    // A link may already be clickable while its agent message is streaming.
+    if (_queryBusy && !_finalEntryEmittedThisTurn) {
+      for (const item of _currentItems.values()) {
+        if ((item.type === 'agent_message' || item.type === 'agentMessage')
+            && assistantLinksFile([], item.text, path)) return true;
+      }
+    }
+    return assistantLinksFile(_accumulatedMessages, null, path);
+  }
+
   function _streamContentFromItems() {
     const blocks = [];
     for (const id of _itemOrder) {
@@ -1607,13 +1664,14 @@ function createSdkSession(instanceKey, queueStore = null) {
     initSdkSession(_cwd, _projectName, {
       onEntry: _onEntry, onStreamingStatus: _onStreamingStatus,
       onStreamProgress: _onStreamProgress, onContextUsage: _onContextUsage, onAgentLoopStart: _onAgentLoopStart, onAgentLoopEnd: _onAgentLoopEnd, broadcastWs: _broadcastWs, codexPath: _codexPath,
-      transport: _transportKind,
+      transport: _transportKind, systemPrompt: _systemPrompt,
     }, { codexOptions: _codexOptions, threadOptions: _threadOptions, configOverrides: _configOverrides, resumeThreadId: history.threadId });
     _accumulatedMessages = messages;
   }
 
   function _resetTurnState() {
     _turnTimestamp = null;
+    _hasChildReplies = false;
     _turnStartTime = null;
     _streamingRequestId = null;
     _streamingChunkCount = 0;
@@ -1651,6 +1709,10 @@ function createSdkSession(instanceKey, queueStore = null) {
     _slowUpstreams.clear();
     _lastFailedTurn = null;
     _nativeAgents?.close(); _nativeAgents = null;
+    if (_execAgentSnapshot?.agents.length) {
+      try { _broadcastWs?.({ ..._execAgentSnapshot, agents: [] }); } catch {}
+    }
+    _execAgentSnapshot = null;
     _nativeApprovals?.close(); _nativeApprovals = null;
     _queueEpoch = randomUUID();
     _compacting = false;
@@ -1680,6 +1742,7 @@ function createSdkSession(instanceKey, queueStore = null) {
     get cwd() { return _cwd; },
     get projectName() { return _projectName; },
     get transportKind() { return _transportKind; },
+    get systemPromptCapability() { return _systemPrompt?.capability(); },
     get conversationEpoch() { return _queueEpoch; },
     getSlowUpstreams: () => [..._slowUpstreams.values()].map(frame => ({ ...frame,
       waitingMs: Math.max(0, Date.now() - frame.startedAt), ts: Date.now() })),
@@ -1687,9 +1750,10 @@ function createSdkSession(instanceKey, queueStore = null) {
     cancelAskHosting: id => _nativeApprovals?.cancelAskHosting(id) || false,
     getMcpStatusSnapshot: () => cloneJson(_lastMcpStatus),
     getContextUsageSnapshot: () => cloneJson(_contextSnapshot),
-    getAgentState: () => _nativeAgents?.snapshot() || { type: 'sdk-agent-snapshot', sessionId: _sessionId,
+    getAgentState: () => _nativeAgents?.snapshot() || _execAgentSnapshot || { type: 'sdk-agent-snapshot', sessionId: _sessionId,
       cwd: _cwd, instanceKey, available: true, agents: [] },
     get revision() { return `${_sessionGeneration}:${_activityRevision}`; },
+    linksFile,
     resume,
     initSdkSession, sendUserMessage, retryInterruptedTurn, interruptTurn, resolveApproval, stopSession, listModels, setModel, getPlanUsage,
     getTurnResult: () => ({ completed: _finalEntryEmittedThisTurn && !_taskTurnFailed, failed: _taskTurnFailed }),

@@ -798,7 +798,7 @@ class Mobile extends AppBase {
                     mainAgentSessions={displaySessions}
                     sessionUpperBoundTs={sessionUpperBoundTs}
                     streamingLatest={this.state.streamingLatest}
-                    userProfile={this.state.userProfile}
+                    userProfile={this.props.userProfile}
                     collapseToolResults={prefs.collapseToolResults}
                     expandThinking={prefs.expandThinking}
                     showFullToolContent={prefs.showFullToolContent} minimalChat={prefs.minimalChat}

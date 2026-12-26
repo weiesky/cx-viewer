@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { t } from '../../i18n';
-import { getTeammateAvatar } from '../../utils/teammateAvatars';
+import { getSubAgentAvatar } from '../../utils/teammateAvatars';
 import { fmtDuration } from '../../utils/workflowFormat';
 import styles from './ActiveAgentsBar.module.css';
 
@@ -66,7 +66,8 @@ function Row({ row, now }) {
     ? fmtDuration(Math.max(0, now - row.createdAt))
     : '';
   const statusLabel = queued ? t('ui.tasks.status.pending') : t('ui.workflow.status.running');
-  const avatar = getTeammateAvatar(`sa:${row.taskId}`, { animated: false });
+  const avatar = getSubAgentAvatar({ runIdentity: row.taskId, agentRole: row.agentRole,
+    label: row.name || row.title, isTeammate: row.kind === 'teammate', animateAvatar: false });
   return (
     <div className={styles.row}>
       <span

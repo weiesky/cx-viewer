@@ -19,8 +19,18 @@ test('persisted snapshot cursors stay within the instance, proxy path and select
     const request = { result: db }; queueMicrotask(() => request.onsuccess()); return request;
   } };
   globalThis.window = { location: new URL('http://fixture/viewer/?instance=a&token=first'), __CXV_BASE_PATH__: '/viewer/' };
-  const snapshot = { start: {}, checkpoint: {}, summaries: [], end: { cursor: { archive: { projectId: 'same', sessionId: 'thread-a' } } } };
+  const archive = { projectId: 'same', sessionId: 'thread-a', generation: 'generation' };
+  const cursor = { archive, fileId: '1:2', fileVersion: '3:4', tailHash: 'a'.repeat(64), throughSeq: 0, timelineBytes: 0 };
+  const snapshot = { start: { archive, cursor, windowCount: 0, snapshotValidated: true },
+    checkpoint: { archive, winners: [], throughSeq: 0, timelineBytes: 0 }, summaries: [], end: { archive, cursor } };
   const a = v2SnapshotCacheScope(200);
+  assert.equal(JSON.parse(a)[0], 'workspace-v2');
+  const old = structuredClone(snapshot);
+  delete old.start.snapshotValidated;
+  await saveV2CachedSnapshot(a, old);
+  assert.equal(records.has(a), false, 'an old server must not re-populate the new namespace');
+  records.set(a, { snapshot: old, savedAt: Date.now() });
+  assert.equal(await loadV2CachedSnapshot(a), null, 'discard unvalidated checkpoints even with a matching cursor');
   await saveV2CachedSnapshot(a, snapshot);
   window.location.search = '?instance=b&token=first';
   assert.equal(await loadV2CachedSnapshot(v2SnapshotCacheScope(200)), null);

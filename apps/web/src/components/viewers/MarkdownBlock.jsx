@@ -3,6 +3,7 @@ import { Tooltip } from 'antd';
 import { CopyOutlined, DownloadOutlined, CameraOutlined, SaveOutlined } from '@ant-design/icons';
 import { renderMarkdown } from '../../utils/markdown';
 import { renderIncremental } from '../../utils/markdownIncremental';
+import { syncChatImages } from '../../utils/chatImage';
 import { recordMountSample, DEV_PROFILER_ENABLED } from '../../utils/markdownProfiler';
 import { isMobile, isPad } from '../../env';
 import { t } from '../../i18n';
@@ -12,7 +13,7 @@ import styles from './MarkdownBlock.module.css';
 // markdown ≤ 此字符数视为「简短」，隐藏 hover 的「另存为」操作栏 —— 短内容无下载价值，可直接选中复制。
 const SHORT_MD_CHAR_THRESHOLD = 200;
 
-function MarkdownBlock({ text, className, style, trailingCursor }) {
+function MarkdownBlock({ text, className, style, trailingCursor, chatImages }) {
   const [hovered, setHovered] = useState(false);
   const [saveMenuOpen, setSaveMenuOpen] = useState(false);
   const timerRef = useRef(null);
@@ -30,9 +31,22 @@ function MarkdownBlock({ text, className, style, trailingCursor }) {
   useEffect(() => () => clearTimeout(timerRef.current), []);
 
   const html = useMemo(
-    () => text ? (trailingCursor ? renderIncremental(text) : renderMarkdown(text)) : '',
-    [text, trailingCursor]
+    () => text ? (trailingCursor ? renderIncremental : renderMarkdown)(text, chatImages) : '',
+    [text, trailingCursor, chatImages]
   );
+
+  const imageRequests = useRef(null);
+  useEffect(() => {
+    if (chatImages && html.includes('data-md-image=')) {
+      imageRequests.current ??= new Map();
+      syncChatImages(imageRequests.current, wrapRef.current);
+    } else if (imageRequests.current) {
+      syncChatImages(imageRequests.current, null);
+    }
+  }, [html, chatImages]);
+  useEffect(() => () => {
+    if (imageRequests.current) syncChatImages(imageRequests.current, null);
+  }, []);
 
   // Dev-only mount profiling: start AFTER useMemo so `md-parse` time (measured
   // separately inside renderMarkdown) is not double-counted in `md-mount`.

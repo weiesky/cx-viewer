@@ -234,8 +234,9 @@ export class StickyBottomController {
   // 统一意图入口：wheel / touchstart / pointer 拖动达标 / 滚动条按下 都汇到这里。
   // setTs=false 用于 hold 型意图（按住期间 isUserScrolling 由 hold 撑着，时间戳等释放再记，
   // 这样纯 tap 可以无痕撤销、不留 300ms 尾巴）。
-  _noteUserIntent({ setTs = true } = {}) {
+  _noteUserIntent({ setTs = true, navigationTarget = null } = {}) {
     if (this._disposed) return;
+    this._navigationTarget = navigationTarget;
     if (setTs) this._lastUserIntentTs = this._now();
     // 逃逸关键步：同步释放缓动锁，让紧随其后的 scroll / atBottomStateChange 信号不再被锁吃掉
     this.cancelSmoothFollow();
@@ -246,9 +247,20 @@ export class StickyBottomController {
     this._scheduleStickyDecision();
   }
 
+  // A jump starts before the first native scroll event. Share the wheel/touch
+  // pause window so a stream frame cannot reclaim the scroller in that gap.
+  beginNavigation(target) {
+    if (this._boundEl) this._noteUserIntent({ navigationTarget: target });
+  }
+
+  get navigationTarget() {
+    return this.isUserScrolling() ? this._navigationTarget : null;
+  }
+
   // 窗口开/关沿（去抖：仅翻转沿发回调）。故意不查 _disposed：dispose 路径也要把关沿发出去，
   // 保证不变量「dispose 后 _userScrollActive === false 且关沿回调已发」（宿主有 _unmounted 兜底）。
   _setUserScrollActive(active) {
+    if (!active) this._navigationTarget = null;
     if (this._userScrollActive === active) return;
     this._userScrollActive = active;
     try { this._onUserScrollChange(active); } catch {}

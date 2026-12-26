@@ -19,6 +19,18 @@
  * rather than adding a DOMPurify hook to the shared singleton.
  */
 import { classifyMdHref, escapeAttr } from './markdownHrefClassify.js';
+import { isChatImagePath } from './chatImage.js';
+
+// Keep the cached HTML independent of the current workspace and credentials.
+// A bare /tmp/... src would request the SPA instead of the referenced file.
+export function renderMdImage({ href, title, text }) {
+  if (!this.options.chatImages) return false;
+  const info = classifyMdHref(href);
+  if (info.kind !== 'local-file' || !isChatImagePath(info.path)) return false;
+  const label = text || info.path.split(/[\\/]/).pop();
+  return `<img data-md-image="${escapeAttr(info.path)}" alt="${escapeAttr(label)}"`
+    + (title ? ` title="${escapeAttr(title)}"` : '') + ' role="button" tabindex="0">';
+}
 
 export function renderMdLink({ href, title, tokens }) {
   let text;

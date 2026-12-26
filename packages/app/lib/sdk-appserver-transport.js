@@ -1,5 +1,7 @@
 import { isAbsolute, resolve } from 'node:path';
 import { createCodexAppServerClient } from './codex-appserver-client.js';
+import { selectNativeSystemPrompt } from './headless-system-prompts.js';
+import { injectSystemPromptIntoThreadStart } from './model-system-prompts.js';
 
 const COLLAB_TOOLS = { spawnAgent: 'spawn_agent', sendInput: 'send_input', resumeAgent: 'resume_agent',
   wait: 'wait_agent', closeAgent: 'close_agent', sendMessage: 'send_message', followupTask: 'followup_task',
@@ -109,7 +111,7 @@ export function serializeAppServerConfig(config = {}) {
 }
 
 export function createSdkAppServerTransport({ cwd, instanceKey, codexPath, codexOptions = {},
-  configOverrides = [],
+  configOverrides = [], systemPrompt,
   threadOptions = {}, proxyPort, onNotification, onServerRequest, onSessionReady, onDisconnected,
   setTimer = setTimeout, clearTimer = clearTimeout,
   clientFactory = createCodexAppServerClient }) {
@@ -367,9 +369,17 @@ export function createSdkAppServerTransport({ cwd, instanceKey, codexPath, codex
       owned.notify('initialized');
       const target = threadId || nativeThreadId;
       const { config: startupConfig, ...nativeParams } = threadParams;
-      const result = await owned.request(target ? 'thread/resume' : 'thread/start', {
-        ...nativeParams, ...(target ? { threadId: target } : {}),
-      }, { signal });
+      let params = nativeParams;
+      if (target) params.threadId = target;
+      else if (systemPrompt) {
+        const { config } = await owned.request('config/read', { cwd, includeLayers: false }, { signal });
+        const selected = selectNativeSystemPrompt({ ...systemPrompt, cwd, instanceKey, config, model: params.model });
+        if (selected) {
+          if (selected.mode === 'append' && config.developer_instructions) params.developerInstructions = config.developer_instructions;
+          params = injectSystemPromptIntoThreadStart({ method: 'thread/start', params }, selected).params;
+        }
+      }
+      const result = await owned.request(target ? 'thread/resume' : 'thread/start', params, { signal });
       if (!result.thread?.id || (target && result.thread.id !== target)) throw new Error('App Server returned a different thread');
       nativeThreadId = result.thread.id;
       onSessionReady?.(result.thread);

@@ -3,6 +3,7 @@ import { proxyAssignmentState } from './utils/proxyProfileDisplay';
 import React from 'react';
 import { ConfigProvider, theme, Modal, Spin, Button, message } from 'antd';
 import { uploadFileAndGetPath } from './components/terminal/TerminalPanel';
+import { finishParkedUpload } from './components/chat/workspaceDraft';
 import { isMobile, isPad, hasNativeZoom } from './env';
 import WorkspaceList from './components/dashboard/WorkspaceList';
 import { restoreSdkResumeSession } from './utils/sdkResumeApi';
@@ -138,7 +139,6 @@ class AppBase extends React.Component {
       localLogsLoading: false,
       showAll: false,
       lang: getLang(),
-      userProfile: null,    // { name, avatar }
       projectName: workspace?.target.projectName || '',
       // codex 自己存的项目偏好 model（~/.codex.json projects[cwd].lastModelUsage 推断），
       // 用作 AppHeader 血条 calibration 'auto' 启动期的回落 hint（避 haiku init ping 误判 200K）。
@@ -960,12 +960,6 @@ class AppBase extends React.Component {
     // initSSE 仍可读 this._prefsReady(getter 代理到 context),resume_prompt 行为不变。
     this.context._prefsReady.then(data => this._hydratePrefsFromData(data));
 
-    // 获取系统用户头像和名字
-    fetch(apiUrl('/api/user-profile'))
-      .then(res => res.json())
-      .then(data => { if (!this._unmounted) this.setState({ userProfile: data }); })
-      .catch(() => { });
-
     this._initializeViewerFromLocation();
   }
 
@@ -1465,6 +1459,7 @@ class AppBase extends React.Component {
       let response = await fetchLogV2Snapshot({
         limit: snapshotLimit,
         knownCursor: cached?.end?.cursor,
+        knownWindowCount: cached?.checkpoint?.winners?.length,
         signal: controller.signal,
       });
       let snapshot;
@@ -1473,6 +1468,7 @@ class AppBase extends React.Component {
       } catch (error) {
         if (!response.start.notModified) throw error;
         response = await fetchLogV2Snapshot({ limit: snapshotLimit, signal: controller.signal });
+        if (response.start.notModified) throw error;
         snapshot = response;
       }
       if (epoch !== this._v2Epoch || this._unmounted) return false;
@@ -1485,6 +1481,7 @@ class AppBase extends React.Component {
         snapshot = response;
         archive = new LogV2Archive(snapshot);
       }
+      if (epoch !== this._v2Epoch || this._unmounted) return false;
       if (!response.start.notModified) saveV2CachedSnapshot(cacheScope, snapshot);
       this._v2Archive = archive;
       this._v2SessionLinkOwner = response.sessionLinkOwner;
@@ -2103,6 +2100,7 @@ class AppBase extends React.Component {
         readOnly: true,
         limit: snapshotLimit,
         knownCursor: cached?.end?.cursor,
+        knownWindowCount: cached?.checkpoint?.winners?.length,
         signal: controller.signal,
       });
       let snapshot;
@@ -2113,6 +2111,7 @@ class AppBase extends React.Component {
         response = await fetchLogV2Snapshot({
           file, readOnly: true, limit: snapshotLimit, signal: controller.signal,
         });
+        if (response.start.notModified) throw error;
         snapshot = response;
       }
       if (epoch !== this._v2Epoch || this._unmounted || this._localLogFile !== file) return;
@@ -2127,6 +2126,7 @@ class AppBase extends React.Component {
         snapshot = response;
         archive = new LogV2Archive(snapshot);
       }
+      if (epoch !== this._v2Epoch || this._unmounted || this._localLogFile !== file) return;
       if (!response.start.notModified) saveV2CachedSnapshot(cacheScope, snapshot);
       this._v2Archive = archive;
       this._v2AppliedSeq = snapshot.end.cursor.throughSeq;
@@ -3250,6 +3250,10 @@ class AppBase extends React.Component {
       // 关键顺序:先派发已 resolve 路径(落 pendingUploadPaths→pendingImages),再在同一 .then(同 tick,
       // React 批处理合并)清掉本批占位 —— 保证 ChatView 的 drain 重发在同一次渲染里读到已就绪的 pendingImages,
       // 不会出现「占位先清空、路径还没到 → drain 发出纯文字」的拖拽路径丢图竞态。
+      if (this._unmounted) {
+        if (!ctx?.toTerminal) items.forEach(({ id }, i) => finishParkedUpload(id, results[i]?.path, 'drop'));
+        return;
+      }
       this._dispatchUploadedFiles(results, ctx);
       const ids = new Set(items.map(i => i.id));
       this.setState(prev => ({ uploadingDrop: (prev.uploadingDrop || []).filter(d => !ids.has(d.id)) }));

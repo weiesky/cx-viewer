@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Modal } from 'antd';
-import { apiUrl } from '../../utils/apiUrl';
+import { apiUrl, withViewParams } from '../../utils/apiUrl';
+import { t } from '../../i18n';
 
 /**
  * Shared HTML file preview modal (sandboxed iframe over /api/file-raw).
@@ -18,8 +19,31 @@ export function htmlPreviewUrl(path, { project, instance, target } = {}) {
   return apiUrl(scopedPrefix + encodedPath);
 }
 
+// srcDoc does not inherit the response CSP. Keep scripts and styles inline
+// for self-contained reports, with no access to sibling files or the network.
+const standaloneHeader = `<!doctype html><base href="about:blank"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; media-src data:; base-uri 'none'; form-action 'none'">`;
+
+function StandalonePreview({ url, title }) {
+  const [html, setHtml] = useState(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    fetch(url, { cache: 'no-store', signal }).then(response => {
+      if (!response.ok || !/^text\/html\b/i.test(response.headers.get('content-type'))) throw new Error('HTML unavailable');
+      return response.text();
+    }).then(text => { if (!signal.aborted) setHtml(text); })
+      .catch(() => { if (!signal.aborted) setHtml(''); });
+    return () => controller.abort();
+  }, [url]);
+  if (!html) return <div role="status">{t(html === null ? 'ui.loading' : 'ui.fileLoadError.reason.realpath-failed')}</div>;
+  return <iframe title={title} sandbox="allow-scripts" referrerPolicy="no-referrer"
+    style={{ width: '100%', height: '100%', border: 'none' }} srcDoc={standaloneHeader + html} />;
+}
+
 export default function HtmlPreviewModal({ path, onClose, zIndex = 1100, project, instance, target }) {
   if (!path) return null;
+  const standalone = !target && /^(?:\/(?![\\/])|[a-z]:[\\/])/i.test(path)
+    ? apiUrl(withViewParams(`/api/file-raw?path=${encodeURIComponent(path)}&chatHtml=1`, { instance })) : null;
   return (
     <Modal
       open
@@ -38,7 +62,7 @@ export default function HtmlPreviewModal({ path, onClose, zIndex = 1100, project
       }}
       centered
     >
-      <iframe
+      {standalone ? <StandalonePreview key={standalone} url={standalone} title={path} /> : <iframe
         // Path-style URL (not ?path=...): relative `<script src="sorter.js">` in
         // the HTML then resolves to `/api/file-raw/<dir>/sorter.js` (same dir),
         // which c8/nyc-style coverage reports depend on. Each path segment is
@@ -52,7 +76,7 @@ export default function HtmlPreviewModal({ path, onClose, zIndex = 1100, project
         // No popup / form: c8/nyc reports are purely static interactions
         // (sortable / folding / inline location.hash jumps) and need neither.
         sandbox="allow-scripts"
-      />
+      />}
     </Modal>
   );
 }

@@ -88,9 +88,23 @@ function withProfile(config, origins, launch, env) {
   return effective;
 }
 
+export function selectNativeSystemPrompt({ logDir, cwd, config, model, resolveModel, instanceKey }) {
+  if (!config || config.model_instructions_file || config.instructions) return null;
+  try {
+    return selectSystemPrompt({ logDir, cwd, model: resolveModel?.(cwd, instanceKey) || model || config.model || null });
+  } catch {
+    throw Object.assign(new Error('Managed system prompt could not be loaded'), { code: 'CXV_MANAGED_PROMPT_LOAD_FAILED' });
+  }
+}
+
+// The CLI takes TOML overrides while the official SDK serializes a config object.
+function nativeOverride(key, value, selected, close = noop) {
+  return { args: ['-c', `${key}=${JSON.stringify(value)}`], config: { [key]: value }, selected, close };
+}
+
 // No model turn or GUI is started by preparation. The caller owns both the
 // native exec and the returned cleanup, including spawn errors and shutdown.
-export async function prepareHeadlessSystemPrompt({ codexPath, args, cwd, logDir, model = null, resolveModel = null, env = process.env, readConfig = readNativeConfig, signal }) {
+export async function prepareHeadlessSystemPrompt({ codexPath, args, cwd, logDir, model = null, resolveModel = null, instanceKey, env = process.env, readConfig = readNativeConfig, signal }) {
   if (env.CXV_DISABLE_AUTO_SYSTEM_PROMPT === '1') return { args: [], close: noop };
   const launch = headlessPromptLaunch(args, cwd);
   if (!launch) return { args: [], close: noop };
@@ -98,14 +112,11 @@ export async function prepareHeadlessSystemPrompt({ codexPath, args, cwd, logDir
   signal?.throwIfAborted();
   const config = withProfile(state.config || {}, state.origins, launch, env);
   // Explicit native instructions retain authority in every config layer.
-  if (config.model_instructions_file || config.instructions) return { args: [], close: noop };
-  let selected;
-  try { selected = selectSystemPrompt({ logDir, cwd: launch.cwd, model: (resolveModel ? resolveModel(launch.cwd) : model) || config.model || null }); }
-  catch { throw Object.assign(new Error('Managed system prompt could not be loaded'), { code: 'CXV_MANAGED_PROMPT_LOAD_FAILED' }); }
+  const selected = selectNativeSystemPrompt({ logDir, cwd: launch.cwd, config, model, resolveModel, instanceKey });
   if (!selected) return { args: [], close: noop };
   if (selected.mode === 'append') {
     const host = typeof config.developer_instructions === 'string' ? config.developer_instructions : '';
-    return { args: ['-c', `developer_instructions=${JSON.stringify(host.trim() ? `${host}\n\n${selected.text}` : selected.text)}`], selected, close: noop };
+    return nativeOverride('developer_instructions', host.trim() ? `${host}\n\n${selected.text}` : selected.text, selected);
   }
   let root;
   try { root = mkdtempSync(join(tmpdir(), 'cxv-native-prompt-')); }
@@ -113,6 +124,5 @@ export async function prepareHeadlessSystemPrompt({ codexPath, args, cwd, logDir
   const file = join(root, 'instructions.md');
   try { writeFileSync(file, selected.text, { mode: 0o600, flag: 'wx' }); }
   catch { rmSync(root, { recursive: true, force: true }); throw Object.assign(new Error('Managed system prompt file could not be written'), { code: 'CXV_MANAGED_PROMPT_LOAD_FAILED' }); }
-  return { args: ['-c', `model_instructions_file=${JSON.stringify(file)}`], selected,
-    close() { rmSync(root, { recursive: true, force: true }); } };
+  return nativeOverride('model_instructions_file', file, selected, () => rmSync(root, { recursive: true, force: true }));
 }

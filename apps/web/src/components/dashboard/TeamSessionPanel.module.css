@@ -231,7 +231,6 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  overflow: hidden;
   color: var(--model-logo-mono);
 }
 

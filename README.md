@@ -75,6 +75,14 @@ Supported options after `exec`/`e` are parsed normally; put literal prompts
 after `--` to preserve option-like text. SDK mode does not forward arbitrary
 Codex CLI flags through the SDK API.
 
+Open **Edit System Prompt** in the header menu to configure new conversations.
+Both SDK transports support **Append** (adds developer instructions) and
+**Override** (replaces the model's base instructions), tested with Codex CLI
+0.178.0. An explicit native `model_instructions_file` takes precedence. Changes
+do not rewrite Codex configuration or alter existing or resumed threads.
+Keep secrets out of prompts. They can appear in session logs and, for SDK
+exec append mode, process arguments.
+
 ```bash
 cxv                                         # == codex (interactive mode)
 cxv continue                                # == codex resume --last

@@ -96,25 +96,31 @@ export async function fetchLogV2Snapshot({
   file = null,
   readOnly = false,
   knownCursor = null,
+  knownWindowCount,
   signal,
   fetchImpl = fetch,
 } = {}) {
   const query = new URLSearchParams({ limit: String(Math.max(0, limit | 0)) });
   if (file) query.set('file', file);
   if (readOnly) query.set('mode', 'readonly');
-  if (knownCursor?.archive?.generation) {
+  if (knownCursor?.archive?.generation && knownCursor.fileVersion
+      && Number.isSafeInteger(knownWindowCount) && knownWindowCount >= 0) {
     query.set('knownProjectId', knownCursor.archive.projectId || '');
     query.set('knownSessionId', knownCursor.archive.sessionId || '');
     query.set('knownGeneration', knownCursor.archive.generation);
     query.set('knownThroughSeq', String(knownCursor.throughSeq));
     query.set('knownTimelineBytes', String(knownCursor.timelineBytes));
+    query.set('knownFileVersion', knownCursor.fileVersion);
+    query.set('knownWindowCount', String(knownWindowCount));
     if (knownCursor.fileId) query.set('knownFileId', knownCursor.fileId);
     if (knownCursor.tailHash) query.set('knownTailHash', knownCursor.tailHash);
   }
   const response = await fetchImpl(apiUrl(`/api/log-v2/snapshot?${query}`), { signal });
   const sessionLinkOwner = response.headers?.get?.('X-CX-Session-Link-Owner') || null;
   try {
-    return { ...await parseWireWindow(response), sessionLinkOwner };
+    const snapshot = await parseWireWindow(response);
+    snapshot.start.snapshotValidated = response.headers?.get?.('X-CX-Log-Snapshot-Validated') === '1';
+    return { ...snapshot, sessionLinkOwner };
   } catch (error) {
     if (response.status === 404) error.sessionLinkOwner = sessionLinkOwner;
     throw error;

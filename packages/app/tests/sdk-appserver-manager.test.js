@@ -148,6 +148,14 @@ test('native image tool results reach the existing image extractor while raw art
     assert.equal(mcp.body.raw_item.result.content[1].mimeType, 'image/png');
     const dynamic = entries.find(entry => entry.method === 'TOOL' && entry.body._callId === 'dynamic-image');
     assert.equal(dynamic.body.raw_item.rawItem.success, true);
+
+    const original = structuredClone(main.body.input);
+    results[0].content.length = 0;
+    await sendUserMessage('after images', view);
+    const turns = entries.filter(entry => entry.mainAgent);
+    assert.equal(turns.length, 2);
+    assert.deepEqual(turns[1].body.input.slice(0, original.length), original);
+    assert.equal(main.body.input.length, original.length);
   });
 });
 

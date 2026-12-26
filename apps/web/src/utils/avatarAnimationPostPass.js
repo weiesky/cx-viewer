@@ -3,7 +3,7 @@ import { shouldAnimateTeammateAvatar, pickAvatarAnimationTargets } from './teamm
 
 /**
  * Avatar animation loading strategy — post-pass applied at the end of
- * ChatView.buildAllItems, once every item is known. Teammate rows animate
+ * ChatView.buildAllItems, once every item is known. Portrait rows animate
  * their one-shot draw-in only when within the 60s window of the newest item's
  * timestamp; the single newest teammate row always animates ("welcome flourish"
  * on historic logs). Losers get cloneElement({ animateAvatar: false }) —
@@ -15,7 +15,7 @@ import { shouldAnimateTeammateAvatar, pickAvatarAnimationTargets } from './teamm
  * refresh whenever new data rebuilds the list.
  *
  * @param {Array} items - freshly built ChatMessage element array; mutated in place
- * @returns {Array} the same array, with stale teammate rows cloned to static
+ * @returns {Array} the same array, with stale portrait rows cloned to static
  */
 export function applyAvatarAnimationTargets(items) {
   const scanEntries = items.map((item) => ({
@@ -23,25 +23,20 @@ export function applyAvatarAnimationTargets(items) {
     isTeammateAvatar: isTeammateAvatarItem(item?.props),
   }));
   const { latestMs, newestTeammateIdx } = pickAvatarAnimationTargets(scanEntries);
-  if (newestTeammateIdx === -1) return items;
   for (let i = 0; i < items.length; i++) {
-    if (!scanEntries[i].isTeammateAvatar) continue;
-    const animate = i === newestTeammateIdx ||
-      shouldAnimateTeammateAvatar(items[i].props.timestamp, latestMs);
-    if (!animate) items[i] = React.cloneElement(items[i], { animateAvatar: false });
+    const props = items[i]?.props;
+    if (!props || props.animateAvatar === false || i === newestTeammateIdx) continue;
+    // Even a custom user photo may fail and show the fallback after mount.
+    if (!scanEntries[i].isTeammateAvatar && props.role !== 'user') continue;
+    if (!shouldAnimateTeammateAvatar(props.timestamp, latestMs)) {
+      items[i] = React.cloneElement(items[i], { animateAvatar: false });
+    }
   }
   return items;
 }
 
-// Mirrors ChatMessage.render()'s THREE teammate-avatar branches:
-// renderSubAgentChatMessage (role 'sub-agent-chat'), renderSubAgentMessage
-// (role 'sub-agent' — currently never constructed, covered defensively), and
-// renderTeammateMessage (role 'teammate-message'). If ChatMessage gains a new
-// teammate-avatar branch, add it here — rows missed by this predicate default
-// to animated forever.
 export function isTeammateAvatarItem(props) {
   if (!props) return false;
-  return (props.role === 'sub-agent-chat' && (props.isTeammate || !!(props.nativeAgentAvatar && props.runIdentity)))
-    || (props.role === 'sub-agent' && props.isTeammate)
-    || props.role === 'teammate-message';
+  return props.role === 'sub-agent-chat' || props.role === 'sub-agent'
+    || props.role === 'teammate-message' || (props.role === 'assistant' && !!props.isTeammate);
 }

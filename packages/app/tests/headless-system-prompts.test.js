@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, wri
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { headlessPromptLaunch, prepareHeadlessSystemPrompt } from '../lib/headless-system-prompts.js';
+import { createSdkExecTransport } from '../lib/sdk-exec-transport.js';
 import { getModelSystemPrompts, saveDefaultSystemPrompt, saveModelSystemPrompt } from '../lib/model-system-prompts.js';
 
 function fixture(t) {
@@ -14,6 +15,47 @@ function fixture(t) {
   return { root, cwd, codexHome, logDir, env: { CODEX_HOME: codexHome } };
 }
 const readConfig = async () => ({ config: { model: 'k3' } });
+
+test('SDK exec uses workspace instructions only on fresh launch and releases the private file on success or failure', async t => {
+  const ctx = fixture(t);
+  saveDefaultSystemPrompt({ ...ctx, mode: 'override', text: 'custom ${model.name}' });
+  let reads = 0, file, fail = false;
+  class Codex {
+    constructor({ config }) { this.config = config; }
+    startThread() {
+      file = this.config.model_instructions_file;
+      assert.equal(readFileSync(file, 'utf8'), 'custom chosen');
+      if (fail) throw new Error('fixture start failure');
+      return { id: 'original', runStreamed: async text => {
+        assert.equal(text, 'first');
+        return { events: [{ type: 'thread.started', thread_id: 'original' }] };
+      } };
+    }
+    resumeThread(id) {
+      assert.equal(id, 'original');
+      assert.deepEqual(this.config, { features: { example: true } });
+      return { id, runStreamed: async text => { assert.equal(text, 'next'); return { events: [] }; } };
+    }
+  }
+  const start = () => createSdkExecTransport({ Codex, cwd: ctx.cwd, instanceKey: 'owner', codexPath: 'unused',
+    codexOptions: { config: { features: { example: true } } }, threadOptions: { model: 'chosen' },
+    contextReaderFactory: () => null, systemPrompt: { logDir: ctx.logDir, readConfig: async ({ launch }) => {
+      reads++;
+      assert.deepEqual(launch.configArgs, ['-c', 'features.example=true']);
+      return { config: { model: 'configured' } };
+    } } });
+  const transport = start();
+  const first = await transport.runStreamed('first', {});
+  assert.ok(existsSync(file));
+  for await (const _ of first.events) {}
+  assert.equal(existsSync(file), false);
+  await transport.runStreamed('next', {});
+  await start().runStreamed('next', { threadId: 'original' });
+  assert.equal(reads, 1);
+  fail = true;
+  await assert.rejects(start().runStreamed('first', {}), /fixture start failure/);
+  assert.equal(existsSync(file), false);
+});
 
 test('a corrupted managed prompt fails closed without exposing its path or content', async t => {
   const ctx = fixture(t);

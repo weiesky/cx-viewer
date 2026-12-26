@@ -2,7 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom';
 import { Collapse, Typography, Radio, Checkbox, Input, Button, Tooltip, Popover, message } from 'antd';
 import { SearchOutlined, LoadingOutlined } from '@ant-design/icons';
-import { escapeHtml, truncateText, getSvgAvatar } from '../../utils/helpers';
+import { escapeHtml, truncateText, getSvgAvatar, getModelAvatar } from '../../utils/helpers';
 import { formatHms, formatMonthDayTime } from '../../utils/formatters';
 import { compactResultPreview, hasInlineToolResultImage } from '../../utils/toolResultCore.js';
 import { extractWebResultGroups } from '../../utils/webResultGrouping';
@@ -12,8 +12,8 @@ import WebResultsView from '../viewers/WebResultsView';
 import MarkdownBlock from '../viewers/MarkdownBlock';
 import { IM_SOURCE_ICONS } from '../settings/imPlatforms';
 import { parseImOrigin } from '../../utils/imOrigin';
-import { getTeammateAvatar } from '../../utils/teammateAvatars';
-import { subAgentAvatarType } from '../../utils/conversationRoleFilter';
+import { getSubAgentAvatar } from '../../utils/teammateAvatars';
+import PortraitAvatar, { UserAvatar } from '../common/PortraitAvatar';
 import { renderAssistantText } from '../../utils/systemTags';
 import { apiUrl } from '../../utils/apiUrl';
 import { findUserImageRefs } from "@cxv/core/userImageRefs";
@@ -35,8 +35,6 @@ import { getToolPatchOperations } from '../../utils/applyPatchParser.js';
 import ApplyPatchView from './ApplyPatchView';
 
 import ChatImage from '../common/ChatImage';
-import defaultAvatarUrl from '../../img/default-avatar.svg';
-import defaultModelAvatarUrl from '../../img/default-model-avatar.svg';
 import styles from './ChatMessage.module.css';
 import markdownStyles from '../viewers/MarkdownBlock.module.css';
 
@@ -44,6 +42,41 @@ import markdownStyles from '../viewers/MarkdownBlock.module.css';
 // from a ⟦im:<id>⟧ marker maps to its brand icon + color. Unknown ids render no icon.
 
 const { Text } = Typography;
+
+function formatShellDuration(ms) {
+  const m = Math.floor(ms / 60000);
+  const s = Math.floor(ms / 1000) % 60;
+  if (m) return s ? t('ui.minuteSecond', { m, s }) : t('ui.minute', { m });
+  return (s ? t('ui.second', { s }) : '') + t('ui.millisecond', { ms: ms % 1000 });
+}
+
+// Each live frame replaces the previous one in SDK item order. Select by
+// original index so new activity never renumbers a visible Markdown block.
+function liveTurnPreview(content, statuses, results) {
+  const maxUpdates = 2, maxActions = 4;
+  if (content.length <= maxUpdates + maxActions) return null;
+  const indices = [];
+  let updates = 0, actions = 0, failures = 0;
+  for (let i = content.length - 1; i >= 0; i--) {
+    const block = content[i];
+    if (block.type === 'text') {
+      if (++updates <= maxUpdates) indices.push(i);
+      continue;
+    }
+    const tool = block.type === 'tool_use';
+    const status = tool && statuses[block.id];
+    const result = tool && results[block.id];
+    if (status === 'failed') failures++;
+    // Count consecutive commands together. Running and failed commands
+    // end a run, matching the inline shell disclosure below.
+    if (status !== 'completed' || content[i + 1]?.type !== 'tool_use') actions++;
+    if ((updates < maxUpdates && actions <= maxActions) || status === 'in_progress'
+        || result?.isPermissionDenied || hasInlineToolResultImage(result)) {
+      indices.push(i);
+    }
+  }
+  return indices.length < content.length ? { indices: indices.reverse(), failures } : null;
+}
 
 function AskValidationBadge({ resultText }) {
   if (!resultText) return null;
@@ -75,16 +108,13 @@ function ViewRequestIcon() {
 //   → renderAssistantMessage 把 showTrailingCursor 透传为 <ModelAvatar streaming>
 //   → 这里的 memo 浅比较 streaming bool 变化 → 切换 svgAnimated / svg
 //   → streaming 变 false 时自动切回静态 svg
-const ModelAvatar = React.memo(function ModelAvatar({ modelInfo, streaming }) {
-  const svgSource = (streaming && modelInfo?.svgAnimated) || modelInfo?.svg;
-  if (svgSource) {
-    return (
-      <div className={styles.avatar} style={{ background: modelInfo.color || 'var(--bg-model-avatar)' }}
-        dangerouslySetInnerHTML={{ __html: svgSource }}
-      />
-    );
-  }
-  return <img src={defaultModelAvatarUrl} className={styles.avatarImg} alt={modelInfo?.name || 'Agent'} />;
+export const ModelAvatar = React.memo(function ModelAvatar({ modelInfo, streaming, className = styles.avatar }) {
+  const avatar = getModelAvatar(modelInfo);
+  return (
+    <div className={className} style={{ background: avatar.color || 'var(--bg-model-avatar)' }}
+      aria-hidden="true" dangerouslySetInnerHTML={{ __html: (streaming && avatar.svgAnimated) || avatar.svg }}
+    />
+  );
 });
 
 const AssistantLabel = React.memo(function AssistantLabel({ name, extra, timeStr, requestIndex, onViewRequest, showFullToolContent }) {
@@ -163,7 +193,7 @@ class ChatMessage extends React.Component {
       p.onAskQuestionCancel !== n.onAskQuestionCancel ||
       p.onAskQuestionAutoCancel !== n.onAskQuestionAutoCancel ||
       p.askMetaMap !== n.askMetaMap ||
-      p.lang !== n.lang || p.runMembers !== n.runMembers || p.runMember !== n.runMember || p.minimalChat !== n.minimalChat || p.runIdentity !== n.runIdentity || p.nativeAgentAvatar !== n.nativeAgentAvatar ||
+      p.lang !== n.lang || p.runMembers !== n.runMembers || p.runMember !== n.runMember || p.minimalChat !== n.minimalChat || p.runIdentity !== n.runIdentity || p.agentRole !== n.agentRole ||
       p.taskNotification?.taskId !== n.taskNotification?.taskId;
   }
 
@@ -233,17 +263,6 @@ class ChatMessage extends React.Component {
     );
   }
 
-  renderModelAvatar(modelInfo) {
-    if (modelInfo?.svg) {
-      return (
-        <div className={styles.avatar} style={{ background: modelInfo.color || 'var(--bg-model-avatar)' }}
-          dangerouslySetInnerHTML={{ __html: modelInfo.svg }}
-        />
-      );
-    }
-    return <img src={defaultModelAvatarUrl} className={styles.avatarImg} alt={modelInfo?.name || 'Agent'} />;
-  }
-
   // IM 对话记录里，助手（MainAgent）一侧的身份用所属 IM 平台的 logo + 名称呈现（imAgent = {name, Icon, color}）。
   // 平台图标是 currentColor 单色 svg，套进圆形头像容器：用 span 包一层避免命中 `.avatar > svg{width:100%}` 被撑满。
   renderImAgentAvatar(imAgent) {
@@ -257,13 +276,10 @@ class ChatMessage extends React.Component {
   }
 
   // override = 该条消息的发送者身份（IM 来源时按 senderId 查到的 {name, avatar}）；缺省回落全局 userProfile。
-  renderUserAvatar(bgColor, override) {
+  renderUserAvatar(override) {
     const profile = override || this.props.userProfile;
-    if (profile?.avatar) {
-      return <img src={profile.avatar} className={styles.avatarImg} alt={profile.name || 'User'}
-        onError={(e) => { e.target.onerror = null; e.target.src = defaultAvatarUrl; }} />;
-    }
-    return <img src={defaultAvatarUrl} className={styles.avatarImg} alt={profile?.name || 'User'} />;
+    return <UserAvatar src={profile?.avatar} className={styles.avatarImg}
+      alt={profile?.name || 'User'} animated={this.props.animateAvatar} />;
   }
 
   getUserName(override) {
@@ -306,7 +322,7 @@ class ChatMessage extends React.Component {
           />
         );
       }
-      return <MarkdownBlock key={i} text={seg.content} trailingCursor={i === lastMdIdx} />;
+      return <MarkdownBlock key={i} text={seg.content} chatImages trailingCursor={i === lastMdIdx} />;
     });
   }
 
@@ -326,12 +342,12 @@ class ChatMessage extends React.Component {
     if (tu.name !== 'shell_command' || !Number.isSafeInteger(startMs) || startMs <= 0) return <>{label}{status}</>;
     const start = new Date(startMs);
     if (Number.isNaN(start.getTime())) return <>{label}{status}</>;
-    const seconds = Number.isSafeInteger(endMs) && endMs >= startMs && this.props.toolStatusMap?.[tu.id] !== 'in_progress'
-      ? Math.round((endMs - startMs) / 1000) : null;
+    const duration = Number.isSafeInteger(endMs) && endMs >= startMs && this.props.toolStatusMap?.[tu.id] !== 'in_progress'
+      ? formatShellDuration(endMs - startMs) : null;
     return <>
       <span className={styles.shellTime}>{formatHms(start)}</span>
       {label}{status}
-      {seconds != null && <span className={styles.shellTime}>{t('ui.minuteSecond', { m: Math.floor(seconds / 60), s: seconds % 60 })}</span>}
+      {duration && <span className={styles.shellTime}>{duration}</span>}
     </>;
   }
 
@@ -922,7 +938,7 @@ class ChatMessage extends React.Component {
               />
             ))}
           </div>
-          {this.renderUserAvatar('#1e40af', senderProfile)}
+          {this.renderUserAvatar(senderProfile)}
         </div>
       );
     }
@@ -965,7 +981,7 @@ class ChatMessage extends React.Component {
           </div>
           {this.renderHighlightBubble(styles.bubbleUser, bubbleContent)}
         </div>
-        {this.renderUserAvatar('#1e40af', senderProfile)}
+        {this.renderUserAvatar(senderProfile)}
       </div>
     );
   }
@@ -1089,6 +1105,11 @@ class ChatMessage extends React.Component {
   }
 
   renderAssistantContent(content, toolResultMap = {}, opts = {}) {
+    // Only ChatView's transient stream has live tool statuses. A completed
+    // turn (including one in the active session) uses the normal transcript.
+    if (this.props.showTrailingCursor && this.props.toolStatusMap && !this.props.isHistoryLog) {
+      return this._renderLiveTurn(content, toolResultMap);
+    }
     const enableWebResultGrouping = opts.enableWebResultGrouping ?? true;
     if (enableWebResultGrouping && Array.isArray(content)) {
       const { groups, consumedIndices } = extractWebResultGroups(content);
@@ -1099,10 +1120,48 @@ class ChatMessage extends React.Component {
     return this._renderAssistantContentLegacy(content, toolResultMap);
   }
 
-  // Codex reasoning is short: both renderers show it directly as plain text.
-  _renderThinkingEntry(thinkingText, isEmpty, isCursorTarget) {
+  _renderLiveTurn(content, toolResultMap) {
+    const nodes = [];
+    const preview = liveTurnPreview(content, this.props.toolStatusMap, toolResultMap);
+    const expanded = !!preview && !!this.state.liveTurnExpanded;
+    if (preview) {
+      nodes.push(
+        <button key="live-turn" type="button" className={styles.liveTurnToggle} aria-expanded={expanded}
+          title={t(expanded ? 'ui.collapse' : 'ui.expand')}
+          onClick={() => {
+            this.props.onInspectProgress?.();
+            this.setState(prev => ({ liveTurnExpanded: !prev.liveTurnExpanded }));
+          }}>
+          {t('ui.liveTurnSteps', { count: content.length })}
+          {preview.failures > 0 && <span data-status="failed">{t('ui.workflow.status.failed')} {preview.failures}</span>}
+        </button>
+      );
+    }
+    // Expand the full turn in one action, including nested shell runs.
+    const indices = expanded ? null : preview?.indices;
+    const visible = indices ? indices.map(i => content[i]) : content;
+    const folds = expanded ? null : this._shellFolds([{ ...this.props, content: visible, toolResultMap }]);
+    for (const [index, block] of visible.entries()) {
+      const i = indices ? indices[index] : index;
+      const tail = i === content.length - 1;
+      if (block.type === 'thinking') {
+        const { text, isEmpty } = mergeThinkingBlocks([block]);
+        nodes.push(this._renderThinkingEntry(text, isEmpty, tail, `thinking-${i}`));
+      } else if (block.type === 'text') {
+        const { segments } = renderAssistantText(block.text);
+        if (segments.length) nodes.push(
+          <div key={`text-${i}`} className="chat-boxer">{this.renderSegments(segments, tail)}</div>
+        );
+      } else if (block.type === 'tool_use') {
+        this._appendTool(nodes, block, toolResultMap[block.id], folds?.get(block), false);
+      }
+    }
+    return nodes;
+  }
+
+  _renderThinkingEntry(thinkingText, isEmpty, isCursorTarget, key = 'thinking') {
     return (
-      <div key="thinking" className={styles.collapseMargin}>
+      <div key={key} className={styles.collapseMargin}>
         {isEmpty ? (
           <div className={styles.thinkingEmptyHint}>
             <Text type="secondary" className={styles.thinkingEmptyText}>{t('ui.thinkingEmpty')}</Text>
@@ -1171,6 +1230,18 @@ class ChatMessage extends React.Component {
     );
   }
 
+  _toggleShellRun(runKey, event) {
+    // In merged history the button moves between members and is remounted.
+    this.props.onInspectProgress?.();
+    this._focusShellRun = event?.currentTarget?.matches(':focus') ? runKey : null;
+    this.setState(prev => {
+      const expandedShellRuns = new Set(prev.expandedShellRuns);
+      if (expandedShellRuns.has(runKey)) expandedShellRuns.delete(runKey);
+      else expandedShellRuns.add(runKey);
+      return { expandedShellRuns };
+    }, () => { this._focusShellRun = null; });
+  }
+
   // A live bubble owns one content array. A merged history bubble may
   // distribute the same run over many messages with separate result maps.
   _shellFolds(messages) {
@@ -1178,34 +1249,33 @@ class ChatMessage extends React.Component {
     const run = [];
     const flush = () => {
       if (run.length > 3) {
-        const first = run[0], count = run.length - 2;
+        const first = run[0], count = run.length - 1;
         const runKey = `${first._cxvTimeline?.startMs ?? ''}:${first.id}`;
         const expanded = this.state.expandedShellRuns?.has(runKey) || false;
         const title = `${t(expanded ? 'ui.collapse' : 'ui.expand')} ${count} shell_command`;
         const toggle = (
           <button key={`shell-fold-${first.id}`} type="button" className={styles.shellFold}
             aria-expanded={expanded} aria-label={title} title={title}
-            onClick={() => this.setState(prev => {
-              const expandedShellRuns = new Set(prev.expandedShellRuns);
-              if (expandedShellRuns.has(runKey)) expandedShellRuns.delete(runKey);
-              else expandedShellRuns.add(runKey);
-              return { expandedShellRuns };
-            })}>
+            ref={this._focusShellRun === runKey ? node => node?.focus({ preventScroll: true }) : null}
+            onClick={event => this._toggleShellRun(runKey, event)}>
             {expanded ? t('ui.collapse') : '...'}
           </button>
         );
-        folds.set(first, { toggle, hidden: !expanded });
-        if (!expanded) for (let i = 1; i < count; i++) folds.set(run[i], { hidden: true });
+        // In a merged run only the last member owns the latest command's result and timestamp.
+        if (!expanded) for (let i = 0; i < count; i++) folds.set(run[i], { hidden: true });
+        folds.set(expanded ? first : run[count], { toggle, expanded });
       }
       run.length = 0;
     };
-    for (const { role, content, toolResultMap, activeDangerousPrompt } of messages) {
+    for (const { role, content, toolResultMap, toolStatusMap, activeDangerousPrompt } of messages) {
       if (role === 'system') { flush(); continue; }
       for (const block of content) {
         const result = toolResultMap?.[block?.id];
         if (block?.type === 'tool_use' && block.name === 'shell_command'
             && !(activeDangerousPrompt && !result) && !result?.isPermissionDenied && !hasInlineToolResultImage(result)) {
           run.push(block);
+          // A later command can finish before an earlier parallel one.
+          if (toolStatusMap?.[block.id] === 'in_progress' || toolStatusMap?.[block.id] === 'failed') flush();
         } else {
           flush();
         }
@@ -1216,10 +1286,15 @@ class ChatMessage extends React.Component {
   }
 
   _appendTool(nodes, tu, tr, fold, isFirstPending) {
-    if (fold?.toggle) nodes.push(fold.toggle);
     if (fold?.hidden) return;
     const compact = !this.props.showFullToolContent && !isFullDisplayTool(tu.name) && !this._getToolPatchOperations(tu).length;
-    nodes.push(compact ? this._renderSimplifiedToolPill(tu, tr) : this.renderToolCall(tu));
+    const call = compact ? this._renderSimplifiedToolPill(tu, tr) : this.renderToolCall(tu);
+    if (fold?.toggle) {
+      nodes.push(<div key={fold.toggle.key} className={styles.shellFoldRow}>
+        {fold.toggle}{!fold.expanded && call}
+      </div>);
+    }
+    if (!fold || fold.expanded) nodes.push(call);
     if (isFirstPending && this.props.activeDangerousPrompt && this.props.cliMode) {
       nodes.push(this.renderDangerApproval(tu.id, this.props.activeDangerousPrompt));
     }
@@ -1425,16 +1500,16 @@ class ChatMessage extends React.Component {
     // read as the MainAgent speaking in the teammate's own log. Main-view
     // assistant rows never carry isTeammate/label, so this branch is inert
     // outside _buildTeammateFallbackItems.
-    const ta = isTeammate && label ? getTeammateAvatar(label, { animated: this.props.animateAvatar !== false }) : null;
+    const showTeammate = isTeammate && label;
 
     return (
       <div className={styles.messageRow}>
-        {ta
-          ? <div className={styles.avatar} style={{ background: ta.color }} dangerouslySetInnerHTML={{ __html: ta.svg }} />
+        {showTeammate
+          ? this.renderAgentAvatar()
           : (imAgent ? this.renderImAgentAvatar(imAgent) : <ModelAvatar modelInfo={modelInfo} streaming={!!showTrailingCursor} />)}
-        <div className={styles.contentCol}>
+        <div className={styles.contentCol} data-live-turn={showTrailingCursor || undefined}>
           <AssistantLabel
-            name={ta ? label : (imAgent ? imAgent.name : (modelInfo?.name || 'MainAgent'))}
+            name={showTeammate ? label : (imAgent ? imAgent.name : (modelInfo?.name || 'MainAgent'))}
             timeStr={this.formatTime(timestamp)}
             requestIndex={requestIndex}
             onViewRequest={onViewRequest}
@@ -1446,11 +1521,9 @@ class ChatMessage extends React.Component {
     );
   }
 
-  _getSubAvatarType() {
-    if (this.props.isTeammate) return 'teammate';
-    if (this.props.avatarType) return this.props.avatarType;
-    const match = (this.props.label || '').match(/SubAgent:\s*(\w+)/i);
-    return subAgentAvatarType(match?.[1]);
+  renderAgentAvatar() {
+    return <PortraitAvatar className={styles.avatar} portrait={getSubAgentAvatar(this.props)}
+      animated={this.props.animateAvatar} />;
   }
 
   renderSubAgentChatMessage() {
@@ -1461,9 +1534,7 @@ class ChatMessage extends React.Component {
   }
 
   _renderSubAgentShell(innerContent) {
-    const { label, nativeAgentAvatar, runIdentity, isTeammate, animateAvatar } = this.props;
-    const avatarKey = nativeAgentAvatar && runIdentity ? `sa:${runIdentity}` : (isTeammate ? label : null);
-    const avatar = avatarKey ? getTeammateAvatar(avatarKey, { animated: animateAvatar !== false }) : null;
+    const { label } = this.props;
     return (
       <div className={styles.messageRowEnd}>
         <div className={styles.contentColLimited}>
@@ -1474,21 +1545,16 @@ class ChatMessage extends React.Component {
           </div>
           {this.renderHighlightBubble(styles.bubbleAssistant, innerContent)}
         </div>
-        <div className={styles.avatar} style={{ background: avatar ? avatar.color : 'var(--bg-sub-avatar)' }}
-          dangerouslySetInnerHTML={{ __html: avatar ? avatar.svg : getSvgAvatar(this._getSubAvatarType()) }}
-        />
+        {this.renderAgentAvatar()}
       </div>
     );
   }
 
   renderSubAgentMessage() {
     const { label, resultText, toolName, toolInput, images, workflow } = this.props;
-    const tmAvatar = this.props.isTeammate ? getTeammateAvatar(label, { animated: this.props.animateAvatar !== false }) : null;
     return (
       <div className={styles.messageRow}>
-        <div className={styles.avatar} style={{ background: tmAvatar ? tmAvatar.color : 'var(--bg-sub-avatar)' }}
-          dangerouslySetInnerHTML={{ __html: tmAvatar ? tmAvatar.svg : getSvgAvatar(this._getSubAvatarType()) }}
-        />
+        {this.renderAgentAvatar()}
         <div className={styles.contentCol}>
           {this.renderLabel(label)}
           <div className={styles.bubbleSubAgent}>
@@ -1502,7 +1568,6 @@ class ChatMessage extends React.Component {
   renderTeammateMessage() {
     const { text, label, timestamp } = this.props;
     const timeStr = this.formatTime(timestamp);
-    const ta = getTeammateAvatar(label, { animated: this.props.animateAvatar !== false });
 
     return (
       <div className={styles.messageRowEnd}>
@@ -1516,9 +1581,7 @@ class ChatMessage extends React.Component {
             <MarkdownBlock text={text || ''} />
           ))}
         </div>
-        <div className={styles.avatar} style={{ background: ta ? ta.color : 'var(--bg-sub-avatar)' }}
-          dangerouslySetInnerHTML={{ __html: ta ? ta.svg : getSvgAvatar('sub') }}
-        />
+        {this.renderAgentAvatar()}
       </div>
     );
   }
@@ -1545,7 +1608,7 @@ class ChatMessage extends React.Component {
 
     return (
       <div className={styles.messageRow}>
-        {this.renderModelAvatar(modelInfo)}
+        <ModelAvatar modelInfo={modelInfo} />
         <div className={styles.contentColLimited}>
           {this.renderLabel(modelInfo?.name || 'MainAgent', ' (Plan)')}
           <div className={styles.bubblePlan}>
@@ -1625,7 +1688,7 @@ class ChatMessage extends React.Component {
 
     return (
       <div className={styles.messageRow}>
-        {this.renderModelAvatar(modelInfo)}
+        <ModelAvatar modelInfo={modelInfo} />
         <div className={styles.contentCol}>
           {this.renderLabel(modelInfo?.name || 'MainAgent')}
           {this.renderHighlightBubble(styles.bubbleAssistant, innerContent)}

@@ -1,11 +1,10 @@
 import React, { useRef, useState, useCallback, useMemo, useEffect } from 'react';
 import { usePreviewTip } from '../common/HoverPreviewTip';
 import { Empty, Popover, Modal, Tooltip } from 'antd';
-import ChatMessage from '../chat/ChatMessage';
-import { getModelInfo } from '../../utils/helpers';
-import { getTeammateAvatar } from '../../utils/teammateAvatars';
+import ChatMessage, { ModelAvatar } from '../chat/ChatMessage';
+import PortraitAvatar from '../common/PortraitAvatar';
+import { getSubAgentAvatar } from '../../utils/teammateAvatars';
 import { renderMarkdown } from '../../utils/markdown';
-import defaultModelAvatarUrl from '../../img/default-model-avatar.svg';
 import { extractTeamSessions, isStrongTerminal, END_REASON } from '../../utils/teamSessionParser';
 import { buildTeamModalData } from '../../utils/teamModalBuilder';
 import { t } from '../../i18n';
@@ -197,6 +196,11 @@ function TeamButton({ requests, onOpenSession, navBtnClass }) {
       </button>
     </Popover>
   );
+}
+
+function TeamAgentAvatar({ agent }) {
+  return <PortraitAvatar className={styles.teamAgentAvatar}
+    portrait={getSubAgentAvatar({ label: agent.name, agentRole: agent.type, runIdentity: agent.runIdentity })} />;
 }
 
 /* ── Gantt chart sub-component ── */
@@ -478,10 +482,7 @@ function TeamModal({ session, requests, mainAgentSessions, collapseToolResults, 
         <div className={styles.teamAgentCards}>
           <div className={`${styles.teamAgentCard} ${styles.teamLeadCard}`}>
             <div className={styles.teamAgentCardHeader}>
-              {modelInfo?.svg
-                ? <div className={styles.teamAgentAvatar} style={{ background: modelInfo.color || 'var(--bg-model-avatar)' }} dangerouslySetInnerHTML={{ __html: modelInfo.svg }} />
-                : <img src={defaultModelAvatarUrl} className={styles.teamAgentAvatar} alt="lead" />
-              }
+              <ModelAvatar modelInfo={modelInfo} className={styles.teamAgentAvatar} />
               <div className={styles.teamAgentName}>team-lead</div>
             </div>
             <div className={styles.teamAgentType}>orchestrator</div>
@@ -527,7 +528,7 @@ function TeamModal({ session, requests, mainAgentSessions, collapseToolResults, 
               >
                 <div className={`${styles.teamAgentCard} ${styles.teamAgentCardClickable} ${activeAgentCard === i ? styles.teamAgentCardActive : ''}`}>
                   <div className={styles.teamAgentCardHeader}>
-                    {(() => { const _a = getTeammateAvatar(ag.name); return <div className={styles.teamAgentAvatar} style={{ background: _a.color }} dangerouslySetInnerHTML={{ __html: _a.svg }} />; })()}
+                    <TeamAgentAvatar agent={ag} />
                     <div className={styles.teamAgentName}>{ag.name}</div>
                   </div>
                   <div className={styles.teamAgentType}>{ag.type}</div>
@@ -556,13 +557,13 @@ function TeamModal({ session, requests, mainAgentSessions, collapseToolResults, 
               <div key={`tw-${i}`} data-timestamp={entry.timestamp}>
                 {entry.type === 'user' && <ChatMessage role="user" text={entry.text} lang={lang} timestamp={entry.timestamp} userProfile={userProfile} modelInfo={modelInfo} requestIndex={entry.requestIndex} onViewRequest={onViewRequest} isHistoryLog={isHistoryLog} />}
                 {entry.type === 'assistant' && <ChatMessage role="assistant" content={entry.content} timestamp={entry.timestamp} modelInfo={entry.modelInfo} collapseToolResults={collapseToolResults} expandThinking={expandThinking} toolResultMap={{}} askAnswerMap={{}} requestIndex={entry.requestIndex} onViewRequest={onViewRequest} isHistoryLog={isHistoryLog} />}
-                {entry.type === 'sub-agent' && <ChatMessage role="sub-agent-chat" content={entry.content} toolResultMap={entry.toolResultMap} label={entry.label} isTeammate={entry.isTeammate} timestamp={entry.timestamp} collapseToolResults={collapseToolResults} expandThinking={expandThinking} requestIndex={entry.requestIndex} onViewRequest={onViewRequest} isHistoryLog={isHistoryLog} />}
+                {entry.type === 'sub-agent' && <ChatMessage role="sub-agent-chat" agentRole={entry.agentRole} runIdentity={entry.runIdentity} content={entry.content} toolResultMap={entry.toolResultMap} label={entry.label} isTeammate={entry.isTeammate} timestamp={entry.timestamp} collapseToolResults={collapseToolResults} expandThinking={expandThinking} requestIndex={entry.requestIndex} onViewRequest={onViewRequest} isHistoryLog={isHistoryLog} />}
                 {entry.type === 'context' && <ChatMessage role="assistant" content={[{ type: 'text', text: entry.text }]} timestamp={entry.timestamp} modelInfo={modelInfo} collapseToolResults={collapseToolResults} expandThinking={expandThinking} toolResultMap={{}} askAnswerMap={{}} isHistoryLog={isHistoryLog} />}
                 {entry.type === 'teammate-report' && (
                   <div className={styles.teammateReportEntry}>
                     <div className={styles.teammateReportHeader}>
-                      {(() => { const _a = getTeammateAvatar(entry.agentName); return <div className={styles.teamAgentAvatar} style={{ background: _a.color }} dangerouslySetInnerHTML={{ __html: _a.svg }} />; })()}
-                      <span className={styles.teammateReportName}>{entry.agentName}</span>
+                      <TeamAgentAvatar agent={entry.agent} />
+                      <span className={styles.teammateReportName}>{entry.agent.name}</span>
                       <span className={styles.teammateReportSummary}>{entry.summary}</span>
                     </div>
                     <div className={`${styles.teammateReportBody} chat-md`} dangerouslySetInnerHTML={{ __html: renderMarkdown(entry.content) }} />

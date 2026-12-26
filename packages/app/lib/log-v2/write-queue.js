@@ -1,4 +1,5 @@
 import { Worker } from 'node:worker_threads';
+import { rememberAppend } from './timeline-version.js';
 
 const DEFAULT_MAX_PENDING = 4096;
 
@@ -60,15 +61,16 @@ export class LogV2WriteQueue {
     if (!pending) return;
     this.pending.delete(message.id);
     if (pending.type === 'write') this.pendingWriteCount--;
-    if (this.pending.size === 0) this.worker.unref();
     if (message.error) {
       const error = deserializeError(message.error);
       this.lastError = error;
       pending.reject(error);
     } else {
       this.lastError = null;
+      rememberAppend(message.appendReceipt);
       pending.resolve(message.result ?? message.snapshot);
     }
+    this.dispatch();
   }
 
   failAll(error) {
@@ -91,7 +93,7 @@ export class LogV2WriteQueue {
     }
   }
 
-  post(type, payload = {}, { admission = false } = {}) {
+  post(type, payload = {}, { admission = false, committedEntry } = {}) {
     this.assertUsable();
     if (admission && !this.accepting) {
       const error = new Error('Log V2 writer queue is closing');
@@ -111,28 +113,55 @@ export class LogV2WriteQueue {
       throw error;
     }
     const id = this.nextId++;
-    this.worker.ref();
     return new Promise((resolve, reject) => {
-      this.pending.set(id, { type, resolve, reject });
+      // postMessage normally captures the input at admission. Delayed jobs
+      // must do the same. The listener's private copy is safe until the ACK.
+      if (type === 'write' && this.pending.size) {
+        try {
+          payload = committedEntry === undefined
+            ? structuredClone(payload)
+            : { entry: committedEntry, context: structuredClone(payload.context) };
+        } catch (error) {
+          this.lastError = error;
+          reject(error);
+          return;
+        }
+      }
+      this.pending.set(id, { type, resolve, reject, message: { type, id, ...payload } });
       if (type === 'write') this.pendingWriteCount++;
-      try {
-        this.worker.postMessage({ type, id, ...payload });
-      } catch (error) {
-        this.pending.delete(id);
-        if (type === 'write') this.pendingWriteCount--;
-        this.lastError = error;
-        if (this.pending.size === 0) this.worker.unref();
-        reject(error);
+      if (this.pending.size === 1) {
+        this.worker.ref();
+        this.dispatch();
       }
     });
   }
 
-  enqueue(entry, context = {}) {
-    const promise = this.post('write', { entry, context }, { admission: true });
+  dispatch() {
+    // Map insertion order includes barriers. The synchronous worker can
+    // process only one job, so post the next one after receiving its ACK.
+    for (const [id, pending] of this.pending) {
+      try {
+        this.worker.postMessage(pending.message);
+        pending.message = null;
+        return;
+      } catch (error) {
+        this.pending.delete(id);
+        if (pending.type === 'write') this.pendingWriteCount--;
+        this.lastError = error;
+        pending.reject(error);
+      }
+    }
+    this.worker.unref();
+  }
+
+  enqueue(entry, context = {}, onCommit) {
+    const committedEntry = onCommit ? structuredClone(entry) : undefined;
+    const promise = this.post('write', { entry, context }, { admission: true, committedEntry });
     // Most ingestion paths are observational and intentionally do not await
     // disk latency. Keep failures observed so rejected writes never become
     // unhandled promise rejections; status exposes the last failure.
-    promise.catch(() => {});
+    if (onCommit) void promise.then(result => onCommit(committedEntry, result), () => {});
+    else promise.catch(() => {});
     return promise;
   }
 
@@ -164,7 +193,7 @@ export class LogV2WriteQueue {
     if (this.closed) return Promise.resolve(this.snapshot());
 
     // Seal admission synchronously. Every write accepted before this point is
-    // already ahead of the flush message in the MessagePort FIFO.
+    // already ahead of the flush message in the dispatch FIFO.
     this.accepting = false;
     this.closePromise = (async () => {
       let result;

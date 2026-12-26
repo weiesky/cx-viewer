@@ -18,10 +18,10 @@ import ContextCompactionDisclosure from '../dashboard/ContextCompactionDisclosur
 import GitChanges from '../git/GitChanges';
 import GitDiffView from '../git/GitDiffView';
 import ToolApprovalPanel from '../approval/ToolApprovalPanel';
-import { getModelInfo, getEffectiveModel, getDisplayedSessionModelName, getSessionIdentityCandidates, resolveProducerModelInfo, AUTO_APPROVE_INSTANT } from '../../utils/helpers';
+import { getModelInfo, getModelAvatar, getEffectiveModel, getDisplayedSessionModelName, getSessionIdentityCandidates, resolveProducerModelInfo, AUTO_APPROVE_INSTANT } from '../../utils/helpers';
 import { formatPromptNavTime, formatHms } from '../../utils/formatters';
-import { buildPromptNavItems, IMAGE_REF_PLACEHOLDER, shouldUseComposerPromptNav } from '../../utils/promptNav';
-import { getTeammateAvatar } from '../../utils/teammateAvatars';
+import { buildPromptNavItems, findPromptRowIndex, IMAGE_REF_PLACEHOLDER, shouldUseComposerPromptNav } from '../../utils/promptNav';
+import { getSubAgentAvatar, subAgentIdentity } from '../../utils/teammateAvatars';
 import { applyAvatarAnimationTargets } from '../../utils/avatarAnimationPostPass';
 import { mergeToolRuns } from '../../utils/toolRunMerge.js';
 import { isSystemText, classifyUserContent, isMainAgent, isTeammate, resolveTeammateNames, extractDisplayText } from "@cxv/core/contentFilter";
@@ -78,6 +78,7 @@ import { StickyBottomController } from '../../utils/stickyBottomController';
 import { AskFlowController, ASK_KIND, LEGACY_ASK_PLACEHOLDER_ID } from './controllers/askFlowController';
 import { UltraplanController } from '../../utils/ultraplanController';
 import { shouldDeferSend, reduceUploading } from './uploadDeferLogic';
+import { draftKey, loadDraft, saveDraft, snapshotInput, parkUploads, resumeUploads, finishParkedUpload } from './workspaceDraft';
 import { computeMessagesPending, healStalePendingIds } from './interactionOwnership';
 import { ScrollHighlightController } from './controllers/scrollHighlightController';
 import { PermissionController } from './controllers/permissionController';
@@ -92,11 +93,12 @@ import { CLOSED_SLASH_MENU, getSlashMenuContext, normalizeSdkCommands, buildSlas
 import { isMobile, isIOS, isPad } from '../../env';
 import { t } from '../../i18n';
 import { apiUrl } from '../../utils/apiUrl';
+import { isChatImagePath } from '../../utils/chatImage';
 import { tryOpenWithSystem } from '../../utils/fileOpen';
 import { sdkWorkspaceScope } from '../../utils/sdkWorkspaceNavigation';
 import { checkPathsExist, dedupePaths, peekPathExists, MD_PATH_CANDIDATE_ATTR, MD_FILE_VERIFIED_ATTR } from '../../utils/mdCodePathVerify';
 import { BUILTIN_PRESETS } from '../../utils/builtinPresets';
-import defaultAvatarUrl from '../../img/default-avatar.svg';
+import { UserAvatar } from '../common/PortraitAvatar';
 import loadingPetUrl from '../../img/loading-pet.gif';
 import chatGptLoadingSvg from '../../img/chatgpt-loading.svg?raw';
 import styles from './ChatView.module.css';
@@ -285,6 +287,10 @@ class ChatView extends React.Component {
 
   constructor(props) {
     super(props);
+    this._draftKey = draftKey(props);
+    const draft = loadDraft(this._draftKey);
+    this._draftRef = { current: draft?.input };
+    this._draftThread = draft?.thread;
     this.containerRef = React.createRef();
     this.virtuosoRef = React.createRef();
     this.splitContainerRef = React.createRef();
@@ -372,7 +378,7 @@ class ChatView extends React.Component {
       needsInitialSnap: initialTerminalWidth === null, // 标记是否需要初始化吸附
       slashMenu: { ...CLOSED_SLASH_MENU },
       sdkSkillCommands: [], sdkSkillsReady: false, slashMenuFsSkills: null,
-      inputEmpty: true,
+      inputEmpty: !draft?.input.value.trim(),
       pendingInputs: [],
       sdkQueuedInputs: [],
       optimisticQueueMessages: [],
@@ -433,9 +439,9 @@ class ChatView extends React.Component {
       // ask resolve/cancel/timeout 时 delete，确保内存随 ask 生命周期回收（不会随会话增长无界累积）。
       pendingPtyPlan: null, // { id, prompt } — active plan approval. id 与 plan tool_use id (lastPendingPlanId) 同源，由 componentDidUpdate 从 _currentLastPendingPlanId 派生（cliMode 守卫 + _resolvedPlanIds 短暂窗口守卫）。
       planAutoApproveCountdown: null, // number|null — 「Plan 自动审批」开启时当前 pendingPtyPlan 的剩余秒数；null=未在倒计时。下发给 inline 卡片显示「{n}s 后自动批准 · 取消」。
-      pendingQuotes: [],
+      pendingQuotes: props.sdkResumeId && props.sdkResumeId !== draft?.thread ? [] : draft?.pendingQuotes || [],
       selectionPopup: null,
-      pendingImages: [], // [{ path, source }] — images uploaded/pasted, shown as previews in chat input
+      pendingImages: draft?.pendingImages || [], // [{ path, source }] — images uploaded/pasted, shown as previews in chat input
       uploadingItems: [], // [{ id, name, previewUrl }] — 上传在途的占位项(路径还没 resolve);预览条只从 pendingImages 渲染缩略图,故占位需独立 state
       sendDeferred: false, // 仅渲染用:有上传在途时按了发送 → 缓发态(发送按钮 spinner)。权威双发标志是实例字段 _sendDeferred
       ultraplanModalOpen: false, // 移动端专用（桌面走 ultraplanPopoverOpen 的终端同款弹层）
@@ -719,7 +725,26 @@ class ChatView extends React.Component {
     }
   };
 
+  _saveDraft = () => {
+    clearTimeout(this._draftTimer);
+    if (!this._draftKey) return;
+    const ta = this._inputRef.current;
+    saveDraft(this._draftKey, {
+      input: ta ? snapshotInput(ta) : this._draftRef.current,
+      pendingImages: this.state.pendingImages, pendingQuotes: this.state.pendingQuotes,
+      thread: this.props.sdkResumeId || this._draftThread,
+    });
+  };
+
   componentDidMount() {
+    if (this._draftKey) {
+      window.addEventListener('pagehide', this._saveDraft);
+      const uploadingItems = resumeUploads(this._draftKey, (id, path, source) => {
+        if (path) this._addPendingImage(path, source);
+        this.handleUploadEnd(id);
+      });
+      if (uploadingItems.length) this.setState({ uploadingItems });
+    }
     this.startRender();
     this._attachMdCodeProbe();
     // 注册 ws 消息 handler。Provider 本身根据 cliMode/terminalVisible 决定何时建立 ws,
@@ -814,6 +839,14 @@ class ChatView extends React.Component {
     return ChatView._cachedOverlayBleed;
   }
 
+  // Virtuoso calls the previous ref with null when its identity changes. Keep
+  // it stable so a stream render cannot reset the in-flight user scroll.
+  _bindVirtuosoScroller = (el) => {
+    this._virtuosoScrollerEl = el;
+    this._stickyController.bind(el);
+    this._bindChatScrollbarRO();
+  };
+
   // (Re)bind when the scroller node is swapped (loading ↔ loaded, Virtuoso mount).
   // A classic scrollbar appearing/disappearing shrinks/grows the content box, which
   // ResizeObserver reports; only rebinding/mount does the direct measurement.
@@ -860,6 +893,7 @@ class ChatView extends React.Component {
       nextProps.terminalVisible !== this.props.terminalVisible ||
       nextProps.userProfile !== this.props.userProfile ||
       nextProps.pendingUploadPaths !== this.props.pendingUploadPaths ||
+      nextProps.uploadingDrop !== this.props.uploadingDrop ||
       nextProps.isStreaming !== this.props.isStreaming ||
       nextProps.hasMoreHistory !== this.props.hasMoreHistory ||
       nextProps.loadingMore !== this.props.loadingMore ||
@@ -880,23 +914,36 @@ class ChatView extends React.Component {
   }
 
   componentDidUpdate(prevProps, prevState) {
+    if (this._draftKey && (prevState.pendingImages !== this.state.pendingImages
+      || prevState.pendingQuotes !== this.state.pendingQuotes || prevState.inputEmpty !== this.state.inputEmpty)) {
+      this._saveDraft();
+    }
     if (this.state.promptNavOpen && !this._useComposerPromptNav()) {
       this.setState({ promptNavOpen: false });
     }
     const viewChanged = (prevProps.projectName && prevProps.projectName !== this.props.projectName)
       || (prevProps.viewInstance && prevProps.viewInstance !== this.props.viewInstance)
       || prevProps.isLocalLog !== this.props.isLocalLog;
-    if (this._foldExpansion && (viewChanged || this._foldExpansion.fold !== this._foldState())) {
+    const sessionChanged = viewChanged || prevProps.sessionUpperBoundTs !== this.props.sessionUpperBoundTs
+      || (prevProps.sdkMode && !this.props.sdkMode)
+      || (this.props.sdkResumeId && prevProps.sdkResumeId !== this.props.sdkResumeId);
+    const navigationChanged = sessionChanged || prevProps.attachedSid !== this.props.attachedSid;
+    if (this._foldExpansion && (navigationChanged || this._foldExpansion.fold !== this._foldState())) {
       this._cancelFoldExpansion();
+    }
+    if (navigationChanged) {
+      if (this._stickyController.navigationTarget) this._stickyController.resetUserScrollState();
+      if (this.state.highlightVisibleIdx >= 0) {
+        this._scrollHighlight.dispose();
+        this.setState({ highlightVisibleIdx: -1, highlightTs: null, highlightFading: false });
+      }
     }
     if (viewChanged) {
       this._lastPtyQueueAction = null;
       if (this.state.htmlPreviewFile) this.setState({ htmlPreviewFile: null });
       if (this.state.ptyQueuedInputs.length) this.setState({ ptyQueuedInputs: [] });
     }
-    if (viewChanged || prevProps.sessionUpperBoundTs !== this.props.sessionUpperBoundTs
-      || (prevProps.sdkMode && !this.props.sdkMode)
-      || (this.props.sdkResumeId && prevProps.sdkResumeId !== this.props.sdkResumeId)) {
+    if (sessionChanged) {
       this._clearOptimisticQueueSweepTimer();
       if (this.state.optimisticQueueMessages.length) this.setState({ optimisticQueueMessages: [] });
     }
@@ -917,7 +964,6 @@ class ChatView extends React.Component {
       const added = (this.props.shardPrependCount || 0) - (prevProps.shardPrependCount || 0);
       if (added > 0) {
         const prevItems = this.state.allItems || [];
-        const prevLen = prevItems.length;
         const rawItems = this.buildAllItems();
         if (this.props.isLocalLog) {
           this._mobileExtraItems += added;
@@ -929,28 +975,16 @@ class ChatView extends React.Component {
             if (offset >= 0) fold.offset = offset;
           }
         }
-        const allItems = this._applyMobileSlice(rawItems);
-        const addedCount = allItems.length - prevLen;
-        if (useVirtuoso && this.virtuosoRef.current) {
-          this.setState({ allItems, visibleCount: allItems.length }, () => {
-            if (this.virtuosoRef.current && addedCount > 0) this.virtuosoRef.current.scrollToIndex({ index: addedCount, align: 'start' });
-          });
-        } else {
-          const el = this.containerRef.current;
-          const prevScrollHeight = el ? el.scrollHeight : 0;
-          const prevScrollTop = el ? el.scrollTop : 0;
-          this.setState({ allItems, visibleCount: allItems.length }, () => {
-            if (el) {
-              this._stickyController.suppressOnce();
-              el.scrollTop = prevScrollTop + (el.scrollHeight - prevScrollHeight);
-            }
-          });
-        }
+        this._commitHistoryPrepend(this._applyMobileSlice(rawItems));
       }
     }
 
     if (this.props.sdkResumeId && prevProps.sdkResumeId !== this.props.sdkResumeId) {
-      this.setState({ sdkCompactNotices: [], sdkCompacting: this.state.sdkCompacting && this._sdkCompactingThreadId === this.props.sdkResumeId, pendingQuotes: [], selectionPopup: null });
+      const restoringThread = !prevProps.sdkResumeId && this._draftThread === this.props.sdkResumeId;
+      this.setState({
+        sdkCompactNotices: [], sdkCompacting: this.state.sdkCompacting && this._sdkCompactingThreadId === this.props.sdkResumeId,
+        pendingQuotes: restoringThread ? this.state.pendingQuotes : [], selectionPopup: null,
+      });
       this._selQuoteText = "";
       this._clearSdkErrors();
       this._clearSlowUpstreamToast();
@@ -1205,7 +1239,8 @@ class ChatView extends React.Component {
     }
     // 同样：Live streaming overlay 变化时也要重新吸底（丝滑缓动，避免每个 chunk 画面硬跳）。
     // pin 锁在更早会话时（sessionUpperBoundTs != null），streaming 来自未展示的更新会话，不应抢滚动。
-    if (prevProps.streamingLatest !== this.props.streamingLatest && this.state.stickyBottom && this.props.sessionUpperBoundTs == null) {
+    if (prevProps.streamingLatest !== this.props.streamingLatest && this.state.stickyBottom
+        && !this.props.isLocalLog && this.props.sessionUpperBoundTs == null) {
       const el = useVirtuoso ? this._virtuosoScrollerEl : this.containerRef.current;
       if (el) this._stickyController.startSmoothFollow(el);
     }
@@ -1287,7 +1322,9 @@ class ChatView extends React.Component {
       this._prevShardTail = nextTail;
       if (!shardPrepended) this._mobileExtraItems = 0;
       this.startRender();
-      if (!shardPrepended) this._clearPendingImages();
+      // A workspace draft belongs to the composer, not the replayed transcript.
+      // Sending or removing an attachment clears it explicitly.
+      if (!shardPrepended && !this._draftKey) this._clearPendingImages();
       this._updateSuggestion();
       this._toolFileMonitor.check();
     } else if (prevProps.requests !== this.props.requests) {
@@ -1298,7 +1335,8 @@ class ChatView extends React.Component {
       // subAgent / teammate 的 tool_result 只走 requests 路径（不进 mainAgentSessions），
       // 必须在这里也调一次刷新检查，否则它们的文件修改完全感知不到
       this._toolFileMonitor.check();
-    } else if (prevProps.collapseToolResults !== this.props.collapseToolResults
+    } else if (prevProps.userProfile !== this.props.userProfile
+            || prevProps.collapseToolResults !== this.props.collapseToolResults
             || prevProps.expandThinking !== this.props.expandThinking
             || prevProps.showFullToolContent !== this.props.showFullToolContent
             || prevProps.minimalChat !== this.props.minimalChat
@@ -1338,6 +1376,7 @@ class ChatView extends React.Component {
     }
     // scrollToTimestamp 变化时（如从 raw 模式切回 chat），重建 items 并滚动定位
     if (!prevProps.scrollToTimestamp && this.props.scrollToTimestamp) {
+      if (this._stickyController.navigationTarget) this._stickyController.resetUserScrollState();
       // Include a requested older bubble before applying the render window.
       const rawItems = this.buildAllItems();
       const targetIdx = this._scrollTargetIdx;
@@ -1412,6 +1451,11 @@ class ChatView extends React.Component {
   }
 
   componentWillUnmount() {
+    if (this._draftKey) {
+      window.removeEventListener('pagehide', this._saveDraft);
+      this._saveDraft();
+      parkUploads(this._draftKey, this.state.uploadingItems);
+    }
     clearTimeout(this._queueEditTimer);
     this._unbindSelectionQuoteListeners();
     this._clearOptimisticQueueSweepTimer();
@@ -1544,7 +1588,7 @@ class ChatView extends React.Component {
         const targetTs = this.props.scrollToTimestamp;
         this._scrollTargetRef = React.createRef();
         if (targetTs) {
-          this.setState({ highlightTs: targetTs, highlightFading: false });
+          this.setState({ highlightTs: targetTs, highlightFading: false, highlightVisibleIdx: -1 });
           this._scrollHighlight.bind();
         }
         if (this.props.onScrollTsDone) this.props.onScrollTsDone();
@@ -1572,7 +1616,7 @@ class ChatView extends React.Component {
       const targetTs = this.props.scrollToTimestamp;
       this._scrollTargetRef = React.createRef();
       if (targetTs) {
-        this.setState({ highlightTs: targetTs, highlightFading: false });
+        this.setState({ highlightTs: targetTs, highlightFading: false, highlightVisibleIdx: -1 });
         this._scrollHighlight.bind();
       }
       if (this.props.onScrollTsDone) this.props.onScrollTsDone();
@@ -1595,6 +1639,7 @@ class ChatView extends React.Component {
   _closeTokenStatsPopover = () => this.setState({ tokenStatsPopoverOpen: false });
 
   handleStickToBottom = () => {
+    if (this._foldExpansion?.afterReveal) this._cancelFoldExpansion();
     // 显式动作清除用户滚动窗口：在 setState 之前同步调，让 userScrolling:false 与
     // stickyBottom:true 同一 React 批次 commit，followOutput 不出现中间帧
     this._stickyController.resetUserScrollState();
@@ -1809,7 +1854,10 @@ class ChatView extends React.Component {
   // ChatInputBar 上传开始/结束回调(选图 + 粘贴)。onUploadEnd 的 path 仅用于配对结束,
   // 真正落 pendingImages 仍走既有 onUploadPath→handleUploadPath(保持广播 image-upload-notify)。
   handleUploadStart = (id, name, previewUrl) => this._applyUploading({ type: 'add', item: { id, name, previewUrl } });
-  handleUploadEnd = (id) => this._applyUploading({ type: 'remove', id });
+  handleUploadEnd = (id, path) => {
+    if (this._unmounted) return finishParkedUpload(id, path, 'chat');
+    this._applyUploading({ type: 'remove', id });
+  };
 
   // 缓发:有上传在途时被调用。幂等(挡双 Enter / IME 合成结束双触发);10s 超时兜底只提示、不发纯文字。
   _deferSend = () => {
@@ -1886,31 +1934,39 @@ class ChatView extends React.Component {
 
   handleLoadMore = (onCommit, ownsView) => {
     if (this.props.isLocalLog) this._mobileExtraItems += MOBILE_LOAD_MORE_STEP;
-    const prevLen = this.state.allItems?.length || 0;
-    const rawItems = this.buildAllItems();
-    const allItems = this._applyMobileSlice(rawItems);
-    const addedCount = allItems.length - prevLen;
-    if (useVirtuoso && this.virtuosoRef.current) {
-      this.setState({ allItems, visibleCount: allItems.length }, () => {
-        if ((!ownsView || ownsView()) && this.virtuosoRef.current && addedCount > 0) {
-          this.virtuosoRef.current.scrollToIndex({ index: addedCount, align: 'start' });
-        }
-        onCommit?.();
-      });
-    } else {
-      const el = this.containerRef.current;
-      const prevScrollHeight = el ? el.scrollHeight : 0;
-      const prevScrollTop = el ? el.scrollTop : 0;
-      this.setState({ allItems, visibleCount: allItems.length }, () => {
-        if (el && (!ownsView || ownsView())) {
-          // Keep the same top bubble when the older items are inserted.
-          this._stickyController.suppressOnce();
-          el.scrollTop = prevScrollTop + (el.scrollHeight - prevScrollHeight);
-        }
-        onCommit?.();
-      });
-    }
+    this._commitHistoryPrepend(this._applyMobileSlice(this.buildAllItems()), onCommit, ownsView);
   };
+
+  _commitHistoryPrepend(allItems, onCommit, ownsView) {
+    const added = allItems.length - (this.state.allItems?.length || 0);
+    const el = this.containerRef.current;
+    const height = el?.scrollHeight;
+    const top = el?.scrollTop;
+    const highlighted = this._currentVisible?.[this.state.highlightVisibleIdx];
+    const target = this._stickyController.navigationTarget;
+    this.setState({ allItems, visibleCount: allItems.length }, () => {
+      // A newer click, a manual scroll or a different view owns the viewport now.
+      if (this._unmounted || (ownsView && !ownsView()) || el !== this.containerRef.current
+          || target !== this._stickyController.navigationTarget) return onCommit?.();
+      const delta = el ? el.scrollHeight - height : 0;
+      const index = findPromptRowIndex(this._currentVisible, target?.row || highlighted);
+      if (target && index >= 0 && (delta || added || index !== target.index)) {
+        this._scrollToPromptNavItem(index, target.timestamp);
+      } else {
+        if (highlighted && index !== this.state.highlightVisibleIdx) {
+          this.setState({ highlightVisibleIdx: index, ...(index < 0 && { highlightTs: null }) });
+        }
+        if (useVirtuoso && this.virtuosoRef.current && added > 0) {
+          this.virtuosoRef.current.scrollToIndex({ index: added, align: 'start' });
+        } else if (delta && el.scrollTop !== top + delta) {
+          // Even assigning the current value cancels native smooth scrolling.
+          this._stickyController.suppressOnce();
+          el.scrollTop = top + delta;
+        }
+      }
+      onCommit?.();
+    });
+  }
 
   _getScrollContainer() {
     return useVirtuoso ? this._virtuosoScrollerEl : this.containerRef.current;
@@ -2254,7 +2310,9 @@ class ChatView extends React.Component {
       const tmModelResolver = (ts, role) => (role === 'assistant' ? tmModelInfo : null);
       const tmLabel = formatTeammateLabel(name, session.model);
       const { items: msgs } = this.renderSessionMessages(session.messages, `tm${si}`, tmModelResolver, {}, 0, { label: tmLabel });
-      allItems.push(...msgs);
+      for (const msg of msgs) {
+        allItems.push(msg.props.role === 'user' ? React.cloneElement(msg, { animateAvatar: false }) : msg);
+      }
       si++;
     }
 
@@ -2408,7 +2466,8 @@ class ChatView extends React.Component {
     const { showThinkingSummaries } = this.props;
     const activePromptIds = (this.state.ptyPromptHistory || []).filter(p => p.status === 'active').map(p => p.id).join(',');
     const toggleSig = `${collapseToolResults}|${expandThinking}|${showFullToolContent}|${this.props.minimalChat}|${showThinkingSummaries}|${this.props.cliMode}|${this.state.ptyPrompt?.id || ''}|${activePromptIds}|${this.props.userProfile?.name || ''}|${this.props.lang || ''}|${Object.keys(this.state.localAskAnswers || {}).join(',')}|${this.state.pendingAsk?.id || ''}`;
-    if (toggleSig !== this._itemCacheToggleSig) {
+    if (toggleSig !== this._itemCacheToggleSig || this._itemCacheAvatar !== this.props.userProfile?.avatar) {
+      this._itemCacheAvatar = this.props.userProfile?.avatar;
       this._sessionItemCache = [];
       this._itemCacheToggleSig = toggleSig;
     }
@@ -2434,7 +2493,7 @@ class ChatView extends React.Component {
 
     // Server-side pagination: "load earlier conversations" button
     // 仅展示当前会话时隐藏跨会话的「加载更早」按钮（更早内容本就不展示）。
-    if (!this.props.shards && !onlyCurrentSession && (this.props.hasMoreHistory || this.props.loadingMore)) {
+    if (!this.props.shards && !onlyCurrentSession && this.props.hasMoreHistory) {
       rawAllItems.push(
         <div key="load-more-history" className={styles.loadMoreWrap}>
           {this.props.loadingMore ? (
@@ -2658,7 +2717,7 @@ class ChatView extends React.Component {
           const sa = subAgentEntries[subIdx];
           if (sa.timestamp) tsItemMap[sa.timestamp] = rawAllItems.length;
           rawAllItems.push(
-            <ChatMessage key={`sub-${sa.requestIndex}-${sa.timestamp}`} role="sub-agent-chat" nativeAgentAvatar={this.props.sdkMode} runIdentity={sa.req?._agentThreadId || sa.req?._v2Descriptor?.threadId || sa.req?._threadId || sa.req?.body?.metadata?.thread_id} content={sa.content} toolResultMap={sa.toolResultMap} label={sa.label} avatarType={sa.avatarType} isTeammate={sa.isTeammate} timestamp={sa.timestamp} collapseToolResults={collapseToolResults} expandThinking={expandThinking} showFullToolContent={showFullToolContent} minimalChat={this.props.minimalChat} requestIndex={sa.requestIndex} onViewRequest={onViewRequest} onOpenFile={this.handleOpenToolFilePath} isHistoryLog={isHistoryLog} />
+            <ChatMessage key={`sub-${sa.requestIndex}-${sa.timestamp}`} role="sub-agent-chat" {...subAgentIdentity(sa.req)} content={sa.content} toolResultMap={sa.toolResultMap} label={sa.label} avatarType={sa.avatarType} isTeammate={sa.isTeammate} timestamp={sa.timestamp} collapseToolResults={collapseToolResults} expandThinking={expandThinking} showFullToolContent={showFullToolContent} minimalChat={this.props.minimalChat} requestIndex={sa.requestIndex} onViewRequest={onViewRequest} onOpenFile={this.handleOpenToolFilePath} isHistoryLog={isHistoryLog} />
           );
           subIdx++;
         }
@@ -2681,7 +2740,7 @@ class ChatView extends React.Component {
         if (bound && sa.timestamp > bound) break;
         if (sa.timestamp) tsItemMap[sa.timestamp] = rawAllItems.length;
         rawAllItems.push(
-          <ChatMessage key={`sub-${sa.requestIndex}-${sa.timestamp}`} role="sub-agent-chat" nativeAgentAvatar={this.props.sdkMode} runIdentity={sa.req?._agentThreadId || sa.req?._v2Descriptor?.threadId || sa.req?._threadId || sa.req?.body?.metadata?.thread_id} content={sa.content} toolResultMap={sa.toolResultMap} label={sa.label} avatarType={sa.avatarType} isTeammate={sa.isTeammate} timestamp={sa.timestamp} collapseToolResults={collapseToolResults} expandThinking={expandThinking} showFullToolContent={showFullToolContent} minimalChat={this.props.minimalChat} requestIndex={sa.requestIndex} onViewRequest={onViewRequest} onOpenFile={this.handleOpenToolFilePath} isHistoryLog={isHistoryLog} />
+          <ChatMessage key={`sub-${sa.requestIndex}-${sa.timestamp}`} role="sub-agent-chat" {...subAgentIdentity(sa.req)} content={sa.content} toolResultMap={sa.toolResultMap} label={sa.label} avatarType={sa.avatarType} isTeammate={sa.isTeammate} timestamp={sa.timestamp} collapseToolResults={collapseToolResults} expandThinking={expandThinking} showFullToolContent={showFullToolContent} minimalChat={this.props.minimalChat} requestIndex={sa.requestIndex} onViewRequest={onViewRequest} onOpenFile={this.handleOpenToolFilePath} isHistoryLog={isHistoryLog} />
         );
         subIdx++;
       }
@@ -2710,7 +2769,7 @@ class ChatView extends React.Component {
     // 镜像本轮最末活跃 lpid 给 componentDidUpdate 派生 pendingPtyPlan 用
     this._currentLastPendingPlanId = buildLpid;
 
-    // Avatar animation loading strategy: stale teammate rows are cloned to
+    // Avatar animation loading strategy: stale portrait rows are cloned to
     // static so a refresh of a long session does not start hundreds of SMIL
     // timelines at once (see avatarAnimationPostPass.js for the policy).
     applyAvatarAnimationTargets(allItems);
@@ -4246,6 +4305,10 @@ class ChatView extends React.Component {
   };
 
   handleInputChange = (e) => {
+    if (this._draftKey) {
+      clearTimeout(this._draftTimer);
+      this._draftTimer = setTimeout(this._saveDraft, 250);
+    }
     const textarea = e.target;
     resizeChatTextarea(textarea, { focused: document.activeElement === textarea });
     const empty = !textarea.value.trim();
@@ -4282,6 +4345,7 @@ class ChatView extends React.Component {
   };
 
   handleUploadPath = (path) => {
+    if (this._unmounted) return;
     // 不插入 textarea，不立即注入 PTY — 仅添加到预览条，发送时再拼接路径
     this._addPendingImage(path, 'chat');
     if (this._inputWs && this._inputWs.readyState === WebSocket.OPEN) {
@@ -4370,6 +4434,12 @@ class ChatView extends React.Component {
   handleChatMdKeydown = (e) => {
     if (e.key !== 'Enter' && e.key !== ' ') return;
     if (e.repeat) return; // 长按 repeat 会反复打开同一文件
+    const img = e.target.closest('.chat-md img[data-md-image]');
+    if (img?.src) {
+      e.preventDefault();
+      this.setState({ mdLightboxSrc: img.src });
+      return;
+    }
     const fileLink = e.target.closest('.chat-md a[data-md-file]');
     if (fileLink) {
       e.preventDefault();
@@ -4395,9 +4465,14 @@ class ChatView extends React.Component {
     if (!cd) return;
     let markdown, html;
     try {
-      const div = document.createElement('div');
-      div.appendChild(sel.getRangeAt(0).cloneContents());
-      html = div.innerHTML;
+      // Restore local paths in inert markup so copying never requests /tmp/... as a URL.
+      const template = document.createElement('template');
+      template.content.appendChild(sel.getRangeAt(0).cloneContents());
+      for (const img of template.content.querySelectorAll('img[data-md-image]')) {
+        const path = img.dataset.mdImage;
+        if (isChatImagePath(path)) img.setAttribute('src', encodeURI(path));
+      }
+      html = template.innerHTML;
       markdown = htmlToMarkdown(html);
     } catch (err) {
       reportSwallowed('chat.copy-markdown', err);
@@ -4682,12 +4757,7 @@ class ChatView extends React.Component {
             overlayInnerStyle={{ background: 'var(--bg-elevated)', border: '1px solid var(--border-light)', padding: 0 }}
           >
             <button className={styles.navBtn} title={t('ui.userPromptNav')}>
-              <img
-                src={this.props.userProfile?.avatar || defaultAvatarUrl}
-                className={styles.navAvatarImg}
-                alt="User"
-                onError={(e) => { e.target.onerror = null; e.target.src = defaultAvatarUrl; }}
-              />
+              <UserAvatar src={this.props.userProfile?.avatar} className={styles.navAvatarImg} alt="User" />
             </button>
           </Popover>
         )}
@@ -4780,16 +4850,17 @@ class ChatView extends React.Component {
 
   _selectLoadedPrompt(target, timestamp) {
     if (!target) return;
-    const matches = row => row === target || (target.key != null && row?.key === target.key);
-    const findVisible = () => this._currentVisible?.findIndex(matches) ?? -1;
+    const findVisible = () => findPromptRowIndex(this._currentVisible, target);
     const index = findVisible();
     if (index >= 0) {
+      if (this._foldExpansion?.afterReveal) this._cancelFoldExpansion();
       this._scrollToPromptNavItem(index, timestamp);
-    } else if (this._promptNavRows?.some(matches)) {
+    } else if (findPromptRowIndex(this._promptNavRows, target) >= 0) {
+      if (this._stickyController.navigationTarget) this._stickyController.resetUserScrollState();
       if (this.state.promptNavOpen) this.setState({ promptNavOpen: false });
       if (this.props.isLocalLog) {
         const items = this.buildAllItems();
-        const targetIndex = items.findIndex(matches);
+        const targetIndex = findPromptRowIndex(items, target);
         if (targetIndex < 0) return;
         this._mobileExtraItems = Math.max(this._mobileExtraItems, items.length - targetIndex - ITEM_LIMIT);
         const allItems = this._applyMobileSlice(items);
@@ -4806,7 +4877,8 @@ class ChatView extends React.Component {
    * @param {string|null} timestamp — 消息时间戳（用于高亮，遗留消息可能为 null）
    */
   _scrollToPromptNavItem(visibleIdx, timestamp) {
-    if (visibleIdx == null || visibleIdx < 0) return;
+    if (!this._currentVisible?.[visibleIdx]) return;
+    this._stickyController.beginNavigation({ row: this._currentVisible[visibleIdx], index: visibleIdx, timestamp });
     if (this.state.promptNavOpen) this.setState({ promptNavOpen: false });
     // 触发高亮（有 timestamp 时显示蓝色虚线动画）
     if (timestamp) {
@@ -4816,6 +4888,10 @@ class ChatView extends React.Component {
       });
     } else {
       // 无 timestamp 的遗留消息：仅滚动，不触发高亮
+      if (this.state.highlightTs != null) {
+        this._scrollHighlight.dispose();
+        this.setState({ highlightTs: null, highlightFading: false, highlightVisibleIdx: -1 });
+      }
       this._doScrollToVisibleIdx(visibleIdx);
     }
   }
@@ -4926,14 +5002,16 @@ class ChatView extends React.Component {
         }
       } else if (role === 'assistant') {
         if (!collectedRolesMap.has('assistant')) {
-          collectedRolesMap.set('assistant', { key: 'assistant', name: modelInfo?.short || modelInfo?.name || 'Codex', avatarType: 'agent', color: modelInfo?.color, avatarSvg: modelInfo?.svg || null, avatarMonochrome: modelInfo?.monochrome === true });
+          const avatar = getModelAvatar(modelInfo);
+          collectedRolesMap.set('assistant', { key: 'assistant', name: modelInfo?.short || modelInfo?.name || 'Codex',
+            avatarType: 'agent', color: avatar.color, avatarSvg: avatar.svg, avatarMonochrome: avatar.monochrome });
         }
       } else if (role === 'sub-agent-chat') {
         const { key, name, avatarType } = getSubAgentFilterRole(item.props);
         if (!collectedRolesMap.has(key)) {
-          const portrait = item.props.isTeammate ? getTeammateAvatar(name, { animated: false }) : null;
+          const portrait = getSubAgentAvatar({ ...item.props, animateAvatar: false });
           collectedRolesMap.set(key, { key, name: name.length > 12 ? name.slice(0, 12) + '…' : name,
-            avatarType, avatarSvg: portrait?.svg, color: portrait?.color });
+            avatarType, avatarSvg: portrait.svg, color: portrait.color });
         }
       }
     }
@@ -4954,7 +5032,8 @@ class ChatView extends React.Component {
     // 而中断落地前的残余 SSE chunk 仍在 overlay 里继续吐字（自相矛盾）。
     // pin 锁在更早会话时（sessionUpperBoundTs != null），streaming 来自未展示的更新会话，
     // 不应把它的实时浮层叠在 pin 会话底部（会显示用户根本没看的会话内容）。
-    if (this.props.streamingLatest && !_assistantFilteredOut && !this.state.stopOptimistic && this.props.sessionUpperBoundTs == null) {
+    if (this.props.streamingLatest && !_assistantFilteredOut && !this.state.stopOptimistic
+        && !this.props.isLocalLog && this.props.sessionUpperBoundTs == null) {
       const sl = this.props.streamingLatest;
       const shellProgress = new Map((Array.isArray(sl.toolProgress) ? sl.toolProgress : [])
         .filter(step => step && typeof step.id === 'string' && ['in_progress', 'completed', 'failed'].includes(step.status))
@@ -4971,15 +5050,11 @@ class ChatView extends React.Component {
         }
       }
       const liveBlocks = (sl.content || []).filter(b =>
-        b.type === 'text' || b.type === 'thinking'
+        (b.type === 'text' && typeof b.text === 'string' && b.text.trim())
+        || (b.type === 'thinking' && typeof b.thinking === 'string' && b.thinking.trim())
         || (b.type === 'tool_use' && b.name === 'shell_command' && shellProgress.has(b.id) && !projectedTools.has(b.id))
       );
-      const hasVisibleContent = liveBlocks.some(b => {
-        if (b.type === 'text') return typeof b.text === 'string' && b.text.trim().length > 0;
-        if (b.type === 'thinking') return typeof b.thinking === 'string' && b.thinking.trim().length > 0;
-        return b.type === 'tool_use';
-      });
-      if (hasVisibleContent) {
+      if (liveBlocks.length) {
         // SDK stream-progress carries the active model explicitly. Prefer it
         // so a session/model transition cannot flash the previous session's
         // avatar; older producers fall back only to the displayed session.
@@ -4996,7 +5071,7 @@ class ChatView extends React.Component {
         }
         streamingLiveItem = (
           <ChatMessage
-            key="streaming-live-msg"
+            key={`streaming-live-msg-${sl.requestId || sl.timestamp}`}
             role="assistant"
             content={liveBlocks}
             timestamp={sl.timestamp}
@@ -5005,6 +5080,7 @@ class ChatView extends React.Component {
             expandThinking={this.props.expandThinking}
             showFullToolContent={this.props.showFullToolContent} minimalChat={this.props.minimalChat}
             showTrailingCursor={true}
+            onInspectProgress={() => this._stickyController.beginNavigation()}
             toolResultMap={liveResults}
             toolStatusMap={liveStatuses}
             isHistoryLog={this._getIsHistoryLog()}
@@ -5154,8 +5230,14 @@ class ChatView extends React.Component {
         }} />,
       mobilePromptNavigation.host,
     ) : null;
+    // The first streaming reply can contain links before there are any saved rows.
+    const markdownEvents = { onClick: this.handleChatMdClick, onKeyDown: this.handleChatMdKeydown };
+    const mdLightbox = this.state.mdLightboxSrc && (
+      <ImageLightbox src={this.state.mdLightboxSrc} alt="" onClose={() => this.setState({ mdLightboxSrc: null })} />
+    );
     const messageList = (noData || loading) ? (
-      <div className={styles.messageListWrap}>
+      <div className={styles.messageListWrap} {...markdownEvents} onCopy={this.handleMessageListCopy}>
+        {mdLightbox}
         <div ref={this.containerRef} className={styles.container}>
           {shardBtn}
           {(!cliMode || loading) ? (
@@ -5175,12 +5257,10 @@ class ChatView extends React.Component {
     ) : (
       <div className={roleFilterBar ? `${styles.messageListWrap} ${styles.withRoleFilter}`
         : (activeAgentsBar && this.state.activeAgentsBarVisible
-          ? `${styles.messageListWrap} ${styles.withActiveAgents}` : styles.messageListWrap)} onClick={this.handleChatMdClick} onKeyDown={this.handleChatMdKeydown} onMouseDown={this._onMessageListMouseDown} onMouseUp={this._onMessageListMouseUp} onCopy={this.handleMessageListCopy} ref={this._mdProbeWrapRef}>
+          ? `${styles.messageListWrap} ${styles.withActiveAgents}` : styles.messageListWrap)} {...markdownEvents} onMouseDown={this._onMessageListMouseDown} onMouseUp={this._onMessageListMouseUp} onCopy={this.handleMessageListCopy} ref={this._mdProbeWrapRef}>
         {roleFilterBar}
         {activeAgentsBar}
-        {this.state.mdLightboxSrc && (
-          <ImageLightbox src={this.state.mdLightboxSrc} alt="" onClose={() => this.setState({ mdLightboxSrc: null })} />
-        )}
+        {mdLightbox}
         {useVirtuoso ? (
           this._virtuosoHeader = <>{shardBtn}{loadMoreBtn}</>,
           this._virtuosoFooter = <>
@@ -5212,7 +5292,7 @@ class ChatView extends React.Component {
               if (needsHighlight) el = React.cloneElement(el, { highlight: highlightFading ? 'fading' : 'active' });
               return isScrollTarget ? <div ref={this._scrollTargetRef}>{el}</div> : el;
             }}
-            scrollerRef={(ref) => { this._virtuosoScrollerEl = ref; this._stickyController.bind(ref); this._bindChatScrollbarRO(); }}
+            scrollerRef={this._bindVirtuosoScroller}
             context={{ header: this._virtuosoHeader, footer: this._virtuosoFooter }}
             components={this._virtuosoComponents || (this._virtuosoComponents = {
               Scroller: VirtuosoScroller,
@@ -5572,6 +5652,7 @@ class ChatView extends React.Component {
               onResumeSession={this.props.onResumeSession} resumeInstanceKey={this.props.resumeInstanceKey}
               projectName={this.props.projectName}
               inputRef={this._inputRef}
+              draftRef={this._draftRef}
               inputEmpty={this.state.inputEmpty}
               inputSuggestion={this.state.inputSuggestion}
               terminalVisible={terminalVisible}
@@ -5654,7 +5735,7 @@ class ChatView extends React.Component {
                 content: this._buildUserPromptNav(),
                 // Same avatar asset as the sidebar entry — keeps the "this is your prompts"
                 // visual metaphor after the move into the composer.
-                avatarSrc: this.props.userProfile?.avatar || defaultAvatarUrl,
+                avatarSrc: this.props.userProfile?.avatar,
               } : null}
               scheduleNavProps={this._useComposerPromptNav() && !this.props.isLocalLog
                 && (this.props.viewProject || this.props.projectName) ? {

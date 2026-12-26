@@ -52,7 +52,7 @@ export function getEffectiveModel(request) {
 /**
  * SVG-aware wrapper around the session-scoped raw identity resolver.
  *
- * @returns {Object|null} modelInfo (svg/color/name/...) 或 null（caller 应渲染中性 'MainAgent' 头像）
+ * @returns {Object|null} modelInfo (svg/color/name/...) 或 null（保留 MainAgent 标签）
  */
 export function resolveProducerModelInfo(options) {
   const name = resolveProducerModelName(options);
@@ -159,11 +159,16 @@ export function getModelInfo(modelName) {
     }
   }
   if (!info) {
-    // 未知模型，不设 svg，由 renderModelAvatar 使用兜底头像
+    // 未知模型保留原名，仅在渲染头像时使用 GPT 图标
     info = { name: modelName, provider: modelName, color: 'var(--bg-model-avatar)', svg: null };
   }
   _modelInfoCache.set(modelName, info);
   return info;
+}
+
+// Only fall back visually. The displayed name and recorded model stay unchanged.
+export function getModelAvatar(modelInfo) {
+  return modelInfo?.svg ? modelInfo : getModelInfo('gpt');
 }
 
 // 自动审批三态语义与档位的唯一事实源迁至 ./autoApproveOptions.js（node 可直接测试，

@@ -1,5 +1,4 @@
 import { parentPort, workerData } from 'node:worker_threads';
-import { dirname } from 'node:path';
 import { readArchivedPromptImage } from './prompt-images.js';
 
 import {
@@ -8,6 +7,7 @@ import {
   listV2LocalLogs,
   listV2LocalLogsPage,
   readV2PagedEntries,
+  resolveV2SessionFile,
   streamV2LogEntriesInProcess,
 } from './materializer.js';
 import {
@@ -39,13 +39,16 @@ function postEntryWithBackpressure(raw, flags, ack) {
   Atomics.wait(ack, 0, expected);
 }
 
-function materializeLiveResult(state, payload, cursor) {
-  const result = readV2WireCommitsFromCursor(payload.logDir, payload.file, { cursor });
+function materializeLiveResult(state, payload, options) {
+  const result = readV2WireCommitsFromCursor(payload.logDir, payload.file, options);
+  let sessionDir;
   const commits = result.commits.map((commit) => {
     const descriptor = applyWireCommit(state, commit.frame);
+    // Shards have their own timeline, but canonical objects live at the session root.
+    if (!commit.summary) sessionDir ??= resolveV2SessionFile(payload.logDir, payload.file).sessionDir;
     return Object.freeze({
       ...commit,
-      summary: commit.summary || rebuildRequestSummary(dirname(payload.timelinePath), descriptor),
+      summary: commit.summary || rebuildRequestSummary(sessionDir, descriptor),
       frame: Object.freeze({
         ...commit.frame,
         entry: Object.freeze({
@@ -66,14 +69,17 @@ const { operation, payload, ackBuffer } = workerData || {};
 if (operation === 'wire-live-session') {
   try {
     const state = restoreWireArchiveState(payload.checkpoint);
+    const prefix = {};
     let failed = false;
     parentPort.on('message', (message) => {
       if (failed || message?.type !== 'read') return;
       try {
+        const pendingCheck = {};
         parentPort.postMessage({
           type: 'live-result',
           id: message.id,
-          value: materializeLiveResult(state, payload, message.cursor),
+          value: materializeLiveResult(state, payload, { prefix, pendingCheck, cursor: message.cursor, appendedThrough: message.appendedThrough }),
+          pendingCheck,
         });
       } catch (error) {
         failed = true;
@@ -120,12 +126,11 @@ if (operation === 'wire-live-session') {
   } else if (operation === 'page') {
     const result = readV2PagedEntries(payload.logDir, payload.file, payload.options);
     parentPort.postMessage({ type: 'result', value: result });
-  } else if (operation === 'wire-snapshot') {
-    const result = readV2WireSnapshot(payload.logDir, payload.file, payload.options);
-    parentPort.postMessage({ type: 'result', value: result });
-  } else if (operation === 'wire-page') {
-    const result = readV2WirePage(payload.logDir, payload.file, payload.options);
-    parentPort.postMessage({ type: 'result', value: result });
+  } else if (operation === 'wire-snapshot' || operation === 'wire-page') {
+    const pendingCheck = {};
+    const read = operation === 'wire-snapshot' ? readV2WireSnapshot : readV2WirePage;
+    const result = read(payload.logDir, payload.file, { ...payload.options, pendingCheck });
+    parentPort.postMessage({ type: 'result', value: result, pendingCheck });
   } else if (operation === 'wire-summaries') {
     const result = readV2WireSummariesForWinners(payload.logDir, payload.file, payload.winners);
     parentPort.postMessage({ type: 'result', value: result });
@@ -137,8 +142,9 @@ if (operation === 'wire-live-session') {
     parentPort.postMessage({ type: 'result', value: result });
   } else if (operation === 'wire-live-suffix') {
     const state = restoreWireArchiveState(payload.checkpoint);
-    const value = materializeLiveResult(state, payload, payload.cursor);
-    parentPort.postMessage({ type: 'result', value: {
+    const pendingCheck = {};
+    const value = materializeLiveResult(state, payload, { cursor: payload.cursor, pendingCheck });
+    parentPort.postMessage({ type: 'result', pendingCheck, value: {
       ...value,
       checkpoint: checkpointWireArchiveState(state),
     } });

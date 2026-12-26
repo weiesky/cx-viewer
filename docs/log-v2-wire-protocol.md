@@ -16,6 +16,10 @@ Three identities are deliberately separate:
 Every bootstrap or page is frozen at `{projectId, sessionId, generation,
 throughSeq, timelineBytes, fileId, fileVersion, tailHash}`. A cursor is valid only for that
 exact archive generation, file identity and committed tail fingerprint.
+Treat `fileVersion` as opaque. The server binds the sampled file metadata,
+shard cuts and committed prefix to this value. Appends may advance the file
+while a snapshot is being read. Its byte watermark remains the end of the
+last complete record applied to that snapshot.
 Pages never chase a moving live tail. Live delivery starts at `throughSeq + 1`;
 a gap, conflicting replay, truncate, replacement, same-size rewrite, or
 generation change yields `reset_required`.
@@ -116,11 +120,15 @@ is rejected by the live endpoint. Project and session components use the same
 reversible portable-ASCII encoding as the on-disk layout; the date is UTC.
 
 The browser persists the last reference-only checkpoint and small decoded CAS
-objects in IndexedDB. On reload it sends the cached cursor identity with the
-snapshot request. If generation, sequence, byte watermark, file identity and
-tail hash all still match, the server returns only a fresh capability handle
-plus `start/end`; the browser reuses the validated checkpoint and requests only
-missing content hashes. Any mismatch returns a complete authoritative snapshot.
+objects in IndexedDB. A reusable snapshot requires the response header
+`X-CX-Log-Snapshot-Validated: 1`. On reload the browser includes the cached
+cursor identity, including `knownFileVersion`, and the actual winner count
+as `knownWindowCount`. If all fields match, the server sends only `start/end`
+and a fresh handle. Missing or invalid fields cause a complete window response.
+The browser checks both cursors, shard, checkpoint watermark and winner count.
+An unverifiable conditional hit causes one unconditional fetch. A full response
+without the header remains displayable but cannot populate the snapshot cache.
+The header conveys cache compatibility only. Authorization stays handle-scoped.
 
 ## Live barrier and backpressure
 

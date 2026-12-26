@@ -1,6 +1,7 @@
 import { flushSync } from 'react-dom';
 import React, { useEffect, useRef, useState } from 'react';
 import { SettingsProvider } from '../../contexts/SettingsContext';
+import { apiUrl } from '../../utils/apiUrl';
 import { sdkWorkspaceScope } from '../../utils/sdkWorkspaceNavigation';
 
 // The SDK scopes HTTP/SSE/WS and config reads to the URL at initialization.
@@ -8,6 +9,22 @@ import { sdkWorkspaceScope } from '../../utils/sdkWorkspaceNavigation';
 // server-owned sessions and scratch processes remain alive independently.
 export default function WorkspaceRoot({ children }) {
   const [scope, setScope] = useState(() => sdkWorkspaceScope(window.location.href, window.history.state));
+  // The system profile belongs to this Viewer page, not a workspace. Keep
+  // both the photo and its in-flight request across the keyed remount below.
+  const [userProfile, setUserProfile] = useState(null);
+  const loadingProfile = useRef(false);
+  useEffect(() => {
+    if (userProfile || loadingProfile.current) return;
+    loadingProfile.current = true;
+    fetch(apiUrl('/api/user-profile'))
+      .then(res => res.ok ? res.json() : null)
+      .then(profile => {
+        if (typeof profile?.name === 'string') setUserProfile(profile);
+      })
+      .catch(() => { /* Retry on the next workspace change. */ })
+      .finally(() => { loadingProfile.current = false; });
+  }, [scope, userProfile]);
+
   const approvalDismissals = useRef(new Map()).current;
   // Keep just the most recent tab strip above the scoped transport boundary.
   // Never carry a transcript, preferences, approval handlers or sockets across.
@@ -45,6 +62,7 @@ export default function WorkspaceRoot({ children }) {
   const view = React.isValidElement(children) ? React.cloneElement(children, {
     initialWorkspace: target ? { ...registry.current, target, viewMode: workspaceLayoutRef.current.viewMode } : undefined,
     workspaceLayoutRef,
+    userProfile,
     onWorkspaceTabsChange: rememberTabs,
     initialApprovalDismissedIds: liveSdkView ? approvalDismissals.get(scope) : undefined,
     onApprovalDismissedIdsChange: rememberDismissals,

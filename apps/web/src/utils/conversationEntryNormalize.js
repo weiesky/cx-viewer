@@ -320,13 +320,14 @@ function contentEquals(a, b) {
   try { return JSON.stringify(a) === JSON.stringify(b); } catch { return a === b; }
 }
 
-function appendViewerResponse(messages, responseContent, feedback = false) {
+function appendViewerResponse(messages, responseContent, feedback = false, sdkTimestamp) {
   if (!Array.isArray(responseContent) || responseContent.length === 0) return messages;
   const blocks = responseContent.filter(Boolean).map(cloneJson);
   const last = messages[messages.length - 1];
   if (last?.role === 'assistant' && contentEquals(last.content, blocks)
       && (!feedback || last._sdkFeedback === true)) return messages;
   return [...messages, { role: 'assistant', content: blocks, _codexCurrentResponse: true,
+    ...(sdkTimestamp ? { _sdkTimestamp: sdkTimestamp } : {}),
     ...(feedback ? { _sdkFeedback: true } : {}) }];
 }
 
@@ -396,7 +397,7 @@ export function normalizeConversationEntry(entry) {
     // ChatView presents the scoped sdk-error row instead of a second chat bubble.
     const feedback = entry._sdkSource === true && entry.response?.status >= 400
       && entry.response?.body?.stop_reason === 'error' && typeof entry.response?.body?.error?.message === 'string';
-    const input = appendViewerResponse(body.input, responseContent, feedback);
+    const input = appendViewerResponse(body.input, responseContent, feedback, entry._sdkSource && entry.response?.timestamp);
     if (input !== body.input) {
       return {
         ...entry,

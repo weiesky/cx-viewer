@@ -7,7 +7,7 @@ import { classifyUserContent, isMainAgent, extractDisplayText } from "@cxv/core/
 import { restoreSlimmedEntry } from './entry-slim.js';
 import { classifyRequest, formatRequestTag, formatTeammateLabel } from "@cxv/core/requestType";
 import { getModelInfo, getEffectiveModel } from './helpers';
-import { getTeammateAvatar } from './teammateAvatars';
+import { subAgentIdentity } from './teammateAvatars';
 import { buildSubAgentResultMap, buildGlobalToolResultIndex } from './toolResultBuilder';
 
 export function buildTeamModalData(team, requests, mainAgentSessions) {
@@ -133,6 +133,7 @@ export function buildTeamModalData(team, requests, mainAgentSessions) {
       const subToolResultMap = buildSubAgentResultMap(req, teamGlobalIndex);
       entries.push({
         type: 'sub-agent',
+        ...subAgentIdentity(req),
         content: respContent,
         toolResultMap: subToolResultMap,
         label: cls.type === 'Teammate' ? formatTeammateLabel(cls.subType, req.body?.model) : formatRequestTag(cls.type, cls.subType),
@@ -174,6 +175,7 @@ export function buildTeamModalData(team, requests, mainAgentSessions) {
         const idx = teamAgents.length;
         teamAgents.push({
           name: agentName,
+          runIdentity: inp.newThreadId,
           color: palette[idx % palette.length],
           type: inp.subagent_type?.split(':').pop() || inp.agent_type || '',
           spawnTime: ts,
@@ -313,7 +315,7 @@ export function buildTeamModalData(team, requests, mainAgentSessions) {
               if (summary && content.trim()) {
                 ag.teammateMessages.push({ summary, content: content.trim() });
                 const reqTs = req.timestamp || req.response?.timestamp;
-                entries.push({ type: 'teammate-report', agentName: ag.name, agentColor: getTeammateAvatar(ag.name).color, summary, content: content.trim(), timestamp: reqTs });
+                entries.push({ type: 'teammate-report', agent: ag, summary, content: content.trim(), timestamp: reqTs });
               }
               break;
             }

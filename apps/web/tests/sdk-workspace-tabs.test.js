@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { mkdtempSync, mkdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SDK_WORKSPACE_ORDER_KEY, SDK_WORKSPACE_ORDER_DRAG } from '../src/utils/sdkWorkspaceOrder.js';
@@ -56,7 +56,11 @@ export { default as AppHeader } from './src/components/dashboard/AppHeader.jsx';
 export { default as AppBase } from './src/AppBase.jsx';
 export { subscribeScheduledTasks, publishScheduledTaskEvent } from './src/utils/scheduledTaskEvents.js';
 export { default as ChatView } from './src/components/chat/ChatView.jsx';
-export { default as ChatMessage } from './src/components/chat/ChatMessage.jsx';
+export { UserAvatar } from './src/components/common/PortraitAvatar.jsx';
+export { getSubAgentAvatar } from './src/utils/teammateAvatars.js';
+export { default as ChatMessage, ModelAvatar } from './src/components/chat/ChatMessage.jsx';
+export { getModelInfo } from './src/utils/helpers.js';
+export { default as ImageViewer } from './src/components/viewers/ImageViewer.jsx';
 export { default as AskAutoHostCountdown } from './src/components/chat/AskAutoHostCountdown.jsx';
 export { default as AskQuestionForm } from './src/components/chat/AskQuestionForm.jsx';
 export { default as PreferencesForm } from './src/components/settings/PreferencesForm.jsx';
@@ -950,14 +954,50 @@ test('resume confirmation refuses a sibling identity and rechecks scope before s
 test('workspace history navigation remounts the scoped provider and supports back without touching server sessions', t => {
   const f = fixture(t, { component: 'WorkspaceRoot', props: { children: 'view' } });
   f.draw(); const initial = f.tree.key;
-  assert.equal(f.requests.length, 0);
+  assert.equal(f.requests.length, 1);
   window.location.search = '?instance=b&token=synthetic';
   f.windowEvents.get('popstate')(); f.draw();
   assert.notEqual(f.tree.key, initial); assert.equal(f.tree.props.children, 'view');
   window.location.search = '?instance=a&token=synthetic';
   f.windowEvents.get('popstate')(); f.draw(); assert.equal(f.tree.key, initial);
-  assert.equal(f.requests.length, 0); assert.deepEqual(f.navigations, []);
+  assert.deepEqual(f.requests.map(r => new URL(r.url, window.location.href).pathname), ['/api/user-profile']);
+  assert.deepEqual(f.navigations, []);
   f.cleanup(); assert.equal(f.windowEvents.has('popstate'), false);
+});
+
+test('workspace switches reuse the system photo on the first render and share an unfinished profile request', async t => {
+  const React = require('react');
+  const f = fixture(t, { component: 'WorkspaceRoot', props: { children: React.createElement('view') } });
+  let resolveProfile, requests = 0;
+  const pending = new Promise(resolve => { resolveProfile = resolve; });
+  globalThis.fetch = async () => { requests++; return { ok: true, json: () => pending }; };
+  const go = instance => {
+    window.location.search = '?instance=' + instance;
+    f.windowEvents.get('popstate')();
+    f.draw();
+    return f.tree.props.children.props.userProfile;
+  };
+  f.draw();
+  assert.equal(go('b'), null);
+  assert.equal(requests, 1);
+  const profile = { name: 'Ada', avatar: 'data:image/jpeg;base64,AA==' };
+  resolveProfile(profile); await f.tick(); f.draw();
+  assert.equal(f.tree.props.children.props.userProfile, profile);
+  for (const instance of ['a', 'b', 'c', 'a']) assert.equal(go(instance), profile);
+  assert.equal(requests, 1);
+});
+
+test('a failed system profile read can retry on the next workspace switch', async t => {
+  const React = require('react');
+  const f = fixture(t, { component: 'WorkspaceRoot', props: { children: React.createElement('view') } });
+  let requests = 0;
+  const profile = { name: 'Ada', avatar: null };
+  globalThis.fetch = async () => ({ ok: ++requests > 1, json: async () => profile });
+  f.draw(); await f.tick();
+  window.location.search = '?instance=b';
+  f.windowEvents.get('popstate')(); f.draw(); await f.tick(); f.draw();
+  assert.equal(f.tree.props.children.props.userProfile, profile);
+  assert.equal(requests, 2);
 });
 
 test('live tab switches paint the exact target immediately without reusing session or approval data', async t => {
@@ -1254,6 +1294,55 @@ test('a cold V2 baseline clears an already-painted final overlay while preservin
   assert.equal(app.state.streamingLatest, live, 'an unrelated final baseline cannot erase a running turn');
 });
 
+test('an image link in first-turn progress opens before the first canonical entry', t => {
+  const f = fixture(t);
+  const file = '/private/tmp/cxv-preview/check.png';
+  const chat = new f.ChatView({ cliMode: true, sdkMode: true, requests: [], mainAgentSessions: [],
+    streamingLatest: { timestamp: 'live', content: [{ type: 'text', text: '[preview](' + file + ')' }] } });
+  const [wrap] = descendants(chat.render(), node => node.props?.onClick === chat.handleChatMdClick);
+  assert.ok(wrap);
+  const opened = [];
+  chat.handleOpenToolFilePath = path => opened.push(path);
+  const target = { closest: selector => selector.includes('a[') ? { getAttribute: () => file } : null };
+  wrap.props.onClick({ ...f.event(), button: 0, target });
+  wrap.props.onKeyDown({ ...f.event(), key: 'Enter', target });
+  assert.deepEqual(opened, [file, file]);
+});
+
+test('absolute chat previews use a fresh scoped response and never reuse a deleted image', async t => {
+  const filePath = '/private/tmp/example one.png';
+  const f = fixture(t, { component: () => {
+    const preview = require(output).ImageViewer({ filePath });
+    return preview.type(preview.props);
+  } });
+  const requests = [], revoked = [];
+  t.mock.method(URL, 'createObjectURL', () => 'blob:fresh');
+  t.mock.method(URL, 'revokeObjectURL', url => revoked.push(url));
+  globalThis.fetch = async (url, options) => {
+    requests.push({ params: new URL(url, window.location.href).searchParams, options });
+    return requests.length === 1
+      ? { ok: true, blob: async () => new Blob(['fixture'], { type: 'image/png' }) }
+      : { ok: false, status: 404, json: async () => ({ reason: 'realpath-failed' }) };
+  };
+  const sources = () => descendants(f.tree, node => node.type === 'img').map(node => node.props.src);
+  f.draw();
+  assert.deepEqual(sources(), []);
+  await f.tick(); f.draw();
+  assert.deepEqual(sources(), ['blob:fresh']);
+  assert.equal(requests[0].params.get('path'), filePath);
+  assert.equal(requests[0].params.get('instance'), 'a');
+  assert.equal(requests[0].params.get('chatImage'), '1');
+  assert.equal(requests[0].options.cache, 'no-store');
+  f.reload(); await f.tick(); f.draw();
+  assert.deepEqual(revoked, ['blob:fresh']);
+  assert.equal(requests.length, 2);
+  assert.deepEqual(sources(), []);
+  const { ImageViewer } = require(output);
+  for (const props of [{ filePath: 'normal.png' }, { filePath, target: { kind: 'codex-md', id: 'abc' } }, { filePath, editorSession: true }]) {
+    assert.doesNotMatch(ImageViewer(props).props.imgSrc, /chatImage/);
+  }
+});
+
 test('SDK shell-only progress uses existing tool cards and results before any canonical MainAgent entry', t => {
   const f = fixture(t), exports = require(output);
   const tool = { type: 'tool_use', id: 'live-shell', name: 'shell_command', input: { command: 'printf live' } };
@@ -1290,9 +1379,122 @@ test('SDK shell-only progress uses existing tool cards and results before any ca
   assert.equal(messages().length, 0, 'optimistic Stop hides the live process immediately');
   view.state.stopOptimistic = false; view.props = { ...props, sessionUpperBoundTs: 1 };
   assert.equal(messages().length, 0, 'a pinned historical view never receives current live tools');
+  view.props = { ...props, isLocalLog: true };
+  assert.equal(messages().length, 0, 'a local archive never receives a late live frame even with CLI mode set');
 });
 
-test('shell folding starts at four, tracks the latest pair and keeps independent runs expandable', t => {
+test('live turn follows item order and only the tail can own the streaming cursor', t => {
+  fixture(t);
+  const { ChatMessage } = require(output);
+  const content = [
+    { type: 'text', text: 'First update' },
+    { type: 'thinking', thinking: '**Checking**' },
+    { type: 'tool_use', id: 'cmd', name: 'shell_command', input: { command: 'pwd' } },
+    { type: 'thinking', thinking: 'Comparing' },
+    { type: 'text', text: 'Second update' },
+  ];
+  const card = new ChatMessage({ role: 'assistant', showTrailingCursor: true, toolStatusMap: { cmd: 'completed' } });
+  const render = blocks => card.renderAssistantContent(blocks);
+  const kinds = nodes => nodes.map(node => node.props.className === 'chat-boxer'
+    ? node.props.children[0].props.text : node.key === 'stag-cmd' ? 'cmd' : node.props.children.props.children.props.children);
+  assert.deepEqual(kinds(render(content)), ['First update', 'Checking', 'cmd', 'Comparing', 'Second update']);
+  assert.equal(render(content)[4].props.children[0].props.trailingCursor, true);
+  assert.equal(render(content.slice(0, 3))[0].props.children[0].props.trailingCursor, false);
+  assert.equal(render(content.slice(0, 4))[0].props.children[0].props.trailingCursor, false);
+  // The same input on the canonical path keeps the original history layout.
+  card.props = { ...card.props, isHistoryLog: true };
+  assert.deepEqual(kinds(render(content)), ['Checking\n\nComparing', 'First update', 'Second update', 'cmd']);
+  card.props = { role: 'assistant' };
+  assert.deepEqual(kinds(render(content)), ['Checking\n\nComparing', 'First update', 'Second update', 'cmd']);
+});
+
+test('a long live turn keeps recent updates and running commands, and can reveal the whole ordered turn', t => {
+  const f = fixture(t);
+  const { ChatMessage } = require(output);
+  const shell = id => ({ type: 'tool_use', name: 'shell_command', id, input: { command: 'echo ' + id } });
+  const content = [shell('parallel'), ...Array.from({ length: 35 }, (_, i) => [
+    { type: 'text', text: 'Update ' + i }, { type: 'thinking', thinking: 'Check ' + i }, shell('step' + i),
+  ]).flat()];
+  const progress = { timestamp: 'time', requestId: 'turn-1', content,
+    toolProgress: content.filter(b => b.id).map(b => ({ id: b.id, output: 'out ' + b.id,
+      status: b.id === 'parallel' ? 'in_progress' : b.id === 'step2' ? 'failed' : 'completed' })) };
+  const view = new f.ChatView({ cliMode: true, sdkMode: true, requests: [], mainAgentSessions: [], streamingLatest: progress });
+  const overlay = () => {
+    const tree = view.render();
+    return descendants(view._virtuosoFooter || tree, node => node.type === ChatMessage && node.props.toolStatusMap)[0];
+  };
+  const first = overlay();
+  const message = new ChatMessage(first.props);
+  message.setState = update => Object.assign(message.state, update(message.state));
+  const render = () => message.renderAssistantContent(message.props.content, message.props.toolResultMap);
+  const notes = nodes => nodes.filter(n => n.props.className === 'chat-boxer').map(n => n.props.children[0].props.text);
+  const folded = render();
+  assert.deepEqual(notes(folded), ['Update 33', 'Update 34']);
+  assert.ok(folded.length <= 8);
+  assert.ok(folded.some(n => n.key === 'stag-parallel'));
+  assert.equal(folded.at(-1).key, 'stag-step34');
+  const toggle = folded[0];
+  assert.equal(toggle.props['aria-expanded'], false);
+  assert.equal(descendants(toggle, n => n.props['data-status'] === 'failed').length, 1);
+  toggle.props.onClick();
+  const open = render();
+  assert.equal(open[0].props['aria-expanded'], true);
+  assert.equal(open.length, content.length + 1);
+  assert.equal(open[10].key, 'stag-step2');
+  assert.equal(notes(open).length, 35);
+  view.props = { ...view.props, streamingLatest: { ...progress, content: [...content, { type: 'text', text: 'Done' }] } };
+  const next = overlay();
+  assert.equal(next.key, first.key);
+  message.props = next.props;
+  assert.equal(notes(render()).length, 36, 'new frames do not close a manually opened turn');
+  render()[0].props.onClick();
+  assert.deepEqual(notes(render()), ['Update 34', 'Done']);
+  view.props = { ...view.props, streamingLatest: { ...progress, requestId: 'turn-2' } };
+  assert.notEqual(overlay().key, first.key, 'a new request must not inherit open details');
+});
+
+test('live shell folds keep parallel activity and failures visible', t => {
+  fixture(t);
+  const { ChatMessage } = require(output);
+  const commands = Array.from({ length: 8 }, (_, i) => ({
+    type: 'tool_use', id: 'c' + i, name: 'shell_command', input: { command: 'check ' + i },
+  }));
+  const toolStatusMap = Object.fromEntries(commands.map(({ id }) =>
+    [id, id === 'c0' ? 'in_progress' : id === 'c1' ? 'failed' : 'completed']));
+  const card = new ChatMessage({ role: 'assistant', showTrailingCursor: true, toolStatusMap });
+  const nodes = card.renderAssistantContent(commands);
+  assert.deepEqual(nodes.map(node => node.key), ['stag-c0', 'stag-c1', 'shell-fold-c2']);
+  assert.equal(nodes.at(-1).props.children[1].key, 'stag-c7');
+});
+
+test('live turn disclosure opens nested shell runs and preserves their own results and independent fold state', t => {
+  fixture(t);
+  const { ChatMessage } = require(output);
+  const commands = Array.from({ length: 7 }, (_, i) => ({
+    type: 'tool_use', id: 't' + i, name: 'shell_command', input: { command: 'echo ' + i },
+  }));
+  const toolStatusMap = Object.fromEntries(commands.map(({ id }) => [id, 'completed']));
+  const results = Object.fromEntries(commands.map(({ id }) => [id, { toolName: 'shell_command', resultText: id }]));
+  const card = new ChatMessage({ role: 'assistant', showTrailingCursor: true, showFullToolContent: true, toolStatusMap });
+  card.setState = update => Object.assign(card.state, update(card.state));
+  const content = [...Array.from({ length: 50 }, (_, i) => ({ type: 'thinking', thinking: 'Review ' + i })), ...commands];
+  const render = () => card.renderAssistantContent(content, results);
+  const outputs = nodes => nodes.filter(n => n.key.startsWith('tr-')).map(n => n.props.children.props.resultText);
+  const folded = render();
+  assert.equal(folded.length, 6, 'header, three summaries, one command and one output');
+  assert.deepEqual(outputs(folded), ['t6']);
+  folded[0].props.onClick();
+  const opened = render();
+  assert.equal(opened.length, 1 + 50 + commands.length * 2);
+  assert.deepEqual(outputs(opened), Object.keys(results));
+  opened[0].props.onClick();
+  assert.deepEqual(outputs(render()), ['t6']);
+  render().find(n => n.key === 'shell-fold-t0').props.children[0].props.onClick();
+  assert.deepEqual(outputs(render()), Object.keys(results));
+  assert.equal(render()[0].props['aria-expanded'], false);
+});
+
+test('shell folding starts at four and keeps the toggle beside only the latest command', t => {
   fixture(t);
   const { ChatMessage } = require(output);
   const shell = n => ({ type: 'tool_use', id: 'cmd' + n, name: 'shell_command', input: { command: 'echo ' + n } });
@@ -1301,23 +1503,60 @@ test('shell folding starts at four, tracks the latest pair and keeps independent
   const commands = [1, 2, 3, 4, 5].map(shell);
   const render = blocks => message.renderAssistantContent(blocks);
   const keys = nodes => nodes.map(node => node.key);
+  const foldedRow = (node, last, count) => {
+    const [button, command] = node.props.children;
+    assert.equal(button.type, 'button');
+    assert.equal(button.props.children, '...');
+    assert.equal(button.props['aria-expanded'], false);
+    assert.ok(button.props['aria-label'].includes(count + ' shell_command'));
+    assert.equal(command.key, 'stag-cmd' + last);
+    return button;
+  };
   assert.deepEqual(keys(render(commands.slice(0, 3))), ['stag-cmd1', 'stag-cmd2', 'stag-cmd3']);
   const four = render(commands.slice(0, 4));
-  assert.deepEqual(keys(four), ['shell-fold-cmd1', 'stag-cmd3', 'stag-cmd4']);
-  assert.equal(four[0].props.children, '...');
-  assert.equal(four[0].props['aria-expanded'], false);
-  assert.deepEqual(keys(render(commands)), ['shell-fold-cmd1', 'stag-cmd4', 'stag-cmd5']);
+  assert.deepEqual(keys(four), ['shell-fold-cmd1']);
+  const expand = foldedRow(four[0], 4, 3);
+  assert.deepEqual(keys(render(commands)), ['shell-fold-cmd1']);
+  foldedRow(render(commands)[0], 5, 4);
   const mixed = [...commands, { type: 'tool_use', name: 'exec_command', id: 'other' }, ...[6, 7, 8, 9].map(shell)];
-  four[0].props.onClick();
+  expand.props.onClick();
   const expanded = render(mixed);
-  assert.equal(expanded[0].props['aria-expanded'], true);
+  const [collapse] = expanded[0].props.children;
+  assert.equal(collapse.props['aria-expanded'], true);
+  assert.equal(require('react').Children.toArray(expanded[0].props.children).length, 1);
   assert.deepEqual(keys(expanded).slice(1), ['stag-cmd1', 'stag-cmd2', 'stag-cmd3', 'stag-cmd4', 'stag-cmd5',
-    'stag-other', 'shell-fold-cmd6', 'stag-cmd8', 'stag-cmd9']);
-  expanded[0].props.onClick();
-  assert.equal(render(mixed)[0].props['aria-expanded'], false);
+    'stag-other', 'shell-fold-cmd6']);
+  foldedRow(expanded.at(-1), 9, 3);
+  collapse.props.onClick();
+  foldedRow(render(mixed)[0], 5, 4);
   const split = [...commands.slice(0, 2), { type: 'text', text: 'break' }, ...commands.slice(2)];
-  assert.equal(render(split).filter(node => node.type === 'button').length, 0);
-  assert.deepEqual(keys(message._renderAssistantContentInOrder(commands, {}, [], new Set())), keys(render(commands)));
+  assert.equal(render(split).filter(node => node.key?.startsWith('stag-')).length, 5);
+  const inOrder = message._renderAssistantContentInOrder(commands, {}, [], new Set());
+  assert.deepEqual(keys(inOrder), keys(render(commands)));
+  foldedRow(inOrder[0], 5, 4);
+});
+
+test('shell folding keeps the latest full result and never hides approvals, denials or inline images', t => {
+  fixture(t);
+  const { ChatMessage } = require(output);
+  const commands = [1, 2, 3, 4].map(n => ({
+    type: 'tool_use', id: 'cmd' + n, name: 'shell_command', input: { command: 'echo ' + n },
+  }));
+  const results = Object.fromEntries(commands.map(({ id, name }) => [id, { toolName: name, resultText: 'output ' + id }]));
+  const full = new ChatMessage({ role: 'assistant', showFullToolContent: true });
+  const nodes = full.renderAssistantContent(commands, results);
+  assert.deepEqual(nodes.map(node => node.key), ['shell-fold-cmd1', 'tr-cmd4']);
+  assert.equal(nodes[0].props.children[1].key, 'cmd4');
+  assert.equal(nodes[1].props.children.props.resultText, 'output cmd4');
+
+  const compact = new ChatMessage({ role: 'assistant', cliMode: true, activeDangerousPrompt: { options: [] } });
+  const keys = map => compact.renderAssistantContent(commands, map).map(node => node.key);
+  assert.deepEqual(keys({ ...results, cmd4: undefined }),
+    ['stag-cmd1', 'stag-cmd2', 'stag-cmd3', 'stag-cmd4', 'danger-cmd4']);
+  assert.deepEqual(keys({ ...results, cmd2: { isPermissionDenied: true } }),
+    ['stag-cmd1', 'stag-cmd2', 'tr-denied-cmd2', 'stag-cmd3', 'stag-cmd4']);
+  assert.deepEqual(keys({ ...results, cmd2: { images: [{ sourceType: 'data' }] } }),
+    ['stag-cmd1', 'stag-cmd2', 'tr-cmd2', 'stag-cmd3', 'stag-cmd4']);
 });
 
 test('merged history folds commands spanning member messages without dropping their own props', t => {
@@ -1326,6 +1565,7 @@ test('merged history folds commands spanning member messages without dropping th
   const members = [1, 2, 3, 4].map(n => React.createElement(ChatMessage, {
     key: n, role: 'assistant', runMember: true, timestamp: n,
     content: [{ type: 'tool_use', name: 'shell_command', id: 'h' + n, input: { command: 'pwd' } }],
+    toolResultMap: { ['h' + n]: { toolName: 'shell_command', resultText: 'member output ' + n } },
   }));
   const parent = new ChatMessage({ role: 'assistant', runMembers: members });
   parent.setState = update => Object.assign(parent.state, update(parent.state));
@@ -1335,8 +1575,11 @@ test('merged history folds commands spanning member messages without dropping th
     return child.renderRunMember().props.children;
   });
   const folded = render();
-  assert.deepEqual(folded.map(node => node.key), ['shell-fold-h1', 'stag-h3', 'stag-h4']);
-  folded[0].props.onClick();
+  assert.deepEqual(folded.map(node => node.key), ['shell-fold-h1']);
+  const [toggle, last] = folded[0].props.children;
+  assert.equal(last.key, 'stag-h4');
+  assert.equal(descendants(last.props.content(), node => node.props.children === 'member output 4').length, 1);
+  toggle.props.onClick();
   assert.equal(render().length, 5);
   assert.deepEqual(parent.renderToolRun().map(node => node.props.timestamp), [1, 2, 3, 4]);
 });
@@ -1354,14 +1597,25 @@ test('shell labels use the command clock in compact and full mode, including fai
   const label = block => text(message._renderSimplifiedToolPill(block));
   assert.match(label(tool), /^09:08:07shell_command: pwd.*失败1分2秒$/);
   assert.match(text(message.renderToolCall(tool)), /^09:08:07shell_command.*失败1分2秒pwd$/);
-  assert.doesNotMatch(label({ ...tool, _cxvTimeline: undefined }), /09:|分/);
-  assert.doesNotMatch(label({ ...tool, _cxvTimeline: { startMs, endMs: startMs - 1 } }), /分/);
-  assert.match(label({ ...tool, _cxvTimeline: { startMs, endMs: startMs } }), /0分0秒$/);
-  assert.match(label({ ...tool, _cxvTimeline: { startMs, endMs: startMs + 1999 } }), /0分2秒$/);
-  assert.match(label({ ...tool, _cxvTimeline: { startMs, endMs: startMs + 59999 } }), /1分0秒$/);
+  assert.doesNotMatch(label({ ...tool, _cxvTimeline: undefined }), /09:|[分秒]/);
+  assert.doesNotMatch(label({ ...tool, _cxvTimeline: { startMs } }), /[分秒]/);
+  assert.doesNotMatch(label({ ...tool, _cxvTimeline: { startMs, endMs: startMs - 1 } }), /[分秒]/);
+  for (const [ms, duration] of [
+    [0, '0毫秒'], [1, '1毫秒'], [380, '380毫秒'], [999, '999毫秒'],
+    [1000, '1秒0毫秒'], [1007, '1秒7毫秒'], [1999, '1秒999毫秒'], [59999, '59秒999毫秒'],
+    [60000, '1分'], [60999, '1分'], [61999, '1分1秒'], [120000, '2分'],
+  ]) {
+    const timed = { ...tool, _cxvTimeline: { startMs, endMs: startMs + ms } };
+    assert.equal(label(timed).split('失败').at(-1), duration);
+    assert.equal(text(message.renderToolCall(timed)).split('失败').at(-1), duration + 'pwd');
+  }
+  setLang('en');
+  assert.match(label({ ...tool, _cxvTimeline: { startMs, endMs: startMs + 1234 } }), /1s234ms$/);
+  assert.match(label({ ...tool, _cxvTimeline: { startMs, endMs: startMs + 60000 } }), /1m$/);
+  setLang('zh');
   message.props = { toolStatusMap: { clock: 'in_progress' } };
-  assert.match(label(tool), /^09:08:07shell_command[^分]*$/);
-  assert.doesNotMatch(label({ ...tool, name: 'exec_command' }), /09:|分/);
+  assert.match(label(tool), /^09:08:07shell_command[^分秒]*$/);
+  assert.doesNotMatch(label({ ...tool, name: 'exec_command' }), /09:|[分秒]/);
 });
 
 test('long live shell output shows each new tail in full cards and compact popovers', t => {
@@ -2603,7 +2857,7 @@ test('composer navigation shares native targets, closes on more or selection and
   let tree = view.render();
   const composer = descendants(tree, node => node.type?.name === 'ChatInputBar')[0];
   assert.ok(composer.props.promptNavPopover);
-  assert.equal(descendants(view._renderNavSidebar(false), node => node.type === 'img' && node.props.alt === 'User').length, 0);
+  assert.equal(descendants(view._renderNavSidebar(false), node => node.type === require(output).UserAvatar && node.props.alt === 'User').length, 0);
   composer.props.promptNavPopover.onOpenChange(true); assert.equal(view.state.promptNavOpen, true);
   const more = descendants(view._buildUserPromptNav(), node => node.type === 'button')[0]; more.props.onClick();
   assert.equal(view.state.userPromptsModalOpen, true); assert.equal(view.state.promptNavOpen, false);
@@ -2613,7 +2867,7 @@ test('composer navigation shares native targets, closes on more or selection and
   view._attachMdCodeProbe = view._bindInputStackRO = view._bindChatScrollbarRO = () => {};
   view.componentDidUpdate(view.props, view.state); assert.equal(view.state.promptNavOpen, false);
   assert.equal(view._useComposerPromptNav(), false);
-  assert.equal(descendants(view._renderNavSidebar(false), node => node.type === 'img' && node.props.alt === 'User').length, 1);
+  assert.equal(descendants(view._renderNavSidebar(false), node => node.type === require(output).UserAvatar && node.props.alt === 'User').length, 1);
   view.props = { ...view.props, terminalVisible: false }; assert.equal(view._useComposerPromptNav(), true);
   view.props = { ...view.props, cliMode: false }; assert.equal(view._useComposerPromptNav(), false);
 });
@@ -2643,6 +2897,145 @@ test('desktop prompt navigation skips history controls ahead of the requested bu
   assert.deepEqual(scrolled, Array.from({ length: 3 }, () => ['second', { behavior: 'smooth', block: 'center' }]));
 });
 
+
+function promptScrollFixture(t) {
+  const { ChatView, raf } = coldIngestFixture(t), React = require('react');
+  const view = new ChatView({ cliMode: true, sdkMode: true, requests: [], mainAgentSessions: [{ sessionId: 'active' }] });
+  const writes = [], jumps = [], el = new EventTarget();
+  let now = 1000, top = 1800, nextHeight = 2000;
+  Object.defineProperty(el, 'scrollTop', { get: () => top, set: value => { writes.push(value); top = value; } });
+  el.clientHeight = 200;
+  el.scrollHeight = 2000;
+  const makeRows = labels => labels.map((text, i) => React.createElement('span', {
+    key: 's0-user-' + i, role: 'user', text, timestamp: 'shared',
+  }));
+  let rows = makeRows(['first', 'second', 'last']);
+  view.containerRef.current = el;
+  view._stickyController._now = () => now;
+  view._stickyController.bind(el);
+  t.after(() => view._stickyController.dispose());
+  view._scrollHighlight.bind = () => {};
+  view.buildAllItems = () => rows;
+  view.setState = (patch, callback) => {
+    Object.assign(view.state, typeof patch === 'function' ? patch(view.state) : patch);
+    view.render();
+    if (patch.allItems) el.scrollHeight = nextHeight;
+    el.children = view._currentVisible.map(row => ({ hasAttribute: () => false, scrollIntoView: () => jumps.push(row.props.text) }));
+    callback?.();
+  };
+  view.setState({ allItems: rows, visibleCount: rows.length });
+  const update = props => {
+    const previous = view.props;
+    view.props = { ...previous, ...props };
+    view.componentDidUpdate(previous, { ...view.state });
+  };
+  const prepend = (labels, height) => {
+    rows = makeRows(labels);
+    nextHeight = height;
+    update({ shardPrependCount: (view.props.shardPrependCount || 0) + 1 });
+  };
+  return { view, el, writes, jumps, update, prepend,
+    select: i => view._selectLoadedPrompt(rows[i], rows[i].props.timestamp),
+    move: value => { top = value; el.dispatchEvent(new Event('scroll')); },
+    frame: () => { now += 16; const tasks = [...raf.values()]; raf.clear(); tasks.forEach(fn => fn()); },
+  };
+}
+
+test('prompt navigation interrupts an active follow and survives early streaming, resize and rerender', t => {
+  const { view, el, writes, jumps, update, select, move, frame } = promptScrollFixture(t);
+  const sticky = view._stickyController;
+  sticky.startSmoothFollow(el);
+  select(1);
+  assert.equal(sticky.isLocked(), false);
+  update({ streamingLatest: { content: [] } });
+  sticky.handleScrollerResize(el);
+  view.startRender();
+  frame(); frame();
+  move(600); frame();
+  assert.deepEqual(jumps, ['second']);
+  assert.deepEqual(writes, []);
+  assert.equal(view.state.stickyBottom, false);
+  view.handleStickToBottom();
+  assert.equal(sticky.isUserScrolling(), false);
+  assert.equal(view.state.stickyBottom, true);
+  assert.deepEqual(writes, [el.scrollHeight]);
+});
+
+test('history arriving during a prompt jump skips same-height writes and relocates the latest selected row', t => {
+  const { view, writes, jumps, select, move, frame, prepend } = promptScrollFixture(t);
+  select(0); select(1);
+  move(1400); frame();
+  prepend(['first', 'second', 'last'], 2000);
+  assert.deepEqual(writes, [], 'even writing the same scrollTop cancels smooth scrolling');
+  assert.deepEqual(jumps, ['first', 'second']);
+  prepend(['older', 'first', 'second', 'last'], 2200);
+  assert.deepEqual(jumps, ['first', 'second', 'second']);
+  assert.equal(view.state.highlightVisibleIdx, 2);
+  assert.equal(view._currentVisible[2].props.text, 'second');
+});
+
+test('manual scrolling supersedes prompt navigation and preserves the normal prepend anchor', t => {
+  const { el, writes, jumps, select, move, frame, prepend } = promptScrollFixture(t);
+  select(1); move(1100); frame();
+  el.dispatchEvent(Object.assign(new Event('wheel'), { deltaY: -20 }));
+  move(800); frame();
+  prepend(['older', 'first', 'second', 'last'], 2200);
+  assert.deepEqual(writes, [1000]);
+  assert.deepEqual(jumps, ['second']);
+});
+
+test('a late history page keeps the settled prompt in place without restarting the jump', t => {
+  const { view, writes, jumps, select, move, frame, prepend } = promptScrollFixture(t);
+  select(1); move(600);
+  for (let i = 0; i < 20; i++) frame();
+  assert.equal(view._stickyController.isUserScrolling(), false);
+  prepend(['older', 'first', 'second', 'last'], 2200);
+  assert.deepEqual(writes, [800]);
+  assert.deepEqual(jumps, ['second']);
+  assert.equal(view.state.highlightVisibleIdx, 2);
+});
+
+test('a session change cancels a pending jump and its highlight', t => {
+  const { view, update, select, jumps, prepend } = promptScrollFixture(t);
+  select(0);
+  update({ sdkResumeId: 'replacement' });
+  assert.equal(view._stickyController.isUserScrolling(), false);
+  assert.equal(view.state.highlightVisibleIdx, -1);
+  prepend(['older', 'first', 'second', 'last'], 2200);
+  assert.deepEqual(jumps, ['first']);
+});
+
+test('mobile prompt navigation keeps the Virtuoso scroller bound through streaming renders', t => {
+  fixture(t);
+  // The bundle selects the mobile renderer once, on module load.
+  window.location.search = '?mobile=1';
+  const desktop = require.cache[output];
+  delete require.cache[output];
+  let ChatView;
+  try { ({ ChatView } = require(output)); }
+  finally { require.cache[output] = desktop; }
+  const view = new ChatView({ cliMode: true, sdkMode: true, requests: [], mainAgentSessions: [] });
+  view.setState = (patch, cb) => { Object.assign(view.state, patch); cb?.(); };
+  view._scrollHighlight.bind = () => {};
+  view.state.allItems = [require('react').createElement('span', { role: 'user', timestamp: 't', text: 'target' })];
+  view.state.visibleCount = 1;
+  const props = () => descendants(view.render(), node => !!node.props?.scrollerRef)[0].props;
+  const { scrollerRef } = props();
+  const el = Object.assign(new EventTarget(), { scrollHeight: 900, clientHeight: 300, scrollTop: 600 });
+  scrollerRef(el);
+  t.after(() => view._stickyController.dispose());
+  const jumps = [];
+  view.virtuosoRef.current = { scrollToIndex: value => jumps.push(value.index) };
+  view._selectLoadedPrompt(view._currentVisible[0], 't');
+  view.props = { ...view.props, streamingLatest: { content: [] } };
+  const next = props();
+  assert.equal(next.scrollerRef, scrollerRef);
+  assert.equal(next.followOutput, false);
+  assert.equal(view._stickyController.isUserScrolling(), true);
+  assert.deepEqual(jumps, [0]);
+  scrollerRef(null);
+  assert.equal(view._stickyController.isUserScrolling(), false);
+});
 
 test('prompt navigation reveals the exact folded row when neighboring rows share its timestamp', t => {
   const f = fixture(t), React = require('react');
@@ -2977,6 +3370,98 @@ test('read-only conversation progressively reveals loaded rows per animation fra
   chat._unmounted = true; [...frames.values()][0](); assert.equal(chat.state.allItems.length, 1500);
 });
 
+
+test('MainAgent uses the GPT logo only as a visual fallback, including while streaming', t => {
+  fixture(t);
+  const { ModelAvatar, getModelInfo } = require(output);
+  const React = require('react');
+  const { renderToStaticMarkup } = require('react-dom/server');
+  const render = (modelInfo, streaming) => renderToStaticMarkup(React.createElement(ModelAvatar, { modelInfo, streaming }));
+  const gpt = getModelInfo('gpt-5');
+  const unknown = getModelInfo('local-model');
+  for (const streaming of [false, true]) {
+    const expected = render(gpt, streaming);
+    assert.match(expected, /<svg/);
+    assert.equal(render(null, streaming), expected);
+    assert.equal(render(unknown, streaming), expected);
+    assert.notEqual(render(getModelInfo('gemini'), streaming), expected);
+  }
+  assert.notEqual(render(null, false), render(null, true));
+  assert.equal(unknown.name, 'local-model');
+  assert.equal(unknown.svg, null);
+  assert.equal(getModelInfo(null), null);
+});
+
+test('SubAgent portraits follow the native role and thread in SDK, PTY and historical rows', t => {
+  const f = fixture(t);
+  const { ChatMessage, getSubAgentAvatar } = require(output);
+  const robot = name => readFileSync(join(web, 'src/img/subagents', name + '.svg'), 'utf8');
+  for (const agentRole of ['explore', 'explorer', 'Search', 'plan', 'planner']) {
+    const portrait = getSubAgentAvatar({ label: 'SubAgent:Aria', agentRole, runIdentity: 'child' });
+    assert.equal(portrait.svg, robot(agentRole.startsWith('plan') ? 'plan' : 'search'));
+    assert.equal(portrait.color, 'var(--bg-sub-avatar)');
+    assert.equal(portrait.monochrome, true);
+  }
+  const general = new Set(Array.from({ length: 16 }, (_, i) => getSubAgentAvatar({ runIdentity: 'child-' + i }).svg));
+  assert.deepEqual(general, new Set(['relay', 'terminal', 'forge', 'orbit'].map(robot)));
+  assert.equal(getSubAgentAvatar({ label: 'SubAgent: Search files' }).svg, robot('relay'));
+  assert.equal(getSubAgentAvatar({ label: 'SubAgent:Plan', agentRole: 'worker' }).svg, robot('relay'));
+  assert.equal(getSubAgentAvatar({ label: 'SubAgent:Plan', avatarType: 'sub' }).svg, robot('relay'));
+  const messages = [
+    { role: 'user', content: 'hello', _timestamp: '2026-01-01T00:00:00Z' },
+    { role: 'assistant', content: [{ type: 'text', text: 'done' }], _timestamp: '2026-01-01T00:05:00Z' },
+  ];
+  const requests = ['01', '02'].map(seconds => ({
+    subAgent: true, subAgentName: 'Aria', timestamp: `2026-01-01T00:00:${seconds}Z`,
+    _v2Descriptor: { threadId: 'child' }, _classification: { type: 'SubAgent', subType: 'Aria' },
+    body: { metadata: { agent_role: 'explorer' } },
+    response: { body: { content: [{ type: 'text', text: 'search' }] } },
+  }));
+  for (const sdkMode of [false, true]) {
+    const chat = new f.ChatView({ sdkMode, requests, mainAgentSessions: [{ sessionId: 'root', messages }] });
+    const items = chat.buildAllItems();
+    const rows = items.filter(item => item.props.role === 'sub-agent-chat');
+    assert.equal(rows.length, 2);
+    const portraits = rows.map(row => new ChatMessage(row.props).renderAgentAvatar().props.portrait);
+    const card = getSubAgentAvatar({ runIdentity: 'child', agentRole: 'explorer', animateAvatar: false });
+    assert.deepEqual(portraits[0], card);
+    assert.doesNotMatch(card.svg, /<animate/);
+    assert.match(portraits[1].svg, /<animate/);
+    assert.equal(portraits[1].color, card.color);
+    assert.equal(portraits[1].svg, robot('search'));
+  }
+  assert.equal(getSubAgentAvatar({ label: 'SubAgent:Search' }).svg, robot('search'));
+  assert.equal(getSubAgentAvatar({ label: 'SubAgent:Plan' }).svg, robot('plan'));
+  assert.equal(getSubAgentAvatar({ label: 'Teammate: reviewer-2', isTeammate: true }).role, 'reviewer');
+  assert.deepEqual(getSubAgentAvatar({ label: 'SubAgent:Aria', runIdentity: 'child' }),
+    getSubAgentAvatar({ runIdentity: 'child' }));
+});
+
+test('user portraits recover from a broken URL, respect history and refresh cached rows when a photo arrives', t => {
+  const props = { alt: 'Ada', className: 'avatar' };
+  const f = fixture(t, { component: 'UserAvatar', props });
+  f.draw();
+  const fallback = f.tree.props.portrait;
+  assert.equal(fallback.color, 'var(--avatar-bg-7)');
+  assert.match(fallback.svg, /<animate/);
+  props.src = '/broken.png'; f.draw();
+  assert.equal(f.tree.type, 'img');
+  f.tree.props.onError(); f.draw();
+  assert.deepEqual(f.tree.props.portrait, fallback);
+  props.animated = false; f.draw();
+  assert.doesNotMatch(f.tree.props.portrait.svg, /<animate/);
+  props.src = '/new.png'; f.draw();
+  assert.equal(f.tree.props.src, '/new.png');
+  const messages = [
+    { role: 'user', content: 'hello', _timestamp: '2026-01-01T00:00:00Z' },
+    { role: 'assistant', content: [{ type: 'text', text: 'done' }], _timestamp: '2026-01-01T00:05:00Z' },
+  ];
+  const chat = new f.ChatView({ requests: [], userProfile: { name: 'Ada' }, mainAgentSessions: [{ sessionId: 'root', messages }] });
+  const user = () => chat.buildAllItems().find(item => item.props.role === 'user').props;
+  assert.equal(user().animateAvatar, false);
+  chat.props = { ...chat.props, userProfile: { name: 'Ada', avatar: props.src } };
+  assert.equal(user().userProfile.avatar, props.src);
+});
 
 test('minimal native runs preserve timestamp navigation, split on text or full cards, and return to raw rows when disabled', t => {
   const f = fixture(t), messages = [
@@ -3662,4 +4147,77 @@ test('extract here is ZIP-only, single-flight and keeps the original workspace',
   await Promise.all([handler(event), handler(event)]);
   assert.deepEqual(calls, [['/api/extract-archive?instance=a&token=synthetic', { path: options.path }]]);
   assert.deepEqual(changes, [[null, null]]);
+});
+
+test('workspace drafts stay with the original instance through remount, replay and delayed uploads', t => {
+  const f = fixture(t), storage = new Map();
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
+  Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: {
+    setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key), getItem: key => storage.get(key) ?? null,
+  } });
+  t.after(() => previous ? Object.defineProperty(globalThis, 'sessionStorage', previous) : delete globalThis.sessionStorage);
+  const mount = (instance, suffix = '') => {
+    window.location.href = 'http://fixture/?instance=' + instance + suffix;
+    const chat = new f.ChatView({ cliMode: true, sdkMode: true, projectName: 'same',
+      resumeInstanceKey: instance, requests: [], mainAgentSessions: [] });
+    chat.setState = (patch, done) => { Object.assign(chat.state, typeof patch === 'function' ? patch(chat.state) : patch); done?.(); };
+    chat.startRender = chat._toolFileMonitor.check = chat._updateSuggestion = () => {};
+    return chat;
+  };
+  const first = mount('a');
+  first._inputRef.current = { value: '  草稿\n下一行', selectionStart: 1, selectionEnd: 4, selectionDirection: 'backward' };
+  first._addPendingImage('src/foo.js', 'explorer');
+  first._addPendingImage('src/folder', 'explorer', true);
+  first._addPendingQuote('引用');
+  first.handleUploadStart('upload-a', 'a.png', 'blob:preview');
+  first._sendDeferred = true;
+  window.location.search = '?instance=b';
+  first.componentWillUnmount();
+  const other = mount('b');
+  assert.equal(other.state.inputEmpty, true);
+  assert.deepEqual(other.state.pendingImages, []);
+  first.handleUploadPath('/tmp/a.png');
+  first.handleUploadEnd('upload-a', '/tmp/a.png');
+  assert.equal(storage.size, 1);
+  assert.doesNotMatch([...storage.values()][0], /blob:|sendDeferred|uploadingItems/);
+  assert.equal(mount('a', '&logfile=local')._draftKey, null);
+  assert.equal(mount('a', '#/archive')._draftKey, null);
+  const restored = mount('a');
+  assert.deepEqual(restored._draftRef.current, { value: '  草稿\n下一行', start: 1, end: 4, direction: 'backward' });
+  assert.equal(restored.state.inputEmpty, false);
+  assert.equal(restored.state.sendDeferred, false);
+  assert.deepEqual(restored.state.pendingQuotes, [{ text: '引用' }]);
+  const prior = restored.props;
+  restored.props = { ...prior, mainAgentSessions: [{ sessionId: 'live', messages: [] }] };
+  restored.componentDidUpdate(prior, restored.state);
+  assert.deepEqual(restored.state.pendingImages.map(img => [img.path, img.isDir]),
+    [['src/foo.js', false], ['src/folder', true], ['/tmp/a.png', false]]);
+  restored._inputRef.current = { value: '' };
+  restored._clearPendingImages();
+  restored._clearPendingQuotes();
+  restored.componentWillUnmount();
+  assert.equal(storage.size, 0);
+});
+
+test('workspace composer still switches with blocked browser storage and never restores unsafe attachment paths', t => {
+  const f = fixture(t), props = { resumeInstanceKey: 'a', projectName: 'same', cliMode: true, sdkMode: true };
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
+  let blocked = false;
+  Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, get() {
+    if (blocked) throw new Error('unavailable');
+    return { getItem: () => JSON.stringify({ input: { value: 'xyz', start: -8, end: 20 },
+      pendingImages: [null, { path: 'unsafe\nfile' }, { path: 'safe' }, { path: 'safe' }] }) };
+  } });
+  t.after(() => previous ? Object.defineProperty(globalThis, 'sessionStorage', previous) : delete globalThis.sessionStorage);
+  const chat = new f.ChatView(props);
+  assert.deepEqual(chat.state.pendingImages.map(i => i.path), ['safe']);
+  assert.deepEqual([chat._draftRef.current.start, chat._draftRef.current.end], [0, 3]);
+  blocked = true;
+  chat._inputRef.current = { value: 'fallback text', selectionStart: 0, selectionEnd: 0 };
+  chat.componentWillUnmount();
+  const restored = new f.ChatView(props);
+  assert.equal(restored._draftRef.current.value, 'fallback text');
+  restored._inputRef.current = { value: '' };
+  restored.state.pendingImages = [];
+  restored.componentWillUnmount();
 });

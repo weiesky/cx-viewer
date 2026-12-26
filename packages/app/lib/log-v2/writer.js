@@ -28,8 +28,8 @@ import {
   threadStoreToken,
 } from './identity.js';
 import { assertLogLayoutWritable } from './layout.js';
-import { activeTimelinePath, publishTimelineShard, readShardBaseline, readShardLayout, SHARD_PROMPT_THRESHOLD } from './shards.js';
-import { resolveWireInputRefs, restoreWireArchiveState } from "@cxv/core/log-v2/reducer";
+import { activeTimelinePath, publishTimelineShard, restoreShardBaseline, readShardLayout, SHARD_PROMPT_THRESHOLD } from './shards.js';
+import { resolveWireInputRefs } from "@cxv/core/log-v2/reducer";
 import { readV2WireSnapshot } from './transport.js';
 import {
   applyInputOperations,
@@ -217,10 +217,9 @@ function recoverSessionState(sessionDir) {
   const entryStates = new Map();
   const entryPhases = new Map();
   const layout = readShardLayout(sessionDir);
-  const baseline = readShardBaseline(sessionDir, layout.activePart, layout);
+  const { baseline, state } = restoreShardBaseline(sessionDir, layout.activePart, layout);
   const storageRef = ref => ({ ...ref, algorithm: 'sha256', path: `objects/${ref.hash.slice(0, 2)}/${ref.hash.slice(2, 4)}/${ref.hash}.json` });
   if (baseline) {
-    const state = restoreWireArchiveState(baseline.checkpoint);
     for (const [threadId, thread] of state.threads) {
       threadStates.set(threadStoreToken(threadId), { inputRevision: thread.revision, inputPath: thread.path,
         inputRefs: resolveWireInputRefs(state, { threadId, revision: thread.revision, length: thread.length }).map(storageRef) });
@@ -649,8 +648,9 @@ export class LogV2Writer {
 
     let inputBinding = null;
     let nextThread = previousThread;
+    let nextInputRefs;
     if (split.input) {
-      const nextInputRefs = split.input.items.map((item) => writeContentObjectSync(
+      nextInputRefs = split.input.items.map((item) => writeContentObjectSync(
         this.sessionDir,
         item,
         { durable: this.durable, onCreate: onObjectCreate },
@@ -732,7 +732,7 @@ export class LogV2Writer {
     const timelineRef = appendJsonLineSync(
       this.timelinePath,
       timelineRecord,
-      { durable: this.durable },
+      { durable: this.durable, timeline: true },
     );
     addedArchiveBytes += timelineRef.length;
 
@@ -769,7 +769,7 @@ export class LogV2Writer {
           const turnHash = timelineRecord.turnId ? hashTurnId(timelineRecord.turnId) : null;
           const promptCountBefore = summary.userPrompts.length;
           if (inputBinding?.revision > summary.rootInputRevision) {
-            applyRootInputSnapshot(summary, split.input.items, inputBinding.revision);
+            applyRootInputSnapshot(summary, split.input.items, inputBinding.revision, nextInputRefs);
           }
           if (turnHash && turnHash !== summary.lastRootTurnId
               && summary.userPrompts.length === promptCountBefore) {

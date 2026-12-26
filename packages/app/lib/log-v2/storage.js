@@ -19,6 +19,7 @@ import {
   writeSync,
 } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
+import { recordAppend } from './timeline-version.js';
 
 const JSONL_SCAN_CHUNK_BYTES = 1024 * 1024;
 const MAX_JSONL_REFERENCE_BYTES = 64 * 1024 * 1024;
@@ -55,7 +56,7 @@ function assertNoSymlinkComponents(rootDir, filePath) {
   }
 }
 
-function openRegularFileNoFollow(filePath, rootDir = null) {
+export function openRegularFileNoFollow(filePath, rootDir = null) {
   assertNoSymlinkComponents(rootDir, filePath);
   const before = lstatSync(filePath);
   if (before.isSymbolicLink() || !before.isFile()) throw new Error(`unsafe V2 file: ${filePath}`);
@@ -244,23 +245,31 @@ export function atomicWriteJsonSync(filePath, value, { durable = true } = {}) {
   }
 }
 
-export function appendJsonLineSync(filePath, value, { durable = true } = {}) {
+export function appendJsonLineSync(filePath, value, { durable = true, timeline = false } = {}) {
   mkdirSync(dirname(filePath), { recursive: true });
   const existed = existsSync(filePath);
   const line = Buffer.from(`${stableJsonStringify(value)}\n`);
   const fd = openSync(filePath, 'a+', 0o600);
   try {
-    const offset = fstatSync(fd).size;
+    const before = fstatSync(fd, { bigint: timeline });
+    const offset = Number(before.size);
     appendFileSync(fd, line);
+    // An optional observation must never turn a committed write into a failure.
+    let after;
+    if (timeline) {
+      try { after = fstatSync(fd, { bigint: true }); } catch { /* reader will verify the prefix */ }
+    }
     if (durable) {
       fsyncSync(fd);
       if (!existed) fsyncDirectorySync(dirname(filePath));
     }
-    return Object.freeze({
+    const ref = Object.freeze({
       offset,
       length: line.length,
       checksum: `sha256:${sha256(line)}`,
     });
+    if (after) recordAppend(ref, before, after);
+    return ref;
   } finally {
     closeSync(fd);
   }
@@ -318,16 +327,17 @@ export function scanJsonlSync(filePath, onRecord = () => {}) {
 export function scanJsonlRangeSync(filePath, {
   startOffset = 0,
   skipInvalidLines = false,
+  source = null,
 } = {}, onRecord = () => {}) {
   if (!Number.isSafeInteger(startOffset) || startOffset < 0) throw new TypeError('invalid JSONL start offset');
-  if (!existsSync(filePath)) return { fileSize: 0, validBytes: 0, records: 0, error: null };
-  const fileSize = statSync(filePath).size;
+  if (!source && !existsSync(filePath)) return { fileSize: 0, validBytes: 0, records: 0, error: null };
+  const fileSize = source?.fileSize ?? statSync(filePath).size;
   if (startOffset > fileSize) {
     const error = new Error('JSONL file was truncated before the cursor');
     error.code = 'CXV_LOG_V2_WIRE_RESET_REQUIRED';
     throw error;
   }
-  const fd = openSync(filePath, 'r');
+  const fd = source?.fd ?? openSync(filePath, 'r');
   try {
     if (startOffset > 0) {
       const boundary = Buffer.allocUnsafe(1);
@@ -344,7 +354,10 @@ export function scanJsonlRangeSync(filePath, {
     let error = null;
     while (absoluteOffset < fileSize && !error) {
       const bytesRead = readSync(fd, chunk, 0, Math.min(chunk.length, fileSize - absoluteOffset), absoluteOffset);
-      if (!bytesRead) break;
+      if (!bytesRead) {
+        if (source) throw Object.assign(new Error('V2 timeline ended before the sampled size'), { code: source.code });
+        break;
+      }
       const data = carry.length ? Buffer.concat([carry, chunk.subarray(0, bytesRead)]) : Buffer.from(chunk.subarray(0, bytesRead));
       const dataStart = absoluteOffset - carry.length;
       let start = 0;
@@ -380,7 +393,7 @@ export function scanJsonlRangeSync(filePath, {
     if (!error && carry.length > 0) error = { offset: validBytes, cause: new Error('incomplete JSONL tail') };
     return { fileSize, validBytes, records, error };
   } finally {
-    closeSync(fd);
+    if (!source) closeSync(fd);
   }
 }
 

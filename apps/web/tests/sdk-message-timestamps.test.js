@@ -62,3 +62,13 @@ test('SDK terminal feedback retains the canonical history prefix without imperso
   assert.equal(normalizeConversationEntry(ordinary).body.input.at(-1)._sdkFeedback, undefined,
     'an Error-prefixed model answer is still ordinary assistant output');
 });
+
+test('delegated SDK answers sort after child replies without changing the root request timestamp', () => {
+  const raw = sdkToJSONLEntry({ message: { content: [{ type: 'text', text: 'summary' }] } },
+    [user('delegate', 0)], 'fixture', 'same', { timestamp: stamps[0], threadId: 'root' });
+  raw.response.timestamp = stamps[2];
+  const entry = normalizeConversationEntry(raw);
+  assignMessageTimestamps(entry.body.input, [], true, 0, entry.timestamp, null);
+  assert.deepEqual(entry.body.input.map(m => m._timestamp), [stamps[0], stamps[2]]);
+  assert.equal(entry.timestamp, stamps[0]);
+});

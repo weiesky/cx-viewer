@@ -1,17 +1,18 @@
-import { readArchiveJson as readJson, scanMaterializedSessionArchive } from './archive-scanner.js';
-export { scanMaterializedSessionArchive };
-import { existsSync, lstatSync, readdirSync, realpathSync, rmSync, statSync } from 'node:fs';
+import {
+  readArchiveJson as readJson, readValidatedProject, readValidatedSession,
+  resolveV2SessionFile, scanMaterializedSessionArchive,
+} from './archive-scanner.js';
+export { isV2SessionFile, resolveV2SessionFile, scanMaterializedSessionArchive } from './archive-scanner.js';
+import { existsSync, lstatSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { Worker } from 'node:worker_threads';
 
 import { activeTimelinePath, readShardLayout, scanSessionTimelineSync } from './shards.js';
+import { confirmWorkerGrowth } from './timeline-read.js';
+import { appendedThrough, confirmsAppend } from './timeline-version.js';
 import { setLatestMapValue } from "@cxv/core/log-entry-order";
+import { projectArchiveDirectoryName } from './identity.js';
 import {
-  projectArchiveDirectoryName,
-  sessionArchiveDirectoryName,
-} from './identity.js';
-import {
-  validateProjectManifest,
   validateSessionManifest,
   validateTimelineRecord,
 } from './schema.js';
@@ -22,14 +23,6 @@ import {
   repairSessionSummary,
   summaryPreview,
 } from './session-summary.js';
-
-const PROJECT_DIR_PATTERN = /^[a-z0-9._~-]+$/;
-const SESSION_DIR_PATTERN = /^\d{8}_[a-z0-9._~-]+\.cxvsession$/;
-
-function contained(parent, child) {
-  const rel = relative(parent, child);
-  return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !rel.startsWith(sep));
-}
 
 function listDirectories(root) {
   if (!existsSync(root)) return [];
@@ -164,32 +157,6 @@ function listProjectDirs(logDir) {
   return listDirectories(logDir).filter((projectDir) => existsSync(join(projectDir, 'project.json')));
 }
 
-function readValidatedProject(projectDir) {
-  const project = readJson(join(projectDir, 'project.json'));
-  const validation = validateProjectManifest(project);
-  if (!validation.ok) throw new Error(validation.errors.join('; '));
-  const expected = projectArchiveDirectoryName(project.projectId);
-  if (!PROJECT_DIR_PATTERN.test(basename(projectDir)) || basename(projectDir) !== expected) {
-    throw new Error('project directory name does not match manifest identity');
-  }
-  return project;
-}
-
-function readValidatedSession(project, sessionDir) {
-  const manifest = readJson(join(sessionDir, 'manifest.json'));
-  const validation = validateSessionManifest(manifest);
-  if (!validation.ok) throw new Error(validation.errors.join('; '));
-  if (manifest.projectId !== project.projectId) throw new Error('session project identity mismatch');
-  const expected = sessionArchiveDirectoryName({
-    sessionId: manifest.sessionId,
-    createdAt: manifest.createdAt,
-  });
-  if (!SESSION_DIR_PATTERN.test(basename(sessionDir)) || basename(sessionDir) !== expected) {
-    throw new Error('session directory name does not match manifest identity');
-  }
-  return manifest;
-}
-
 function lightweightConversationFile(logDir, project, projectDir, sessionId, {
   requireRootMain = false,
 } = {}) {
@@ -315,62 +282,6 @@ export function latestV2Log(logDir, project) {
   }
 }
 
-/** Resolves a user-facing V2 timeline locator to its validated session archive. */
-export function resolveV2SessionFile(logDir, file) {
-  const parts = typeof file === 'string' ? file.split('/') : [];
-  if (parts.length !== 3 || parts[2] !== 'timeline.jsonl'
-      || !PROJECT_DIR_PATTERN.test(parts[0]) || !SESSION_DIR_PATTERN.test(parts[1])) {
-    throw new TypeError('invalid V2 session file');
-  }
-  const root = resolve(logDir);
-  const requestedTimelinePath = resolve(logDir, file);
-  const requestedSessionDir = dirname(requestedTimelinePath);
-  const requestedProjectDir = dirname(requestedSessionDir);
-  if (!contained(root, requestedTimelinePath)
-      || dirname(requestedProjectDir) !== root
-      || !SESSION_DIR_PATTERN.test(basename(requestedSessionDir))) {
-    const error = new Error('Access denied');
-    error.code = 'ACCESS_DENIED';
-    throw error;
-  }
-  if (!existsSync(requestedTimelinePath)
-      || !existsSync(join(requestedSessionDir, 'manifest.json'))
-      || !existsSync(join(requestedProjectDir, 'project.json'))) {
-    const error = new Error('V2 session not found');
-    error.code = 'NOT_FOUND';
-    throw error;
-  }
-  if (lstatSync(requestedProjectDir).isSymbolicLink()
-      || lstatSync(requestedSessionDir).isSymbolicLink()
-      || lstatSync(requestedTimelinePath).isSymbolicLink()) {
-    const error = new Error('Access denied');
-    error.code = 'ACCESS_DENIED';
-    throw error;
-  }
-  const realRoot = realpathSync(root);
-  const timelinePath = realpathSync(requestedTimelinePath);
-  const sessionDir = realpathSync(requestedSessionDir);
-  const projectDir = realpathSync(requestedProjectDir);
-  if (!contained(realRoot, timelinePath) || !contained(realRoot, sessionDir)
-      || !contained(realRoot, projectDir) || dirname(projectDir) !== realRoot
-      || dirname(sessionDir) !== projectDir || dirname(timelinePath) !== sessionDir
-      || !SESSION_DIR_PATTERN.test(basename(sessionDir))) {
-    const error = new Error('Access denied');
-    error.code = 'ACCESS_DENIED';
-    throw error;
-  }
-  const project = readValidatedProject(projectDir);
-  const manifest = readValidatedSession(project, sessionDir);
-  return { sessionDir, timelinePath: activeTimelinePath(sessionDir, manifest), project, manifest };
-}
-
-export function isV2SessionFile(file) {
-  if (typeof file !== 'string') return false;
-  const parts = file.split('/');
-  return parts.length === 3 && parts[2] === 'timeline.jsonl'
-    && PROJECT_DIR_PATTERN.test(parts[0]) && SESSION_DIR_PATTERN.test(parts[1]);
-}
-
 export function dedupeMaterializedEntries(entries) {
   const dedup = new Map();
   let anonymous = 0;
@@ -488,8 +399,15 @@ export function streamV2LogEntriesInProcess(logDir, file, onRawEntry, opts = {})
   return { sentCount, totalCount };
 }
 
+function verifyWorkerResult({ logDir, file }, { pendingCheck: check, value }, signal) {
+  if (!check?.gap || confirmsAppend(check.gap)) return value;
+  return confirmWorkerGrowth(logDir, file, check, signal).then(() => value);
+}
+
 export function runReaderWorker(operation, payload, handlers = {}) {
   return new Promise((resolvePromise, rejectPromise) => {
+    const { signal } = handlers;
+    signal?.throwIfAborted();
     const ackBuffer = new SharedArrayBuffer(4);
     const ack = new Int32Array(ackBuffer);
     const worker = new Worker(new URL('./reader-worker.js', import.meta.url), {
@@ -502,9 +420,15 @@ export function runReaderWorker(operation, payload, handlers = {}) {
     const finish = (error, value) => {
       if (settled) return;
       settled = true;
+      signal?.removeEventListener('abort', onAbort);
       if (error) rejectPromise(error);
       else resolvePromise(value);
     };
+    const onAbort = () => {
+      finish(signal.reason);
+      void worker.terminate();
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
     worker.on('message', (message) => {
       if (message?.type === 'ready') {
         try { handlers.onReady?.(message.value); }
@@ -524,7 +448,7 @@ export function runReaderWorker(operation, payload, handlers = {}) {
         }
         return;
       }
-      if (message?.type === 'result') finish(null, message.value);
+      if (message?.type === 'result') finish(null, verifyWorkerResult(payload, message, signal));
       else if (message?.type === 'error') {
         const error = new Error(message.message || 'V2 reader worker failed');
         if (message.code) error.code = message.code;
@@ -554,6 +478,9 @@ function readerWorkerError(message, fallback = 'V2 reader worker failed') {
  */
 export class V2WireLiveReader {
   constructor({ logDir, file, timelinePath, checkpoint }) {
+    this.logDir = logDir;
+    this.file = file;
+    this.verification = new AbortController();
     this.closed = false;
     this.failed = null;
     this.nextId = 1;
@@ -569,14 +496,19 @@ export class V2WireLiveReader {
       this.resolveReady = resolve;
       this.rejectReady = reject;
     });
-    this.worker.on('message', message => this.onMessage(message));
+    // Do not deliver later frames while an earlier watermark is being
+    // verified. A failed check retires the already-advanced reducer.
+    let delivery = Promise.resolve();
+    this.worker.on('message', message => {
+      delivery = delivery.then(() => this.onMessage(message)).catch(error => this.fail(error));
+    });
     this.worker.once('error', error => this.fail(error));
     this.worker.once('exit', code => {
       if (!this.closed && !this.failed) this.fail(new Error(`V2 live reader worker exited with code ${code}`));
     });
   }
 
-  onMessage(message) {
+  async onMessage(message) {
     if (message?.type === 'live-ready') {
       this.resolveReady?.();
       this.resolveReady = null;
@@ -590,14 +522,17 @@ export class V2WireLiveReader {
     if (message?.type !== 'live-result' && message?.type !== 'live-error') return;
     const pending = this.pending.get(message.id);
     if (!pending) return;
+    const result = await verifyWorkerResult(this, message, this.verification.signal);
+    if (this.closed || this.failed) return;
     this.pending.delete(message.id);
     if (message.type === 'live-error') pending.reject(readerWorkerError(message));
-    else pending.resolve(message.value);
+    else pending.resolve(result);
   }
 
   fail(error) {
     if (this.failed || this.closed) return;
     this.failed = error;
+    this.verification.abort(error);
     this.rejectReady?.(error);
     this.resolveReady = null;
     this.rejectReady = null;
@@ -611,7 +546,7 @@ export class V2WireLiveReader {
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
       this.pending.set(id, { resolve, reject });
-      try { this.worker.postMessage({ type: 'read', id, cursor }); }
+      try { this.worker.postMessage({ type: 'read', id, cursor, appendedThrough: appendedThrough(cursor) }); }
       catch (error) {
         this.pending.delete(id);
         reject(error);
@@ -623,6 +558,7 @@ export class V2WireLiveReader {
     if (this.closed) return;
     this.closed = true;
     const error = new Error('V2 live reader is closed');
+    this.verification.abort(error);
     this.rejectReady?.(error);
     for (const pending of this.pending.values()) pending.reject(error);
     this.pending.clear();
@@ -926,8 +862,8 @@ export async function readV2PagedEntriesAsync(logDir, file, options) {
   return runReaderWorker('page', { logDir, file, options });
 }
 
-export async function readV2WireSnapshotAsync(logDir, file, options = {}) {
-  return runReaderWorker('wire-snapshot', { logDir, file, options });
+export async function readV2WireSnapshotAsync(logDir, file, options = {}, signal) {
+  return runReaderWorker('wire-snapshot', { logDir, file, options }, { signal });
 }
 
 export async function readV2WirePageAsync(logDir, file, options = {}) {

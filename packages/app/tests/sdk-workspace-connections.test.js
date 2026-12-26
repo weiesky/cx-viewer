@@ -720,7 +720,7 @@ for await (const line of createInterface({ input: process.stdin })) {
    tools: { read: { name: 'read' } }, resources: [], resourceTemplates: [], serverInfo: { name: 'fixture', version: '1' } }], nextCursor: null } }); continue;
  }
  if (f.method === 'thread/read') { send({ id: f.id, result: { thread: { id: p.threadId,
-  source: { subAgent: { thread_spawn: { parent_thread_id: threadId, agent_nickname: 'Native Child' } } } } } }); continue; }
+  source: { subAgent: { thread_spawn: { parent_thread_id: threadId, agent_nickname: 'Native Child', agent_role: 'explorer' } } } } } }); continue; }
  if (f.method === 'turn/start') {
   turnId = 'turn-' + ++sequence;
   send({ id: f.id, result: { turn: { id: turnId } } });
@@ -793,6 +793,7 @@ for await (const line of createInterface({ input: process.stdin })) {
   await sdk.sendUserMessage('agents', view);
   let active;
   do { active = await client.receive('sdk-agent-snapshot'); } while (!active.agents.length);
+  assert.equal(active.agents[0].agentRole, 'explorer');
   assert.equal(active.agents[0].name, 'Native Child'); assert.equal(active.agents[0].createdAt, 123000);
   assert.equal(sdk.getSdkStreamingState(view).active, false);
   const closed = new Promise(resolve => client.ws.once('close', resolve)); client.ws.close(); await closed;
@@ -864,6 +865,69 @@ send({ type: 'turn.completed', usage: {} });
     response?.end(); sdk.closeSdkSession(view); await pending?.catch(() => {});
     upstream.closeAllConnections(); await new Promise(resolve => upstream.close(resolve));
     if (previous === undefined) delete process.env.CXV_ORIGINAL_BASE_URL; else process.env.CXV_ORIGINAL_BASE_URL = previous;
+  }
+});
+
+test('exec discovers delegated replies during silent stdout, replays live cards and keeps child rows in the root archive', { timeout: 15000 }, async () => {
+  const cwd = join(root, 'delegation'); mkdirSync(cwd);
+  const script = join(root, 'delegation.mjs');
+  const events = [], childId = 'native-child', rootId = 'exec-parent';
+  writeFileSync(script, `
+import { existsSync } from 'node:fs';
+if (process.argv.includes('app-server')) await import('./fake-codex.mjs');
+else {
+  for await (const chunk of process.stdin) {}
+  console.log(JSON.stringify({type:'thread.started',thread_id:'exec-parent'}));
+  console.log(JSON.stringify({type:'turn.started'}));
+  while(!existsSync(process.env.CXV_PROJECT_DIR + '/finish')) await new Promise(resolve=>setTimeout(resolve,20));
+  console.log(JSON.stringify({type:'item.completed',item:{id:'root-msg',type:'agent_message',text:'root reply'}}));
+  console.log(JSON.stringify({type:'turn.completed',usage:{input_tokens:1,output_tokens:2}}));
+}`);
+  const dir = join(root, 'codex', 'sessions'); mkdirSync(dir, { recursive: true });
+  const file = id => join(dir, id + '.jsonl');
+  const meta = (id, source) => JSON.stringify({ type: 'session_meta', payload: { id, cwd, source } }) + '\n';
+  const row = payload => JSON.stringify({ timestamp: new Date().toISOString(), type: 'event_msg', payload }) + '\n';
+  const begin = (turn_id, root_turn_id) => row({ type: 'task_started', turn_id, root_turn_id });
+  const reply = (thread_id, turn_id, text) => row({ type: 'item_completed', thread_id, turn_id,
+    item: { id: text, type: 'AgentMessage', content: [{ type: 'Text', text }] } });
+  writeFileSync(file(rootId), meta(rootId, 'exec'));
+  writeFileSync(file(childId), meta(childId, { subagent: { thread_spawn: { parent_thread_id: rootId } } }));
+  const view = sdk.initSdkSession(cwd, 'delegation', { codexPath: script,
+    onEntry(entry) { events.push(entry); server.pushSdkEntry(entry); }, broadcastWs: server.broadcastWsMessage });
+  const client = await openWs(view.instanceKey), sibling = await openWs(infoB.instanceKey);
+  const run = sdk.sendUserMessage('delegate', view);
+  try {
+    const deadline = Date.now() + 4000;
+    while (!sdk.getSdkSessionInfo(view).sessionId) {
+      assert.ok(Date.now() < deadline, 'exec thread starts');
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    const spawn = row({ type: 'item_completed', thread_id: rootId, turn_id: 'root-turn',
+      item: { type: 'SubAgentActivity', kind: 'started', agent_thread_id: childId, agent_path: '/root/explorer' } });
+    appendFileSync(file(rootId), begin('root-turn', 'root-turn') + spawn + spawn);
+    const active = await client.receive('sdk-agent-snapshot', frame => frame.agents.length);
+    assert.deepEqual(active.agents.map(agent => agent.name), ['explorer']);
+    assert.deepEqual((await (await openWs(view.instanceKey)).receive('sdk-agent-snapshot')).agents, active.agents);
+    appendFileSync(file(childId), begin('root-turn', 'root-turn') + reply(rootId, 'root-turn', 'inherited')
+      + begin('sibling-turn', 'other') + reply(childId, 'sibling-turn', 'other')
+      + begin('child-turn', 'root-turn') + reply('foreign', 'child-turn', 'foreign')
+      + reply(childId, 'child-turn', 'child reply').repeat(2)
+      + row({ type: 'task_complete', turn_id: 'child-turn' }));
+    await client.receive('sdk-agent-snapshot', frame => frame.sessionId === rootId && !frame.agents.length);
+    assert.deepEqual(events.filter(e => e.subAgent).map(e => e.response.body.content[0].text), ['child reply']);
+    assert.equal(sibling.messages.some(m => m.type === 'sdk-agent-snapshot' && m.agents.length), false);
+    writeFileSync(join(cwd, 'finish'), '1'); await run;
+    assert.ok(!JSON.stringify(events.filter(e => e.mainAgent)).includes('child reply'));
+    await (await import('../interceptor.js')).flushLogV2Writes();
+    const snapshot = await http('/api/log-v2/snapshot?instance=' + view.instanceKey);
+    assert.equal(snapshot.status, 200);
+    assert.equal(snapshot.frames()[0].archive.sessionId, rootId);
+    const child = snapshot.frames().flatMap(frame => frame.values || []).find(row => row.threadId === childId);
+    assert.deepEqual(child.classification, { type: 'SubAgent', subType: 'explorer' });
+    assert.equal(child.parentThreadId, rootId);
+    assert.equal(child.body.metadata.agent_role, 'explorer');
+  } finally {
+    writeFileSync(join(cwd, 'finish'), '1'); await run; sdk.closeSdkSession(view);
   }
 });
 
@@ -991,4 +1055,30 @@ test('shared session links find archived main threads independently of live same
   assert.equal(foreign.status, 403);
   assert.deepEqual(sdk.listSdkSessions(), before);
   assert.deepEqual(readFileSync(summaryPath), summary);
+});
+
+test('the editor verifies and selects prompts per SDK instance, even for identical project names', async t => {
+  const create = (transport, verified) => {
+    const cwd = join(root, 'prompts', transport, 'same');
+    mkdirSync(cwd, { recursive: true });
+    const view = sdk.initSdkSession(cwd, 'same', {
+      transport, codexArgs: ['-m', 'test-model'],
+      systemPrompt: { capability: () => ({ verified, append: verified, override: verified, version: 'test' }) },
+    });
+    t.after(() => sdk.closeSdkSession(view));
+    return '?instance=' + view.instanceKey;
+  };
+  const exec = create('exec', true), native = create('appserver', false);
+  const route = '/api/expert/model-prompts';
+  const draft = { name: 'test-model', scope: 'workspace', mode: 'override', revision: '0', text: 'only in exec' };
+  assert.equal((await http(route + exec, draft)).status, 200);
+  const saved = (await http(route + exec)).json();
+  assert.equal(saved.capability.transport, 'sdk-exec');
+  assert.equal(saved.modelId, 'test-model');
+  assert.equal(saved.matched.name, 'TEST-MODEL');
+  const sibling = (await http(route + native)).json();
+  assert.equal(sibling.capability.status, 'unsupported');
+  assert.deepEqual(sibling.workspace, []);
+  assert.equal((await http(route + native, draft)).status, 409);
+  assert.equal((await http(route + exec, { ...draft, text: 'stale' })).status, 409);
 });

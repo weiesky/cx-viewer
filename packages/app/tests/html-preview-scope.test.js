@@ -57,3 +57,45 @@ test('scope mismatch/stale, malformed paths, hostile origins and symbolic/privat
   assert.equal((await get(scoped('alias'))).status, 403);
   assert.equal((await get(scoped('report/index.html').replace('report/index.html', '%2e%2e%2f%2e%2e%2fone/same/report/index.html') + '?editorSession=true')).status, 400);
 });
+
+test('a chat HTML preview is limited to the exact linked file and owning conversation', async () => {
+  const folder = join(root, 'previews');
+  mkdirSync(folder);
+  const path = join(folder, '预览 (2).html'), sibling = join(folder, 'other.htm');
+  const html = '<!doctype html><button onclick="this.textContent=1">重播动画</button>';
+  writeFileSync(path, html);
+  writeFileSync(sibling, html);
+  const preview = (file, params = {}, options) => get('/api/file-raw?' + new URLSearchParams({
+    instance: infoA.instanceKey, path: file, chatHtml: '1', ...params,
+  }), options);
+  const resume = messages => sdk.resumeSdkSession(infoA, () => ({ threadId: 'preview', messages }));
+  const link = '[预览](file://' + encodeURI(path) + ')';
+  const assistant = text => ({ role: 'assistant', content: [{ type: 'text', text }] });
+  await resume([assistant(link)]);
+  const res = await preview(path);
+  assert.equal(res.status, 200);
+  assert.equal(await res.text(), html);
+  assert.match(res.headers.get('content-type'), /^text\/html/);
+  assert.match(res.headers.get('content-security-policy'), /sandbox; default-src 'none'/);
+  assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
+  assert.match(res.headers.get('cache-control'), /no-store/);
+  const head = await preview(path, {}, { method: 'HEAD' });
+  assert.equal(head.status, 200);
+  assert.equal(Number(head.headers.get('content-length')), Buffer.byteLength(html));
+  assert.equal(await head.text(), '');
+  assert.equal((await preview(sibling)).status, 404);
+  assert.equal((await preview(path, { instance: infoB.instanceKey })).status, 404);
+  assert.equal((await preview(path, { chatHtml: '0' })).status, 400);
+  assert.equal((await preview(path, { chatImage: '1' })).ok, false);
+  assert.equal((await preview(path, { chatHtml: '0', chatImage: '1' })).ok, false);
+  assert.equal((await preview(path, {}, { headers: { 'sec-fetch-site': 'cross-site' } })).ok, false);
+  assert.equal((await get(scoped(path, infoA.instanceKey))).ok, false);
+  await resume([{ role: 'user', content: link }, assistant('[other](' + sibling + ')')]);
+  assert.equal((await preview(path)).status, 404);
+  assert.equal((await preview(sibling)).status, 200);
+  writeFileSync(sibling, Buffer.from([0, 255]));
+  assert.equal((await preview(sibling)).status, 404);
+  rmSync(sibling);
+  symlinkSync(path, sibling);
+  assert.equal((await preview(sibling)).status, 404);
+});

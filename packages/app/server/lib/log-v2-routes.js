@@ -4,7 +4,8 @@ import { join } from 'node:path';
 
 import { resolveV2SessionFile } from '../../lib/log-v2/materializer.js';
 import { readContentObjectRawSync } from '../../lib/log-v2/storage.js';
-import { assertV2WireCursorFile, readV2WirePageFromIndex } from '../../lib/log-v2/transport.js';
+import { readV2WirePageFromIndex } from '../../lib/log-v2/transport.js';
+import { verifyV2WireCursorFile, SNAPSHOT_CHANGED } from '../../lib/log-v2/timeline-read.js';
 import {
   LOG_V2_WIRE_KINDS,
   LOG_V2_WIRE_LIMITS,
@@ -12,6 +13,7 @@ import {
   sameWireArchive,
 } from "@cxv/core/log-v2/wire-schema";
 import { watchV2Timeline } from '../../lib/log-v2/timeline-watcher.js';
+import { readWindow, reuseSnapshotRecords } from './log-v2-snapshots.js';
 
 const OBJECT_HANDLE_TTL_MS = 30 * 60 * 1000;
 const MAX_OBJECT_HANDLES = 64;
@@ -19,13 +21,14 @@ const MAX_CONCURRENT_OBJECT_REQUESTS = 4;
 const MAX_FROZEN_PAGE_INDEXES = 16;
 const objectHandles = new Map();
 const frozenPageIndexes = new Map();
+let handleExpiryTimer;
 let activeObjectRequests = 0;
 const ACTIVE_SNAPSHOT_RECOVERY_CODES = new Set([
   'CXV_LOG_V2_CORRUPT',
   'CXV_LOG_V2_WIRE_RESET_REQUIRED',
 ]);
 const TRANSIENT_SNAPSHOT_ERROR_CODES = new Set([
-  'EAGAIN', 'EBUSY', 'EMFILE', 'ENFILE', 'ENOMEM', 'ETIMEDOUT',
+  SNAPSHOT_CHANGED, 'EAGAIN', 'EBUSY', 'EMFILE', 'ENFILE', 'ENOMEM', 'ETIMEDOUT',
 ]);
 
 export function classifyActiveSnapshotError(error) {
@@ -109,33 +112,84 @@ function collectCheckpointRefs(checkpoint) {
   return refs;
 }
 
-function pruneObjectHandles(now = Date.now()) {
-  for (const [handle, value] of objectHandles) {
-    if (value.liveConnections === 0 && now - value.lastAccessAt > OBJECT_HANDLE_TTL_MS) objectHandles.delete(handle);
-  }
-  while (objectHandles.size >= MAX_OBJECT_HANDLES) {
-    const inactive = [...objectHandles].filter(([, value]) => value.liveConnections === 0);
-    if (inactive.length === 0) {
-      const error = new Error('Too many active V2 object handles');
-      error.code = 'CXV_LOG_V2_OBJECT_CAPACITY';
-      throw error;
-    }
-    inactive.sort((left, right) => left[1].lastAccessAt - right[1].lastAccessAt);
-    objectHandles.delete(inactive[0][0]);
+function forgetUnusedIndexes() {
+  if (!frozenPageIndexes.size) return;
+  const owned = new Set();
+  for (const registration of objectHandles.values()) owned.add(registration.pageIndex);
+  for (const [key, cached] of frozenPageIndexes) {
+    if (!owned.has(cached.state.pageIndex)) frozenPageIndexes.delete(key);
   }
 }
 
-function sharedFrozenSnapshotState(snapshot) {
-  if (!snapshot.pageIndex) return { pageIndex: null, liveCheckpoint: snapshot.liveCheckpoint };
+function idleHandle(value) {
+  return !value.liveConnections && !value.pagePending && !value.sending;
+}
+
+function pruneObjectHandles(now = Date.now()) {
+  const size = objectHandles.size;
+  for (const [handle, value] of objectHandles) {
+    if (idleHandle(value) && now - value.lastAccessAt > OBJECT_HANDLE_TTL_MS) objectHandles.delete(handle);
+  }
+  if (objectHandles.size !== size) forgetUnusedIndexes();
+}
+
+// Expire idle tabs even if the server receives no more traffic. One unref'd
+// timer covers all handles and never retains an individual snapshot.
+function scheduleExpiry() {
+  if (handleExpiryTimer || !objectHandles.size) return;
+  let oldest = Date.now();
+  for (const value of objectHandles.values()) {
+    if (idleHandle(value)) oldest = Math.min(oldest, value.lastAccessAt);
+  }
+  handleExpiryTimer = setTimeout(() => {
+    handleExpiryTimer = null;
+    pruneObjectHandles();
+    scheduleExpiry();
+  }, Math.max(1, oldest + OBJECT_HANDLE_TTL_MS + 1 - Date.now()));
+  handleExpiryTimer.unref?.();
+}
+
+function discardHandle(handle) {
+  if (objectHandles.delete(handle)) forgetUnusedIndexes();
+}
+
+export function getV2ObjectHandleStats() {
+  return { handles: objectHandles.size, indexes: frozenPageIndexes.size };
+}
+
+function snapshotGroup(snapshot, file, readOnly, scope) {
+  const index = snapshot.pageIndex;
   const cursor = snapshot.end.cursor;
-  const key = `${cursor.archive.generation}:${cursor.throughSeq}:${cursor.timelineBytes}:${cursor.fileId || ''}:${cursor.tailHash || ''}`;
+  // Only the HTTP server can establish the instance and authority. A caller
+  // without that context keeps its own index, even for an identical cursor.
+  if (!scope || !index?.cutsHash || !index.sessionDir || !index.logDir || index.file !== file
+      || !Number.isSafeInteger(index.part) || !cursor.fileId || !cursor.fileVersion || !cursor.tailHash) return null;
+  return JSON.stringify([scope, readOnly, index.logDir, index.sessionDir, file, index.part, index.cutsHash,
+    cursor.archive.projectId, cursor.archive.sessionId, cursor.archive.generation, cursor.fileId]);
+}
+
+function compactWindow(snapshot, file, readOnly, scope, signal) {
+  const group = snapshotGroup(snapshot, file, readOnly, scope);
+  if (!group) return snapshot;
+  // A newer snapshot must keep its own cursor, order, locators and bindings.
+  // Matching the group only selects a candidate for value-by-value comparison.
+  const previous = [...frozenPageIndexes.values()].reverse().find(item => item.group === group);
+  if (!previous || previous.state.pageIndex.cursor.throughSeq >= snapshot.end.cursor.throughSeq) return snapshot;
+  return reuseSnapshotRecords(snapshot, previous.state, signal);
+}
+
+function sharedFrozenSnapshotState(snapshot, file, readOnly, scope) {
+  const group = snapshotGroup(snapshot, file, readOnly, scope);
+  if (!group) return snapshot;
+  const cursor = snapshot.end.cursor;
+  const key = JSON.stringify([group, cursor.throughSeq, cursor.timelineBytes, cursor.fileVersion, cursor.tailHash]);
   const existing = frozenPageIndexes.get(key);
   if (existing) {
     existing.lastAccessAt = Date.now();
     return existing.state;
   }
-  const state = Object.freeze({ pageIndex: snapshot.pageIndex, liveCheckpoint: snapshot.liveCheckpoint });
-  frozenPageIndexes.set(key, { state, lastAccessAt: Date.now() });
+  const state = Object.freeze({ pageIndex: snapshot.pageIndex, liveCheckpoint: readOnly ? null : snapshot.liveCheckpoint });
+  frozenPageIndexes.set(key, { group, state, lastAccessAt: Date.now() });
   while (frozenPageIndexes.size > MAX_FROZEN_PAGE_INDEXES) {
     const oldest = [...frozenPageIndexes].sort((left, right) => left[1].lastAccessAt - right[1].lastAccessAt)[0];
     frozenPageIndexes.delete(oldest[0]);
@@ -143,10 +197,19 @@ function sharedFrozenSnapshotState(snapshot) {
   return state;
 }
 
-export function registerV2ObjectHandle(file, snapshot, { readOnly = false } = {}) {
+export function registerV2ObjectHandle(file, snapshot, { readOnly = false, scope = null, sending = false } = {}) {
   pruneObjectHandles();
+  // Existing handles never need a free slot just to hydrate or reconnect.
+  if (objectHandles.size >= MAX_OBJECT_HANDLES) {
+    const oldest = [...objectHandles].filter(([, value]) => idleHandle(value))
+      .sort((left, right) => left[1].lastAccessAt - right[1].lastAccessAt)[0];
+    if (!oldest) {
+      throw Object.assign(new Error('Too many active V2 object handles'), { code: 'CXV_LOG_V2_OBJECT_CAPACITY' });
+    }
+    discardHandle(oldest[0]);
+  }
   const handle = randomBytes(24).toString('base64url');
-  const frozenState = sharedFrozenSnapshotState(snapshot);
+  const frozenState = sharedFrozenSnapshotState(snapshot, file, readOnly, scope);
   objectHandles.set(handle, {
     file,
     archive: snapshot.start.archive,
@@ -162,11 +225,13 @@ export function registerV2ObjectHandle(file, snapshot, { readOnly = false } = {}
     hasMore: !!snapshot.start.hasMore,
     pagePending: false,
     pendingPage: null,
+    sending,
     readOnly: !!readOnly,
     allowLive: !readOnly,
     lastAccessAt: Date.now(),
     liveConnections: 0,
   });
+  scheduleExpiry();
   return handle;
 }
 
@@ -374,6 +439,20 @@ async function writeControlNdjson(req, res, value) {
   return true;
 }
 
+export function parseKnownV2Cursor(params) {
+  const fields = ['knownProjectId', 'knownSessionId', 'knownGeneration', 'knownFileId', 'knownFileVersion',
+    'knownTailHash', 'knownThroughSeq', 'knownTimelineBytes', 'knownWindowCount'];
+  if (fields.some(key => !params.get(key) || params.getAll(key).length !== 1)) return null;
+  const counts = ['knownThroughSeq', 'knownTimelineBytes', 'knownWindowCount'].map(key => params.get(key));
+  if (counts.some(value => !/^(0|[1-9]\d*)$/.test(value) || !Number.isSafeInteger(Number(value)))) return null;
+  const [throughSeq, timelineBytes, windowCount] = counts.map(Number);
+  return {
+    archive: { projectId: params.get('knownProjectId'), sessionId: params.get('knownSessionId'), generation: params.get('knownGeneration') },
+    fileId: params.get('knownFileId'), fileVersion: params.get('knownFileVersion'), tailHash: params.get('knownTailHash'),
+    throughSeq, timelineBytes, windowCount,
+  };
+}
+
 export async function serveLogV2Snapshot(req, res, {
   logDir,
   file,
@@ -381,9 +460,12 @@ export async function serveLogV2Snapshot(req, res, {
   readSnapshot,
   readOnly = false,
   knownCursor = null,
+  scope = null,
   recoverActiveFile = null,
   sessionLinkIdentity = null,
 }) {
+  const disconnected = () => res.destroyed || res.writableEnded || req?.aborted;
+  if (disconnected()) return;
   const sessionLinkHeaders = (archive) => {
     if (readOnly) return {};
     const identity = sessionLinkIdentity?.();
@@ -396,13 +478,29 @@ export async function serveLogV2Snapshot(req, res, {
     res.end(JSON.stringify({ error: 'No active V2 session' }));
     return;
   }
+  let objectHandle;
+  let sent = false;
   try {
     if (typeof readSnapshot !== 'function') throw new TypeError('V2 snapshot reader is required');
+    const readChecked = async target => {
+      for (let attempt = 0; ; attempt++) {
+        try {
+          const result = await readWindow(readSnapshot, res, { logDir, file: target, limit, readOnly, scope }, compactWindow);
+          if (!disconnected() && result.pageIndex) {
+            await verifyV2WireCursorFile(logDir, target, result.end.cursor, SNAPSHOT_CHANGED);
+          }
+          return result;
+        } catch (error) {
+          if (disconnected() || attempt || error.code !== SNAPSHOT_CHANGED) throw error;
+        }
+      }
+    };
     let selectedFile = file;
     let snapshot;
     try {
-      snapshot = await readSnapshot(logDir, selectedFile, { limit });
+      snapshot = await readChecked(selectedFile);
     } catch (error) {
+      if (disconnected()) return;
       classifyActiveSnapshotError(error);
       if (readOnly || typeof recoverActiveFile !== 'function'
           || !isRecoverableActiveSnapshotError(error)) throw error;
@@ -413,30 +511,40 @@ export async function serveLogV2Snapshot(req, res, {
         if (recoveryError && recoveryError.cause == null) recoveryError.cause = error;
         throw recoveryError;
       }
+      if (disconnected()) return;
       const fallbackFile = typeof recovery === 'string' ? recovery : recovery?.file;
       if (!fallbackFile || fallbackFile === selectedFile) throw error;
       const rejectedFile = selectedFile;
       selectedFile = fallbackFile;
       try {
-        snapshot = await readSnapshot(logDir, selectedFile, { limit });
+        snapshot = await readChecked(selectedFile);
+        if (disconnected()) return;
         recovery?.accept?.({ rejectedFile, fallbackFile });
       } catch (fallbackError) {
         if (fallbackError && fallbackError.cause == null) fallbackError.cause = error;
         throw fallbackError;
       }
     }
-    const objectHandle = registerV2ObjectHandle(selectedFile, snapshot, { readOnly });
+    if (disconnected()) return;
+    objectHandle = registerV2ObjectHandle(selectedFile, snapshot, { readOnly, scope, sending: true });
+    res.once?.('close', () => {
+      if (!res.writableFinished) discardHandle(objectHandle);
+    });
     const cursor = snapshot.end.cursor;
-    const notModified = !!knownCursor
+    const validated = !!snapshot.pageIndex?.cutsHash && !!cursor.fileId && !!cursor.fileVersion && !!cursor.tailHash;
+    const notModified = validated && !!knownCursor
       && sameWireArchive(knownCursor.archive, cursor.archive)
       && knownCursor.throughSeq === cursor.throughSeq
       && knownCursor.timelineBytes === cursor.timelineBytes
       && knownCursor.fileId === cursor.fileId
+      && knownCursor.fileVersion === cursor.fileVersion
+      && knownCursor.windowCount === snapshot.start.windowCount
       && knownCursor.tailHash === cursor.tailHash;
     res.writeHead(200, {
       'Content-Type': 'application/x-ndjson; charset=utf-8',
       'Cache-Control': 'no-store',
       'X-CX-Log-Protocol': `log-v2-wire/${LOG_V2_WIRE_VERSION}`,
+      ...(validated ? { 'X-CX-Log-Snapshot-Validated': '1' } : {}),
       ...sessionLinkHeaders(cursor.archive),
     });
     if (!await writeControlNdjson(req, res, {
@@ -457,8 +565,11 @@ export async function serveLogV2Snapshot(req, res, {
       }
     }
     if (!await writeControlNdjson(req, res, snapshot.end)) return;
+    if (disconnected()) return;
     res.end();
+    sent = true;
   } catch (error) {
+    if (disconnected()) return;
     if (!res.headersSent) {
       const status = error.code === 'NOT_FOUND' ? 404
         : error.code === 'ACCESS_DENIED' ? 403
@@ -468,6 +579,14 @@ export async function serveLogV2Snapshot(req, res, {
       res.end(JSON.stringify({ error: error.message, code: error.code || 'CXV_LOG_V2_SNAPSHOT_FAILED' }));
     } else if (!res.writableEnded) {
       res.end();
+    }
+  } finally {
+    if (objectHandle) {
+      if (!sent) discardHandle(objectHandle);
+      else {
+        const registration = objectHandles.get(objectHandle);
+        if (registration) registration.sending = false;
+      }
     }
   }
 }
@@ -493,7 +612,11 @@ export async function serveLogV2Page(req, res, { logDir, body, readPage, readSum
     if (registration.pendingPage && body?.ackPageToken === registration.pendingPage.token) {
       registration.nextBeforeSeq = registration.pendingPage.nextBeforeSeq;
       registration.hasMore = registration.pendingPage.hasMore;
-      if (registration.pendingPage.page.pageIndex) registration.pageIndex = registration.pendingPage.page.pageIndex;
+      const nextIndex = registration.pendingPage.page.pageIndex;
+      if (nextIndex && nextIndex !== registration.pageIndex) {
+        registration.pageIndex = nextIndex;
+        forgetUnusedIndexes();
+      }
       registration.pendingPage = null;
     }
     if (!registration.hasMore) {
@@ -505,7 +628,7 @@ export async function serveLogV2Page(req, res, { logDir, body, readPage, readSum
     let pageToken = registration.pendingPage?.token;
     if (!page) {
       const limit = Math.min(Math.max(Number(body?.limit) || 100, 1), 500);
-      assertV2WireCursorFile(logDir, registration.file, registration.frozenCursor);
+      await verifyV2WireCursorFile(logDir, registration.file, registration.frozenCursor);
       page = registration.pageIndex && !registration.pageIndex.part
         ? readV2WirePageFromIndex(registration.pageIndex, {
             cursor: registration.frozenCursor,
@@ -530,6 +653,9 @@ export async function serveLogV2Page(req, res, { logDir, body, readPage, readSum
         );
         page = Object.freeze({ ...page, summaries: Object.freeze(summaries) });
       }
+      // The summary/page worker can overlap rotation or replacement. A
+      // previously issued, unacknowledged page still replays verbatim.
+      await verifyV2WireCursorFile(logDir, registration.file, registration.frozenCursor);
       pageToken = randomBytes(18).toString('base64url');
       registration.pendingPage = {
         token: pageToken,
@@ -718,7 +844,10 @@ export async function serveLogV2Live(req, res, {
       },
     });
   } catch (error) {
-    onWriteError(error);
+    if (error.code === 'CXV_LOG_V2_WIRE_RESET_REQUIRED' || error.code === SNAPSHOT_CHANGED) {
+      await send('v2_reset', { code: 'CXV_LOG_V2_WIRE_RESET_REQUIRED', message: error.message });
+      finish();
+    } else onWriteError(error);
     return;
   }
   heartbeat = setInterval(() => { void send('ping', {}); }, 15_000);

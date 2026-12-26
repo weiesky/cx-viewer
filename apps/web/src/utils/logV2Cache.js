@@ -1,3 +1,4 @@
+import { sameWireArchive, validateWireCursor } from '@cxv/core/log-v2/wire-schema';
 import { getBasePath } from './apiUrl.js';
 
 const DB_NAME = 'cxv_logV2WireCache';
@@ -11,7 +12,7 @@ let dbPromise = null;
 
 export function v2SnapshotCacheScope(limit, file = null) {
   const instance = new URLSearchParams(globalThis.window?.location?.search || '').get('instance');
-  return JSON.stringify(['workspace-v1', getBasePath(), instance, file, limit]);
+  return JSON.stringify(['workspace-v2', getBasePath(), instance, file, limit]);
 }
 
 function openDb() {
@@ -117,6 +118,22 @@ export async function saveV2CachedObjects(generation, values) {
   } catch { /* quota/private mode: memory cache remains authoritative */ }
 }
 
+function sameCursor(a, b) {
+  return !!a && !!b && sameWireArchive(a.archive, b.archive)
+    && a.throughSeq === b.throughSeq && a.timelineBytes === b.timelineBytes
+    && a.fileId === b.fileId && a.fileVersion === b.fileVersion && a.tailHash === b.tailHash;
+}
+
+function cacheableWindow(snapshot) {
+  const { start, checkpoint, end } = snapshot || {};
+  const cursor = end?.cursor;
+  return start?.snapshotValidated === true && !!cursor?.fileVersion && validateWireCursor(cursor).ok
+    && sameWireArchive(start.archive, cursor.archive) && sameWireArchive(end.archive, cursor.archive)
+    && sameCursor(start.cursor, cursor) && sameWireArchive(checkpoint?.archive, cursor.archive)
+    && checkpoint.throughSeq === cursor.throughSeq && checkpoint.timelineBytes === cursor.timelineBytes
+    && Array.isArray(checkpoint.winners) && checkpoint.winners.length === start.windowCount;
+}
+
 export async function loadV2CachedSnapshot(scope = 'active') {
   try {
     const db = await openDb();
@@ -125,7 +142,7 @@ export async function loadV2CachedSnapshot(scope = 'active') {
       const request = db.transaction(SNAPSHOT_STORE, 'readonly').objectStore(SNAPSHOT_STORE).get(scope);
       request.onsuccess = () => {
         const record = request.result;
-        if (!record?.snapshot?.end?.cursor || !record.savedAt
+        if (!cacheableWindow(record?.snapshot) || !record.savedAt
             || Date.now() - record.savedAt > MAX_SNAPSHOT_AGE_MS) {
           resolve(null);
           return;
@@ -138,7 +155,7 @@ export async function loadV2CachedSnapshot(scope = 'active') {
 }
 
 export async function saveV2CachedSnapshot(scope = 'active', snapshot) {
-  if (!snapshot?.start || !snapshot?.checkpoint || !snapshot?.end?.cursor) return;
+  if (!cacheableWindow(snapshot)) return;
   const { objectHandle: _expiredHandle, ...cacheableStart } = snapshot.start;
   const cacheable = {
     start: cacheableStart,
@@ -161,17 +178,13 @@ export async function saveV2CachedSnapshot(scope = 'active', snapshot) {
 
 export function reconcileV2CachedSnapshot(cached, response) {
   if (!response?.start?.notModified) return response;
-  const cachedCursor = cached?.end?.cursor;
-  const responseCursor = response?.end?.cursor;
-  const sameArchive = cachedCursor?.archive && responseCursor?.archive
-    && cachedCursor.archive.projectId === responseCursor.archive.projectId
-    && cachedCursor.archive.sessionId === responseCursor.archive.sessionId
-    && cachedCursor.archive.generation === responseCursor.archive.generation;
-  if (!cached?.checkpoint || !sameArchive
-      || cachedCursor.throughSeq !== responseCursor.throughSeq
-      || cachedCursor.timelineBytes !== responseCursor.timelineBytes
-      || cachedCursor.fileId !== responseCursor.fileId
-      || cachedCursor.tailHash !== responseCursor.tailHash) {
+  if (!cacheableWindow(cached) || response.start.snapshotValidated !== true
+      || !response.start.objectHandle || !sameCursor(cached.end.cursor, response.end?.cursor)
+      || !sameWireArchive(response.start.archive, cached.end.cursor.archive)
+      || !sameWireArchive(response.end.archive, cached.end.cursor.archive)
+      || !sameCursor(response.start.cursor, response.end?.cursor)
+      || cached.start.windowCount !== response.start.windowCount
+      || JSON.stringify(cached.start.shard) !== JSON.stringify(response.start.shard)) {
     const error = new Error('V2 cached snapshot failed server validation');
     error.code = 'CXV_LOG_V2_WIRE_RESET_REQUIRED';
     throw error;

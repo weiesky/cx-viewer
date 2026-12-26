@@ -693,20 +693,27 @@ test('queued commit listeners receive the immutable committed entry', () => {
     const interceptorUrl = pathToFileURL(fileURLToPath(new URL('../interceptor.js', import.meta.url))).href;
     const source = `
       const mod = await import(${JSON.stringify(interceptorUrl)});
-      let observed = null;
-      mod.setLogV2CommitListener(entry => { observed = entry; });
-      const entry = {
-        timestamp: '2026-07-14T08:00:00.000Z', project: 'project', url: 'codex://v2-listener',
-        body: { input: [] }, response: { status: 200, body: { usage: { input_tokens: 7 } } }, mainAgent: true,
-      };
-      const result = mod.appendLogEntry(entry, {
-        source: 'app-server', cwd: ${JSON.stringify(project)}, projectId: 'project',
-        thread: { id: 'session', sessionId: 'session' },
+      const observed = [];
+      mod.setLogV2CommitListener(entry => {
+        observed.push(entry.response.body.usage.input_tokens);
+        entry.response.body.usage.input_tokens = -1;
       });
-      entry.response = null;
-      await result.completion;
+      const pending = [7, 8, 9, 10].map(input_tokens => {
+        const entry = {
+          timestamp: '2026-07-14T08:00:00.000Z', project: 'project', url: 'codex://v2-listener',
+          body: { input: [] }, response: { status: 200, body: { usage: { input_tokens } } }, mainAgent: true,
+        };
+        const result = mod.appendLogEntry(entry, {
+          source: 'app-server', cwd: ${JSON.stringify(project)}, projectId: 'project',
+          thread: { id: 'session', sessionId: 'session' },
+        });
+        entry.response.body.usage.input_tokens = -2;
+        entry.response = null;
+        return result.completion;
+      });
+      const results = await Promise.all(pending);
       await mod.closeLogV2Writes();
-      console.log(JSON.stringify({ usage: observed?.response?.body?.usage?.input_tokens }));
+      console.log(JSON.stringify({ observed, receipts: results.map(r => r.requestSummary.response.usage.input_tokens) }));
       process.exit(0);
     `;
     const child = spawnSync(process.execPath, ['--input-type=module', '-e', source], {
@@ -715,7 +722,9 @@ test('queued commit listeners receive the immutable committed entry', () => {
       encoding: 'utf8',
     });
     assert.equal(child.status, 0, child.stderr);
-    assert.deepEqual(JSON.parse(child.stdout.trim().split('\n').at(-1)), { usage: 7 });
+    assert.deepEqual(JSON.parse(child.stdout.trim().split('\n').at(-1)), {
+      observed: [7, 8, 9, 10], receipts: [7, 8, 9, 10],
+    });
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
