@@ -1,0 +1,52 @@
+apps/web/src/utils/markdown.js
+  s_3fdd3602d482e9::t_da981a87c08c61 39
+  s_3fdd3602d482e9::t_f086acb2a57464 6,11,14,26,28-29,34,41,43
+packages/app/tests/chat-image-preview.test.js
+  s_3fdd3602d482e9::t_da981a87c08c61 36
+apps/web/tests/markdown-decorations.test.js
+  s_3fdd3602d482e9::t_da981a87c08c61 4,7,15-34
+  s_3fdd3602d482e9::t_6cc78f0c6df8bf 5,35-72
+apps/web/src/utils/chatImage.js
+  s_3fdd3602d482e9::t_98f66223d8c84f 15-34,38-39,41-49
+  s_3fdd3602d482e9::t_da981a87c08c61 4
+  s_3fdd3602d482e9::t_b01d96a8594ad6 7-14
+  s_3fdd3602d482e9::t_68a3836ec515e9 1-2,35-37,40
+  s_3fdd3602d482e9::t_6370f2a4a05f32 3,5-6
+apps/web/src/components/chat/ChatView.jsx
+  s_3fdd3602d482e9::t_6370f2a4a05f32 95,5190
+  s_3fdd3602d482e9::t_760e6dfdf0ad61 4416-4419,4423
+  s_3fdd3602d482e9::t_b01d96a8594ad6 4385-4390,4420-4422
+apps/web/src/components/chat/ChatMessage.jsx
+  s_3fdd3602d482e9::t_f086acb2a57464 344
+apps/web/src/components/viewers/MarkdownBlock.jsx
+  s_3fdd3602d482e9::t_b01d96a8594ad6 16,34-35,39,45-46
+  s_3fdd3602d482e9::t_760e6dfdf0ad61 6,38,40-44,47-49
+  s_3fdd3602d482e9::t_75f616e59cc771 50
+apps/web/src/utils/markdownIncremental.js
+  s_3fdd3602d482e9::t_f086acb2a57464 36,38
+apps/web/src/utils/markdownLinkRenderer.js
+  s_3fdd3602d482e9::t_f086acb2a57464 23-33
+  s_3fdd3602d482e9::t_6370f2a4a05f32 22
+.changeset/chat-inline-local-images.md
+  s_3fdd3602d482e9::t_da981a87c08c61 1-5
+apps/web/src/components/viewers/ImageViewer.jsx
+  s_3fdd3602d482e9::t_f086acb2a57464 21
+  s_3fdd3602d482e9::t_b01d96a8594ad6 75
+  s_3fdd3602d482e9::t_6370f2a4a05f32 5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "4cdd0258404d851e7c8490a1dcf8e7fa9170520d",
+  "prompts": {},
+  "sessions": {
+    "s_3fdd3602d482e9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b287-883a-7050-86fd-3474549611e8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  }
+}
