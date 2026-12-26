@@ -175,6 +175,8 @@ const VIRTUAL_KEYS = [
 ];
 
 export async function uploadFileAndGetPath(file) {
+  // Pin the destination before image decoding can yield to a workspace switch.
+  const url = apiUrl('/api/upload');
   const MAX_SIZE = 100 * 1024 * 1024; // 100MB
   let upload = file;
   // 图片压缩失败直接用原文件，保证上传流程不中断
@@ -182,7 +184,7 @@ export async function uploadFileAndGetPath(file) {
   if (upload.size > MAX_SIZE) throw new Error('File too large (max 100MB)');
   const form = new FormData();
   form.append('file', upload);
-  const res = await fetch(apiUrl('/api/upload'), { method: 'POST', body: form });
+  const res = await fetch(url, { method: 'POST', body: form });
   const data = await res.json();
   if (!data.ok) throw new Error(data.error || 'Upload failed');
   return data.path;

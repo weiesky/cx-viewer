@@ -7,6 +7,7 @@ import { t, getLang } from '../../i18n';
 import ImageLightbox from '../common/ImageLightbox';
 import ConfirmRemoveButton from '../common/ConfirmRemoveButton';
 import styles from './ChatInputBar.module.css';
+import { snapshotInput } from './workspaceDraft';
 import chrome from '../common/sharedChrome.module.css';
 import { ZapIcon, UltraplanIcon, UploadIcon, TrashIcon, ScheduleIcon, CompressIcon, SPARKLE_MASK_STYLE, ULTRAPLAN_MASK_STYLE } from '../common/quickMenuIcons';
 import SlashCommandMenu from './SlashCommandMenu';
@@ -63,7 +64,7 @@ const SPEECH_LANG_MAP = {
   tr: 'tr-TR', uk: 'uk-UA',
 };
 
-function ChatInputBar({ inputRef, inputEmpty, inputSuggestion, terminalVisible, sdkMode, onKeyDown, onChange, onSend, onStop, onSuggestionClick, onUploadPath, onAttachPath, presetItems, onPresetSend, onOpenPresetModal, onOpenScheduleModal, onOpenCompactionSettings, onOpenUltraPlan, onClearContext, isStreaming, pendingImages, onRemovePendingImage, pendingQuotes, onRemovePendingQuote, uploadingItems, sendDeferred, onUploadStart, onUploadEnd, setContextBarSlot, approvalsReviewer, onApprovalsReviewerChange, planAutoApproveSeconds, onPlanAutoApproveChange, askAutoAnswerMinutes, onAskAutoAnswerChange, onClearContextNow, ultraplanPopover, onResumeSession, resumeInstanceKey, projectName, proxyChip, promptNavPopover, scheduleNavProps, slashMenuOpen, slashMenuGroups, slashMenuActiveIndex, slashMenuLoading, onSlashMenuHover, onSlashMenuSelect, onSlashMenuClose }) {
+function ChatInputBar({ inputRef, draftRef, inputEmpty, inputSuggestion, terminalVisible, sdkMode, onKeyDown, onChange, onSend, onStop, onSuggestionClick, onUploadPath, onAttachPath, presetItems, onPresetSend, onOpenPresetModal, onOpenScheduleModal, onOpenCompactionSettings, onOpenUltraPlan, onClearContext, isStreaming, pendingImages, onRemovePendingImage, pendingQuotes, onRemovePendingQuote, uploadingItems, sendDeferred, onUploadStart, onUploadEnd, setContextBarSlot, approvalsReviewer, onApprovalsReviewerChange, planAutoApproveSeconds, onPlanAutoApproveChange, askAutoAnswerMinutes, onAskAutoAnswerChange, onClearContextNow, ultraplanPopover, onResumeSession, resumeInstanceKey, projectName, proxyChip, promptNavPopover, scheduleNavProps, slashMenuOpen, slashMenuGroups, slashMenuActiveIndex, slashMenuLoading, onSlashMenuHover, onSlashMenuSelect, onSlashMenuClose }) {
   const micOnRight = !isMobile && (sdkMode || !terminalVisible);
   const [plusOpen, setPlusOpen] = useState(false);
   // 桌面四芒星菜单的级联展开行（与终端工具栏同款交互）：null | 'perm' | 'plan' | 'agentteam'
@@ -95,7 +96,8 @@ function ChatInputBar({ inputRef, inputEmpty, inputSuggestion, terminalVisible, 
   const rootRef = useRef(null);
   const [focusExpand, setFocusExpand] = useState(false);
   const focusExpandRef = useRef(false);
-  const hiddenDraftRef = useRef(null);
+  const localDraftRef = useRef(null);
+  const hiddenDraftRef = draftRef || localDraftRef;
   // The main PTY branch unmounts the uncontrolled textarea. Keep its draft
   // locally until that same composer returns; SDK scratch keeps it mounted.
   useLayoutEffect(() => {
@@ -109,9 +111,9 @@ function ChatInputBar({ inputRef, inputEmpty, inputSuggestion, terminalVisible, 
       hiddenDraftRef.current = null;
     }
     return () => {
-      hiddenDraftRef.current = { value: ta.value, start: ta.selectionStart, end: ta.selectionEnd, direction: ta.selectionDirection };
+      hiddenDraftRef.current = snapshotInput(ta);
     };
-  }, [inputRef, terminalVisible, sdkMode]);
+  }, [inputRef, hiddenDraftRef, terminalVisible, sdkMode]);
   // The ghost suggestion is clamped to two lines. When it needs more than the resting
   // one line, raise the composer to a two-line floor (.chatTextareaTwoLines) so the
   // toolbar row keeps its space instead of being painted over.

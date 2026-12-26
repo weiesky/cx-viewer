@@ -4017,3 +4017,76 @@ test('extract here is ZIP-only, single-flight and keeps the original workspace',
   assert.deepEqual(calls, [['/api/extract-archive?instance=a&token=synthetic', { path: options.path }]]);
   assert.deepEqual(changes, [[null, null]]);
 });
+
+test('workspace drafts stay with the original instance through remount, replay and delayed uploads', t => {
+  const f = fixture(t), storage = new Map();
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
+  Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: {
+    setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key), getItem: key => storage.get(key) ?? null,
+  } });
+  t.after(() => previous ? Object.defineProperty(globalThis, 'sessionStorage', previous) : delete globalThis.sessionStorage);
+  const mount = (instance, suffix = '') => {
+    window.location.href = 'http://fixture/?instance=' + instance + suffix;
+    const chat = new f.ChatView({ cliMode: true, sdkMode: true, projectName: 'same',
+      resumeInstanceKey: instance, requests: [], mainAgentSessions: [] });
+    chat.setState = (patch, done) => { Object.assign(chat.state, typeof patch === 'function' ? patch(chat.state) : patch); done?.(); };
+    chat.startRender = chat._toolFileMonitor.check = chat._updateSuggestion = () => {};
+    return chat;
+  };
+  const first = mount('a');
+  first._inputRef.current = { value: '  草稿\n下一行', selectionStart: 1, selectionEnd: 4, selectionDirection: 'backward' };
+  first._addPendingImage('src/foo.js', 'explorer');
+  first._addPendingImage('src/folder', 'explorer', true);
+  first._addPendingQuote('引用');
+  first.handleUploadStart('upload-a', 'a.png', 'blob:preview');
+  first._sendDeferred = true;
+  window.location.search = '?instance=b';
+  first.componentWillUnmount();
+  const other = mount('b');
+  assert.equal(other.state.inputEmpty, true);
+  assert.deepEqual(other.state.pendingImages, []);
+  first.handleUploadPath('/tmp/a.png');
+  first.handleUploadEnd('upload-a', '/tmp/a.png');
+  assert.equal(storage.size, 1);
+  assert.doesNotMatch([...storage.values()][0], /blob:|sendDeferred|uploadingItems/);
+  assert.equal(mount('a', '&logfile=local')._draftKey, null);
+  assert.equal(mount('a', '#/archive')._draftKey, null);
+  const restored = mount('a');
+  assert.deepEqual(restored._draftRef.current, { value: '  草稿\n下一行', start: 1, end: 4, direction: 'backward' });
+  assert.equal(restored.state.inputEmpty, false);
+  assert.equal(restored.state.sendDeferred, false);
+  assert.deepEqual(restored.state.pendingQuotes, [{ text: '引用' }]);
+  const prior = restored.props;
+  restored.props = { ...prior, mainAgentSessions: [{ sessionId: 'live', messages: [] }] };
+  restored.componentDidUpdate(prior, restored.state);
+  assert.deepEqual(restored.state.pendingImages.map(img => [img.path, img.isDir]),
+    [['src/foo.js', false], ['src/folder', true], ['/tmp/a.png', false]]);
+  restored._inputRef.current = { value: '' };
+  restored._clearPendingImages();
+  restored._clearPendingQuotes();
+  restored.componentWillUnmount();
+  assert.equal(storage.size, 0);
+});
+
+test('workspace composer still switches with blocked browser storage and never restores unsafe attachment paths', t => {
+  const f = fixture(t), props = { resumeInstanceKey: 'a', projectName: 'same', cliMode: true, sdkMode: true };
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
+  let blocked = false;
+  Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, get() {
+    if (blocked) throw new Error('unavailable');
+    return { getItem: () => JSON.stringify({ input: { value: 'xyz', start: -8, end: 20 },
+      pendingImages: [null, { path: 'unsafe\nfile' }, { path: 'safe' }, { path: 'safe' }] }) };
+  } });
+  t.after(() => previous ? Object.defineProperty(globalThis, 'sessionStorage', previous) : delete globalThis.sessionStorage);
+  const chat = new f.ChatView(props);
+  assert.deepEqual(chat.state.pendingImages.map(i => i.path), ['safe']);
+  assert.deepEqual([chat._draftRef.current.start, chat._draftRef.current.end], [0, 3]);
+  blocked = true;
+  chat._inputRef.current = { value: 'fallback text', selectionStart: 0, selectionEnd: 0 };
+  chat.componentWillUnmount();
+  const restored = new f.ChatView(props);
+  assert.equal(restored._draftRef.current.value, 'fallback text');
+  restored._inputRef.current = { value: '' };
+  restored.state.pendingImages = [];
+  restored.componentWillUnmount();
+});

@@ -78,6 +78,7 @@ import { StickyBottomController } from '../../utils/stickyBottomController';
 import { AskFlowController, ASK_KIND, LEGACY_ASK_PLACEHOLDER_ID } from './controllers/askFlowController';
 import { UltraplanController } from '../../utils/ultraplanController';
 import { shouldDeferSend, reduceUploading } from './uploadDeferLogic';
+import { draftKey, loadDraft, saveDraft, snapshotInput, parkUploads, resumeUploads, finishParkedUpload } from './workspaceDraft';
 import { computeMessagesPending, healStalePendingIds } from './interactionOwnership';
 import { ScrollHighlightController } from './controllers/scrollHighlightController';
 import { PermissionController } from './controllers/permissionController';
@@ -286,6 +287,10 @@ class ChatView extends React.Component {
 
   constructor(props) {
     super(props);
+    this._draftKey = draftKey(props);
+    const draft = loadDraft(this._draftKey);
+    this._draftRef = { current: draft?.input };
+    this._draftThread = draft?.thread;
     this.containerRef = React.createRef();
     this.virtuosoRef = React.createRef();
     this.splitContainerRef = React.createRef();
@@ -373,7 +378,7 @@ class ChatView extends React.Component {
       needsInitialSnap: initialTerminalWidth === null, // 标记是否需要初始化吸附
       slashMenu: { ...CLOSED_SLASH_MENU },
       sdkSkillCommands: [], sdkSkillsReady: false, slashMenuFsSkills: null,
-      inputEmpty: true,
+      inputEmpty: !draft?.input.value.trim(),
       pendingInputs: [],
       sdkQueuedInputs: [],
       optimisticQueueMessages: [],
@@ -434,9 +439,9 @@ class ChatView extends React.Component {
       // ask resolve/cancel/timeout 时 delete，确保内存随 ask 生命周期回收（不会随会话增长无界累积）。
       pendingPtyPlan: null, // { id, prompt } — active plan approval. id 与 plan tool_use id (lastPendingPlanId) 同源，由 componentDidUpdate 从 _currentLastPendingPlanId 派生（cliMode 守卫 + _resolvedPlanIds 短暂窗口守卫）。
       planAutoApproveCountdown: null, // number|null — 「Plan 自动审批」开启时当前 pendingPtyPlan 的剩余秒数；null=未在倒计时。下发给 inline 卡片显示「{n}s 后自动批准 · 取消」。
-      pendingQuotes: [],
+      pendingQuotes: props.sdkResumeId && props.sdkResumeId !== draft?.thread ? [] : draft?.pendingQuotes || [],
       selectionPopup: null,
-      pendingImages: [], // [{ path, source }] — images uploaded/pasted, shown as previews in chat input
+      pendingImages: draft?.pendingImages || [], // [{ path, source }] — images uploaded/pasted, shown as previews in chat input
       uploadingItems: [], // [{ id, name, previewUrl }] — 上传在途的占位项(路径还没 resolve);预览条只从 pendingImages 渲染缩略图,故占位需独立 state
       sendDeferred: false, // 仅渲染用:有上传在途时按了发送 → 缓发态(发送按钮 spinner)。权威双发标志是实例字段 _sendDeferred
       ultraplanModalOpen: false, // 移动端专用（桌面走 ultraplanPopoverOpen 的终端同款弹层）
@@ -720,7 +725,26 @@ class ChatView extends React.Component {
     }
   };
 
+  _saveDraft = () => {
+    clearTimeout(this._draftTimer);
+    if (!this._draftKey) return;
+    const ta = this._inputRef.current;
+    saveDraft(this._draftKey, {
+      input: ta ? snapshotInput(ta) : this._draftRef.current,
+      pendingImages: this.state.pendingImages, pendingQuotes: this.state.pendingQuotes,
+      thread: this.props.sdkResumeId || this._draftThread,
+    });
+  };
+
   componentDidMount() {
+    if (this._draftKey) {
+      window.addEventListener('pagehide', this._saveDraft);
+      const uploadingItems = resumeUploads(this._draftKey, (id, path, source) => {
+        if (path) this._addPendingImage(path, source);
+        this.handleUploadEnd(id);
+      });
+      if (uploadingItems.length) this.setState({ uploadingItems });
+    }
     this.startRender();
     this._attachMdCodeProbe();
     // 注册 ws 消息 handler。Provider 本身根据 cliMode/terminalVisible 决定何时建立 ws,
@@ -869,6 +893,7 @@ class ChatView extends React.Component {
       nextProps.terminalVisible !== this.props.terminalVisible ||
       nextProps.userProfile !== this.props.userProfile ||
       nextProps.pendingUploadPaths !== this.props.pendingUploadPaths ||
+      nextProps.uploadingDrop !== this.props.uploadingDrop ||
       nextProps.isStreaming !== this.props.isStreaming ||
       nextProps.hasMoreHistory !== this.props.hasMoreHistory ||
       nextProps.loadingMore !== this.props.loadingMore ||
@@ -889,6 +914,10 @@ class ChatView extends React.Component {
   }
 
   componentDidUpdate(prevProps, prevState) {
+    if (this._draftKey && (prevState.pendingImages !== this.state.pendingImages
+      || prevState.pendingQuotes !== this.state.pendingQuotes || prevState.inputEmpty !== this.state.inputEmpty)) {
+      this._saveDraft();
+    }
     if (this.state.promptNavOpen && !this._useComposerPromptNav()) {
       this.setState({ promptNavOpen: false });
     }
@@ -951,7 +980,11 @@ class ChatView extends React.Component {
     }
 
     if (this.props.sdkResumeId && prevProps.sdkResumeId !== this.props.sdkResumeId) {
-      this.setState({ sdkCompactNotices: [], sdkCompacting: this.state.sdkCompacting && this._sdkCompactingThreadId === this.props.sdkResumeId, pendingQuotes: [], selectionPopup: null });
+      const restoringThread = !prevProps.sdkResumeId && this._draftThread === this.props.sdkResumeId;
+      this.setState({
+        sdkCompactNotices: [], sdkCompacting: this.state.sdkCompacting && this._sdkCompactingThreadId === this.props.sdkResumeId,
+        pendingQuotes: restoringThread ? this.state.pendingQuotes : [], selectionPopup: null,
+      });
       this._selQuoteText = "";
       this._clearSdkErrors();
       this._clearSlowUpstreamToast();
@@ -1289,7 +1322,9 @@ class ChatView extends React.Component {
       this._prevShardTail = nextTail;
       if (!shardPrepended) this._mobileExtraItems = 0;
       this.startRender();
-      if (!shardPrepended) this._clearPendingImages();
+      // A workspace draft belongs to the composer, not the replayed transcript.
+      // Sending or removing an attachment clears it explicitly.
+      if (!shardPrepended && !this._draftKey) this._clearPendingImages();
       this._updateSuggestion();
       this._toolFileMonitor.check();
     } else if (prevProps.requests !== this.props.requests) {
@@ -1415,6 +1450,11 @@ class ChatView extends React.Component {
   }
 
   componentWillUnmount() {
+    if (this._draftKey) {
+      window.removeEventListener('pagehide', this._saveDraft);
+      this._saveDraft();
+      parkUploads(this._draftKey, this.state.uploadingItems);
+    }
     clearTimeout(this._queueEditTimer);
     this._unbindSelectionQuoteListeners();
     this._clearOptimisticQueueSweepTimer();
@@ -1813,7 +1853,10 @@ class ChatView extends React.Component {
   // ChatInputBar 上传开始/结束回调(选图 + 粘贴)。onUploadEnd 的 path 仅用于配对结束,
   // 真正落 pendingImages 仍走既有 onUploadPath→handleUploadPath(保持广播 image-upload-notify)。
   handleUploadStart = (id, name, previewUrl) => this._applyUploading({ type: 'add', item: { id, name, previewUrl } });
-  handleUploadEnd = (id) => this._applyUploading({ type: 'remove', id });
+  handleUploadEnd = (id, path) => {
+    if (this._unmounted) return finishParkedUpload(id, path, 'chat');
+    this._applyUploading({ type: 'remove', id });
+  };
 
   // 缓发:有上传在途时被调用。幂等(挡双 Enter / IME 合成结束双触发);10s 超时兜底只提示、不发纯文字。
   _deferSend = () => {
@@ -4258,6 +4301,10 @@ class ChatView extends React.Component {
   };
 
   handleInputChange = (e) => {
+    if (this._draftKey) {
+      clearTimeout(this._draftTimer);
+      this._draftTimer = setTimeout(this._saveDraft, 250);
+    }
     const textarea = e.target;
     resizeChatTextarea(textarea, { focused: document.activeElement === textarea });
     const empty = !textarea.value.trim();
@@ -4294,6 +4341,7 @@ class ChatView extends React.Component {
   };
 
   handleUploadPath = (path) => {
+    if (this._unmounted) return;
     // 不插入 textarea，不立即注入 PTY — 仅添加到预览条，发送时再拼接路径
     this._addPendingImage(path, 'chat');
     if (this._inputWs && this._inputWs.readyState === WebSocket.OPEN) {
@@ -5603,6 +5651,7 @@ class ChatView extends React.Component {
               onResumeSession={this.props.onResumeSession} resumeInstanceKey={this.props.resumeInstanceKey}
               projectName={this.props.projectName}
               inputRef={this._inputRef}
+              draftRef={this._draftRef}
               inputEmpty={this.state.inputEmpty}
               inputSuggestion={this.state.inputSuggestion}
               terminalVisible={terminalVisible}

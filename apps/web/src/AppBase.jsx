@@ -3,6 +3,7 @@ import { proxyAssignmentState } from './utils/proxyProfileDisplay';
 import React from 'react';
 import { ConfigProvider, theme, Modal, Spin, Button, message } from 'antd';
 import { uploadFileAndGetPath } from './components/terminal/TerminalPanel';
+import { finishParkedUpload } from './components/chat/workspaceDraft';
 import { isMobile, isPad, hasNativeZoom } from './env';
 import WorkspaceList from './components/dashboard/WorkspaceList';
 import { restoreSdkResumeSession } from './utils/sdkResumeApi';
@@ -3256,6 +3257,10 @@ class AppBase extends React.Component {
       // 关键顺序:先派发已 resolve 路径(落 pendingUploadPaths→pendingImages),再在同一 .then(同 tick,
       // React 批处理合并)清掉本批占位 —— 保证 ChatView 的 drain 重发在同一次渲染里读到已就绪的 pendingImages,
       // 不会出现「占位先清空、路径还没到 → drain 发出纯文字」的拖拽路径丢图竞态。
+      if (this._unmounted) {
+        if (!ctx?.toTerminal) items.forEach(({ id }, i) => finishParkedUpload(id, results[i]?.path, 'drop'));
+        return;
+      }
       this._dispatchUploadedFiles(results, ctx);
       const ids = new Set(items.map(i => i.id));
       this.setState(prev => ({ uploadingDrop: (prev.uploadingDrop || []).filter(d => !ids.has(d.id)) }));
