@@ -52,6 +52,34 @@ function formatShellDuration(ms) {
   return (s ? t('ui.second', { s }) : '') + t('ui.millisecond', { ms: ms % 1000 });
 }
 
+// Each live frame replaces the previous one in SDK item order. Select by
+// original index so new activity never renumbers a visible Markdown block.
+function liveTurnPreview(content, statuses, results) {
+  const maxUpdates = 2, maxActions = 4;
+  if (content.length <= maxUpdates + maxActions) return null;
+  const indices = [];
+  let updates = 0, actions = 0, failures = 0;
+  for (let i = content.length - 1; i >= 0; i--) {
+    const block = content[i];
+    if (block.type === 'text') {
+      if (++updates <= maxUpdates) indices.push(i);
+      continue;
+    }
+    const tool = block.type === 'tool_use';
+    const status = tool && statuses[block.id];
+    const result = tool && results[block.id];
+    if (status === 'failed') failures++;
+    // Count consecutive commands together. Running and failed commands
+    // end a run, matching the inline shell disclosure below.
+    if (status !== 'completed' || content[i + 1]?.type !== 'tool_use') actions++;
+    if ((updates < maxUpdates && actions <= maxActions) || status === 'in_progress'
+        || result?.isPermissionDenied || hasInlineToolResultImage(result)) {
+      indices.push(i);
+    }
+  }
+  return indices.length < content.length ? { indices: indices.reverse(), failures } : null;
+}
+
 function AskValidationBadge({ resultText }) {
   if (!resultText) return null;
   return (
@@ -1096,6 +1124,11 @@ class ChatMessage extends React.Component {
   }
 
   renderAssistantContent(content, toolResultMap = {}, opts = {}) {
+    // Only ChatView's transient stream has live tool statuses. A completed
+    // turn (including one in the active session) uses the normal transcript.
+    if (this.props.showTrailingCursor && this.props.toolStatusMap && !this.props.isHistoryLog) {
+      return this._renderLiveTurn(content, toolResultMap);
+    }
     const enableWebResultGrouping = opts.enableWebResultGrouping ?? true;
     if (enableWebResultGrouping && Array.isArray(content)) {
       const { groups, consumedIndices } = extractWebResultGroups(content);
@@ -1106,10 +1139,48 @@ class ChatMessage extends React.Component {
     return this._renderAssistantContentLegacy(content, toolResultMap);
   }
 
-  // Codex reasoning is short: both renderers show it directly as plain text.
-  _renderThinkingEntry(thinkingText, isEmpty, isCursorTarget) {
+  _renderLiveTurn(content, toolResultMap) {
+    const nodes = [];
+    const preview = liveTurnPreview(content, this.props.toolStatusMap, toolResultMap);
+    const expanded = !!preview && !!this.state.liveTurnExpanded;
+    if (preview) {
+      nodes.push(
+        <button key="live-turn" type="button" className={styles.liveTurnToggle} aria-expanded={expanded}
+          title={t(expanded ? 'ui.collapse' : 'ui.expand')}
+          onClick={() => {
+            this.props.onInspectProgress?.();
+            this.setState(prev => ({ liveTurnExpanded: !prev.liveTurnExpanded }));
+          }}>
+          {t('ui.liveTurnSteps', { count: content.length })}
+          {preview.failures > 0 && <span data-status="failed">{t('ui.workflow.status.failed')} {preview.failures}</span>}
+        </button>
+      );
+    }
+    // Expand the full turn in one action, including nested shell runs.
+    const indices = expanded ? null : preview?.indices;
+    const visible = indices ? indices.map(i => content[i]) : content;
+    const folds = expanded ? null : this._shellFolds([{ ...this.props, content: visible, toolResultMap }]);
+    for (const [index, block] of visible.entries()) {
+      const i = indices ? indices[index] : index;
+      const tail = i === content.length - 1;
+      if (block.type === 'thinking') {
+        const { text, isEmpty } = mergeThinkingBlocks([block]);
+        nodes.push(this._renderThinkingEntry(text, isEmpty, tail, `thinking-${i}`));
+      } else if (block.type === 'text') {
+        const { segments } = renderAssistantText(block.text);
+        if (segments.length) nodes.push(
+          <div key={`text-${i}`} className="chat-boxer">{this.renderSegments(segments, tail)}</div>
+        );
+      } else if (block.type === 'tool_use') {
+        this._appendTool(nodes, block, toolResultMap[block.id], folds?.get(block), false);
+      }
+    }
+    return nodes;
+  }
+
+  _renderThinkingEntry(thinkingText, isEmpty, isCursorTarget, key = 'thinking') {
     return (
-      <div key="thinking" className={styles.collapseMargin}>
+      <div key={key} className={styles.collapseMargin}>
         {isEmpty ? (
           <div className={styles.thinkingEmptyHint}>
             <Text type="secondary" className={styles.thinkingEmptyText}>{t('ui.thinkingEmpty')}</Text>
@@ -1180,6 +1251,7 @@ class ChatMessage extends React.Component {
 
   _toggleShellRun(runKey, event) {
     // In merged history the button moves between members and is remounted.
+    this.props.onInspectProgress?.();
     this._focusShellRun = event?.currentTarget?.matches(':focus') ? runKey : null;
     this.setState(prev => {
       const expandedShellRuns = new Set(prev.expandedShellRuns);
@@ -1214,13 +1286,15 @@ class ChatMessage extends React.Component {
       }
       run.length = 0;
     };
-    for (const { role, content, toolResultMap, activeDangerousPrompt } of messages) {
+    for (const { role, content, toolResultMap, toolStatusMap, activeDangerousPrompt } of messages) {
       if (role === 'system') { flush(); continue; }
       for (const block of content) {
         const result = toolResultMap?.[block?.id];
         if (block?.type === 'tool_use' && block.name === 'shell_command'
             && !(activeDangerousPrompt && !result) && !result?.isPermissionDenied && !hasInlineToolResultImage(result)) {
           run.push(block);
+          // A later command can finish before an earlier parallel one.
+          if (toolStatusMap?.[block.id] === 'in_progress' || toolStatusMap?.[block.id] === 'failed') flush();
         } else {
           flush();
         }
@@ -1452,7 +1526,7 @@ class ChatMessage extends React.Component {
         {ta
           ? <div className={styles.avatar} style={{ background: ta.color }} dangerouslySetInnerHTML={{ __html: ta.svg }} />
           : (imAgent ? this.renderImAgentAvatar(imAgent) : <ModelAvatar modelInfo={modelInfo} streaming={!!showTrailingCursor} />)}
-        <div className={styles.contentCol}>
+        <div className={styles.contentCol} data-live-turn={showTrailingCursor || undefined}>
           <AssistantLabel
             name={ta ? label : (imAgent ? imAgent.name : (modelInfo?.name || 'MainAgent'))}
             timeStr={this.formatTime(timestamp)}

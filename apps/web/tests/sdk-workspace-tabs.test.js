@@ -1290,6 +1290,119 @@ test('SDK shell-only progress uses existing tool cards and results before any ca
   assert.equal(messages().length, 0, 'optimistic Stop hides the live process immediately');
   view.state.stopOptimistic = false; view.props = { ...props, sessionUpperBoundTs: 1 };
   assert.equal(messages().length, 0, 'a pinned historical view never receives current live tools');
+  view.props = { ...props, isLocalLog: true };
+  assert.equal(messages().length, 0, 'a local archive never receives a late live frame even with CLI mode set');
+});
+
+test('live turn follows item order and only the tail can own the streaming cursor', t => {
+  fixture(t);
+  const { ChatMessage } = require(output);
+  const content = [
+    { type: 'text', text: 'First update' },
+    { type: 'thinking', thinking: '**Checking**' },
+    { type: 'tool_use', id: 'cmd', name: 'shell_command', input: { command: 'pwd' } },
+    { type: 'thinking', thinking: 'Comparing' },
+    { type: 'text', text: 'Second update' },
+  ];
+  const card = new ChatMessage({ role: 'assistant', showTrailingCursor: true, toolStatusMap: { cmd: 'completed' } });
+  const render = blocks => card.renderAssistantContent(blocks);
+  const kinds = nodes => nodes.map(node => node.props.className === 'chat-boxer'
+    ? node.props.children[0].props.text : node.key === 'stag-cmd' ? 'cmd' : node.props.children.props.children.props.children);
+  assert.deepEqual(kinds(render(content)), ['First update', 'Checking', 'cmd', 'Comparing', 'Second update']);
+  assert.equal(render(content)[4].props.children[0].props.trailingCursor, true);
+  assert.equal(render(content.slice(0, 3))[0].props.children[0].props.trailingCursor, false);
+  assert.equal(render(content.slice(0, 4))[0].props.children[0].props.trailingCursor, false);
+  // The same input on the canonical path keeps the original history layout.
+  card.props = { ...card.props, isHistoryLog: true };
+  assert.deepEqual(kinds(render(content)), ['Checking\n\nComparing', 'First update', 'Second update', 'cmd']);
+  card.props = { role: 'assistant' };
+  assert.deepEqual(kinds(render(content)), ['Checking\n\nComparing', 'First update', 'Second update', 'cmd']);
+});
+
+test('a long live turn keeps recent updates and running commands, and can reveal the whole ordered turn', t => {
+  const f = fixture(t);
+  const { ChatMessage } = require(output);
+  const shell = id => ({ type: 'tool_use', name: 'shell_command', id, input: { command: 'echo ' + id } });
+  const content = [shell('parallel'), ...Array.from({ length: 35 }, (_, i) => [
+    { type: 'text', text: 'Update ' + i }, { type: 'thinking', thinking: 'Check ' + i }, shell('step' + i),
+  ]).flat()];
+  const progress = { timestamp: 'time', requestId: 'turn-1', content,
+    toolProgress: content.filter(b => b.id).map(b => ({ id: b.id, output: 'out ' + b.id,
+      status: b.id === 'parallel' ? 'in_progress' : b.id === 'step2' ? 'failed' : 'completed' })) };
+  const view = new f.ChatView({ cliMode: true, sdkMode: true, requests: [], mainAgentSessions: [], streamingLatest: progress });
+  const overlay = () => {
+    const tree = view.render();
+    return descendants(view._virtuosoFooter || tree, node => node.type === ChatMessage && node.props.toolStatusMap)[0];
+  };
+  const first = overlay();
+  const message = new ChatMessage(first.props);
+  message.setState = update => Object.assign(message.state, update(message.state));
+  const render = () => message.renderAssistantContent(message.props.content, message.props.toolResultMap);
+  const notes = nodes => nodes.filter(n => n.props.className === 'chat-boxer').map(n => n.props.children[0].props.text);
+  const folded = render();
+  assert.deepEqual(notes(folded), ['Update 33', 'Update 34']);
+  assert.ok(folded.length <= 8);
+  assert.ok(folded.some(n => n.key === 'stag-parallel'));
+  assert.equal(folded.at(-1).key, 'stag-step34');
+  const toggle = folded[0];
+  assert.equal(toggle.props['aria-expanded'], false);
+  assert.equal(descendants(toggle, n => n.props['data-status'] === 'failed').length, 1);
+  toggle.props.onClick();
+  const open = render();
+  assert.equal(open[0].props['aria-expanded'], true);
+  assert.equal(open.length, content.length + 1);
+  assert.equal(open[10].key, 'stag-step2');
+  assert.equal(notes(open).length, 35);
+  view.props = { ...view.props, streamingLatest: { ...progress, content: [...content, { type: 'text', text: 'Done' }] } };
+  const next = overlay();
+  assert.equal(next.key, first.key);
+  message.props = next.props;
+  assert.equal(notes(render()).length, 36, 'new frames do not close a manually opened turn');
+  render()[0].props.onClick();
+  assert.deepEqual(notes(render()), ['Update 34', 'Done']);
+  view.props = { ...view.props, streamingLatest: { ...progress, requestId: 'turn-2' } };
+  assert.notEqual(overlay().key, first.key, 'a new request must not inherit open details');
+});
+
+test('live shell folds keep parallel activity and failures visible', t => {
+  fixture(t);
+  const { ChatMessage } = require(output);
+  const commands = Array.from({ length: 8 }, (_, i) => ({
+    type: 'tool_use', id: 'c' + i, name: 'shell_command', input: { command: 'check ' + i },
+  }));
+  const toolStatusMap = Object.fromEntries(commands.map(({ id }) =>
+    [id, id === 'c0' ? 'in_progress' : id === 'c1' ? 'failed' : 'completed']));
+  const card = new ChatMessage({ role: 'assistant', showTrailingCursor: true, toolStatusMap });
+  const nodes = card.renderAssistantContent(commands);
+  assert.deepEqual(nodes.map(node => node.key), ['stag-c0', 'stag-c1', 'shell-fold-c2']);
+  assert.equal(nodes.at(-1).props.children[1].key, 'stag-c7');
+});
+
+test('live turn disclosure opens nested shell runs and preserves their own results and independent fold state', t => {
+  fixture(t);
+  const { ChatMessage } = require(output);
+  const commands = Array.from({ length: 7 }, (_, i) => ({
+    type: 'tool_use', id: 't' + i, name: 'shell_command', input: { command: 'echo ' + i },
+  }));
+  const toolStatusMap = Object.fromEntries(commands.map(({ id }) => [id, 'completed']));
+  const results = Object.fromEntries(commands.map(({ id }) => [id, { toolName: 'shell_command', resultText: id }]));
+  const card = new ChatMessage({ role: 'assistant', showTrailingCursor: true, showFullToolContent: true, toolStatusMap });
+  card.setState = update => Object.assign(card.state, update(card.state));
+  const content = [...Array.from({ length: 50 }, (_, i) => ({ type: 'thinking', thinking: 'Review ' + i })), ...commands];
+  const render = () => card.renderAssistantContent(content, results);
+  const outputs = nodes => nodes.filter(n => n.key.startsWith('tr-')).map(n => n.props.children.props.resultText);
+  const folded = render();
+  assert.equal(folded.length, 6, 'header, three summaries, one command and one output');
+  assert.deepEqual(outputs(folded), ['t6']);
+  folded[0].props.onClick();
+  const opened = render();
+  assert.equal(opened.length, 1 + 50 + commands.length * 2);
+  assert.deepEqual(outputs(opened), Object.keys(results));
+  opened[0].props.onClick();
+  assert.deepEqual(outputs(render()), ['t6']);
+  render().find(n => n.key === 'shell-fold-t0').props.children[0].props.onClick();
+  assert.deepEqual(outputs(render()), Object.keys(results));
+  assert.equal(render()[0].props['aria-expanded'], false);
 });
 
 test('shell folding starts at four and keeps the toggle beside only the latest command', t => {

@@ -375,6 +375,74 @@
 }
 .liveToolStatus[data-status="completed"] { color: var(--color-success, #52c41a); }
 .liveToolStatus[data-status="failed"] { color: var(--color-error, #ff4d4f); }
+
+.contentCol[data-live-turn] .simplifiedToolTag,
+.contentCol[data-live-turn] .simplifiedToolSummary,
+.contentCol[data-live-turn] .thinkingLabel {
+  color: var(--text-tertiary);
+}
+.contentCol[data-live-turn] .simplifiedToolTag:hover .simplifiedToolSummary {
+  color: var(--text-primary);
+}
+.liveToolStatus[data-status="in_progress"] { color: var(--color-primary-pale); }
+
+.liveTurnToggle {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 8px;
+  margin-bottom: 4px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--bg-container);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.liveTurnToggle::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-block-end: 1.5px solid currentColor;
+  border-inline-end: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+}
+.liveTurnToggle[aria-expanded="true"]::before { transform: rotate(45deg); }
+.liveTurnToggle[aria-expanded="true"] { box-shadow: 0 1px 0 var(--border-secondary); }
+.liveTurnToggle:hover, .liveTurnToggle:focus-visible {
+  background: var(--bg-code-hover);
+  color: var(--text-primary);
+}
+.liveTurnToggle [data-status="failed"] {
+  margin-inline-start: auto;
+  padding: 0 7px;
+  border-radius: 10px;
+  color: var(--color-error);
+  background: var(--color-error-bg-light);
+}
+.liveTurnToggle ~ :global(.chat-boxer) {
+  background: none;
+  border: none;
+  border-inline-start: 2px solid var(--border-light);
+  border-radius: 0;
+  margin-block: 10px 4px;
+  padding: 0 8px;
+}
+.liveTurnToggle + :global(.chat-boxer) { margin-top: 4px; }
+.liveTurnToggle ~ :global(.chat-boxer):last-child { border-color: var(--color-primary-pale); }
+@media (pointer: coarse) {
+  .liveTurnToggle { min-height: 44px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .liveToolStatus :global(.anticon-spin) { animation: none; }
 }

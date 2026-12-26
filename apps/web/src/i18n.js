@@ -8534,6 +8534,26 @@ const i18nData = {
     "tr": "Yanıt verileri yakalanamadı",
     "uk": "Дані відповіді не захоплені"
   },
+  "ui.liveTurnSteps": {
+    "zh": "本轮过程 · {count} 步",
+    "en": "Turn activity · {count} steps",
+    "zh-TW": "本輪過程 · {count} 步",
+    "ko": "이번 턴 · {count}단계",
+    "ja": "このターンの進捗 · {count} ステップ",
+    "de": "Aktueller Durchlauf · {count} Schritte",
+    "es": "Actividad del turno · {count} pasos",
+    "fr": "Tour en cours · {count} étapes",
+    "it": "Turno corrente · {count} passaggi",
+    "da": "Aktuel runde · {count} trin",
+    "pl": "Bieżąca tura · {count} kroków",
+    "ru": "Текущий ход · {count} шагов",
+    "ar": "نشاط الجولة · {count} خطوة",
+    "no": "Gjeldende runde · {count} trinn",
+    "pt-BR": "Atividade do turno · {count} etapas",
+    "th": "กิจกรรมในรอบนี้ · {count} ขั้นตอน",
+    "tr": "Geçerli tur · {count} adım",
+    "uk": "Поточний хід · {count} кроків"
+  },
   "ui.expand": {
     "zh": "▶ 展开",
     "en": "▶ Expand",

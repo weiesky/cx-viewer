@@ -1205,7 +1205,8 @@ class ChatView extends React.Component {
     }
     // 同样：Live streaming overlay 变化时也要重新吸底（丝滑缓动，避免每个 chunk 画面硬跳）。
     // pin 锁在更早会话时（sessionUpperBoundTs != null），streaming 来自未展示的更新会话，不应抢滚动。
-    if (prevProps.streamingLatest !== this.props.streamingLatest && this.state.stickyBottom && this.props.sessionUpperBoundTs == null) {
+    if (prevProps.streamingLatest !== this.props.streamingLatest && this.state.stickyBottom
+        && !this.props.isLocalLog && this.props.sessionUpperBoundTs == null) {
       const el = useVirtuoso ? this._virtuosoScrollerEl : this.containerRef.current;
       if (el) this._stickyController.startSmoothFollow(el);
     }
@@ -4970,7 +4971,8 @@ class ChatView extends React.Component {
     // 而中断落地前的残余 SSE chunk 仍在 overlay 里继续吐字（自相矛盾）。
     // pin 锁在更早会话时（sessionUpperBoundTs != null），streaming 来自未展示的更新会话，
     // 不应把它的实时浮层叠在 pin 会话底部（会显示用户根本没看的会话内容）。
-    if (this.props.streamingLatest && !_assistantFilteredOut && !this.state.stopOptimistic && this.props.sessionUpperBoundTs == null) {
+    if (this.props.streamingLatest && !_assistantFilteredOut && !this.state.stopOptimistic
+        && !this.props.isLocalLog && this.props.sessionUpperBoundTs == null) {
       const sl = this.props.streamingLatest;
       const shellProgress = new Map((Array.isArray(sl.toolProgress) ? sl.toolProgress : [])
         .filter(step => step && typeof step.id === 'string' && ['in_progress', 'completed', 'failed'].includes(step.status))
@@ -4987,15 +4989,11 @@ class ChatView extends React.Component {
         }
       }
       const liveBlocks = (sl.content || []).filter(b =>
-        b.type === 'text' || b.type === 'thinking'
+        (b.type === 'text' && typeof b.text === 'string' && b.text.trim())
+        || (b.type === 'thinking' && typeof b.thinking === 'string' && b.thinking.trim())
         || (b.type === 'tool_use' && b.name === 'shell_command' && shellProgress.has(b.id) && !projectedTools.has(b.id))
       );
-      const hasVisibleContent = liveBlocks.some(b => {
-        if (b.type === 'text') return typeof b.text === 'string' && b.text.trim().length > 0;
-        if (b.type === 'thinking') return typeof b.thinking === 'string' && b.thinking.trim().length > 0;
-        return b.type === 'tool_use';
-      });
-      if (hasVisibleContent) {
+      if (liveBlocks.length) {
         // SDK stream-progress carries the active model explicitly. Prefer it
         // so a session/model transition cannot flash the previous session's
         // avatar; older producers fall back only to the displayed session.
@@ -5012,7 +5010,7 @@ class ChatView extends React.Component {
         }
         streamingLiveItem = (
           <ChatMessage
-            key="streaming-live-msg"
+            key={`streaming-live-msg-${sl.requestId || sl.timestamp}`}
             role="assistant"
             content={liveBlocks}
             timestamp={sl.timestamp}
@@ -5021,6 +5019,7 @@ class ChatView extends React.Component {
             expandThinking={this.props.expandThinking}
             showFullToolContent={this.props.showFullToolContent} minimalChat={this.props.minimalChat}
             showTrailingCursor={true}
+            onInspectProgress={() => this._stickyController.beginNavigation()}
             toolResultMap={liveResults}
             toolStatusMap={liveStatuses}
             isHistoryLog={this._getIsHistoryLog()}
