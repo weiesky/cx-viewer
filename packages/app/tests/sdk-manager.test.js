@@ -53,6 +53,7 @@ const events = [
   { type: 'turn.completed', usage: { input_tokens: 11, output_tokens: 7, reasoning_output_tokens: 2 } },
 ];
 for (const event of events) {
+  if (input.includes('tool only') && event.item?.type === 'agent_message') continue;
   process.stdout.write(JSON.stringify(event) + '\\n');
 }
 `, 'utf8');
@@ -121,6 +122,52 @@ test('sdk-manager consumes Codex SDK events and emits viewer entries', async () 
     else process.env.CODEX_HOME = previousCodexHome;
     rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test('completed SDK turns isolate nested history in both directions and append only nonempty replies', async t => {
+  const tmp = mkdtempSync(join(tmpdir(), 'cxv-sdk-snapshots-'));
+  const previous = process.env.CODEX_HOME;
+  t.after(async () => {
+    await stopSession();
+    if (previous === undefined) delete process.env.CODEX_HOME;
+    else process.env.CODEX_HOME = previous;
+    rmSync(tmp, { recursive: true, force: true });
+  });
+  process.env.CODEX_HOME = tmp;
+  const turns = [];
+  initSdkSession(tmp, 'sdk-test-project', {
+    codexPath: createFakeCodexScript(tmp),
+    onEntry(entry) {
+      if (!entry.mainAgent) return;
+      turns.push(entry);
+      if (turns.length === 1) entry.body.input[1].content[1].input.command = 'edited in callback';
+    },
+  });
+
+  await sendUserMessage('hello sdk first');
+  const first = turns[0];
+  assert.equal(first.body.input.length, 3);
+  assert.deepEqual(first.response.body.content, [{ type: 'text', text: 'hello from fake codex' }]);
+  const delivered = structuredClone(first);
+
+  await sendUserMessage('hello sdk tool only');
+  const second = turns[1];
+  assert.equal(second.body.input.length, 7);
+  assert.equal(second.body.input[1].content[1].input.command, 'pwd');
+  assert.deepEqual(second.body.input[3], {
+    role: 'assistant', content: first.response.body.content, _sdkTimestamp: first.timestamp,
+  });
+  assert.deepEqual(second.response.body.content, []);
+  second.body.input[2].content[0].content = 'edited later';
+  assert.deepEqual(first, delivered);
+
+  await sendUserMessage('hello sdk third');
+  assert.equal(turns.length, 3);
+  const input = turns[2].body.input;
+  assert.equal(input.length, 10);
+  assert.equal(input[7].content, 'hello sdk third');
+  assert.deepEqual(input[2], delivered.body.input[2]);
+  assert.deepEqual(first, delivered);
 });
 
 test('interrupt during proxy startup cancels the prompt and parks accepted queue before a Codex child can run', async () => {

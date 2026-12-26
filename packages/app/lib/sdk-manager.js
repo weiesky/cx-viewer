@@ -1281,7 +1281,6 @@ function createSdkSession(instanceKey, queueStore = null) {
   function _emitCompletedEntry(usage, contextWindow) {
     if (_finalEntryEmittedThisTurn) return;
     const finalContent = _stripInternalFields(_pendingAssistantContent);
-    const messagesSnapshot = cloneJson(_accumulatedMessages);
 
     const assistantMsg = {
       message: {
@@ -1296,7 +1295,8 @@ function createSdkSession(instanceKey, queueStore = null) {
       },
     };
 
-    const entry = sdkToJSONLEntry(assistantMsg, messagesSnapshot, _model, _projectName, {
+    // The adapter snapshots body.input synchronously, before the callback and final reply append.
+    const entry = sdkToJSONLEntry(assistantMsg, _accumulatedMessages, _model, _projectName, {
       timestamp: _turnTimestamp,
       requestId: _streamingRequestId,
       threadId: _sessionId || _transport?.threadId || null,
