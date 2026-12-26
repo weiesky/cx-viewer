@@ -1,0 +1,76 @@
+packages/app/tests/log-v2-transport.test.js
+  s_1f125d15f4c8ae::t_e55b3faf1e8b44 291-292,294-296,299-302,305,307-309,313-316,319-322,344-355,358-378,412
+  s_1f125d15f4c8ae::t_6c87f20aba1983 16,379-381,383,385-386,389-404,406,408,411
+  s_1f125d15f4c8ae::t_441acb3beff6a0 293,297-298,356-357
+  s_1f125d15f4c8ae::t_18d0381a73b243 303-304,306,310-312,317-318,323-343,382,384,387-388,405,407,409-410
+  s_1f125d15f4c8ae::t_78f7d111db48b3 255-256,274
+  s_1f125d15f4c8ae::t_5f94be52915e79 413
+scripts/repro-log-append-race.mjs
+  s_1f125d15f4c8ae::t_0d87dd4fce0b2c 1-71
+packages/app/lib/log-v2/timeline-read.js
+  s_1f125d15f4c8ae::t_473bc3f34e1182 4-5,19,180,185,187-191,196
+  s_1f125d15f4c8ae::t_f93f5f4f7d4412 214-216,220-227,241,317,320
+  s_1f125d15f4c8ae::t_2ee1a8a9d987a7 8
+  s_1f125d15f4c8ae::t_a834af65f8cc3c 2,181-183,200-201,206,238,252-285,301,304,306-307,321
+  s_1f125d15f4c8ae::t_dc4cd9645fe6c9 17-18,202,204,208-209,236-237,289-290,292,294-300,302-303,305,312-315,318-319,328-329,333
+  s_1f125d15f4c8ae::t_5d5ee2aa92137c 16,205
+  s_1f125d15f4c8ae::t_bd8e69e1b12e8c 173-174,192-195,197-199,203,207,210-213,219,231-232,235,239-240,286-288,291,293,308-311,316,322-327,330-332,334-338,345-346,355
+  s_1f125d15f4c8ae::t_1226fd453f7bed 88-90,94-98,101
+docs/refactor/cx-viewer-log-optimization.zh.md
+  s_1f125d15f4c8ae::t_c2e84cf7a9d425 288-297,300-311
+  s_1f125d15f4c8ae::t_36f9043d2f10c9 5,312,314,320,334,336,340,472
+  s_1f125d15f4c8ae::t_9f252050548932 6,313,315-319,321-331,333,335,337-339,341-342
+  s_1f125d15f4c8ae::t_e3d5c48ad58846 298-299
+  s_1f125d15f4c8ae::t_58a15dc2bc2274 332
+  s_1f125d15f4c8ae::t_32de784579b4db 343
+.changeset/log-external-append.md
+  s_1f125d15f4c8ae::t_441acb3beff6a0 1-5
+packages/app/lib/log-v2/materializer.js
+  s_1f125d15f4c8ae::t_f93f5f4f7d4412 483,525-526,535,561
+  s_1f125d15f4c8ae::t_c084683130fab7 403,481-482,499-504,511,529
+  s_1f125d15f4c8ae::t_e53f7b5b6a6899 402,451
+  s_1f125d15f4c8ae::t_2ee1a8a9d987a7 1-6,11,14,404
+packages/app/lib/log-v2/archive-scanner.js
+  s_1f125d15f4c8ae::t_2ee1a8a9d987a7 2-3,5-7,18-106
+  s_1f125d15f4c8ae::t_88fda0e896b9d6 107
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "25404dc1128ab5f2f7280f0be97ec6bafaeed86a",
+  "prompts": {},
+  "sessions": {
+    "s_1f125d15f4c8ae": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b0b1-206d-7c52-bef1-3e192a78c086",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_0d87dd4fce0b2c": 15,
+    "t_1226fd453f7bed": 16,
+    "t_18d0381a73b243": 16,
+    "t_2ee1a8a9d987a7": 16,
+    "t_36f9043d2f10c9": 16,
+    "t_441acb3beff6a0": 16,
+    "t_473bc3f34e1182": 16,
+    "t_58a15dc2bc2274": 15,
+    "t_5d5ee2aa92137c": 16,
+    "t_6c87f20aba1983": 16,
+    "t_78f7d111db48b3": 16,
+    "t_9f252050548932": 15,
+    "t_a834af65f8cc3c": 16,
+    "t_bd8e69e1b12e8c": 16,
+    "t_c084683130fab7": 16,
+    "t_c2e84cf7a9d425": 16,
+    "t_d1931d61e7f623": 16,
+    "t_dc4cd9645fe6c9": 16,
+    "t_e3d5c48ad58846": 16,
+    "t_e53f7b5b6a6899": 16,
+    "t_e55b3faf1e8b44": 16,
+    "t_f93f5f4f7d4412": 16
+  }
+}
