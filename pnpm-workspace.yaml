@@ -14,6 +14,8 @@ onlyBuiltDependencies:
 # Carry the frozen baseline's fast-uri security pin into every build unit.
 overrides:
   fast-uri: 4.1.2
+  # Keep the Windows build and coverage tools on a patched cross-spawn 7.x.
+  'cross-spawn@>=7.0.0 <7.1.1': ^7.1.2
 
 # Frozen upstream fix: certificate export and temporary keychain passwords differ.
 patchedDependencies:
