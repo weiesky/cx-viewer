@@ -19,6 +19,7 @@ import {
   writeSync,
 } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
+import { StringDecoder } from 'node:string_decoder';
 import { recordAppend } from './timeline-version.js';
 
 const JSONL_SCAN_CHUNK_BYTES = 1024 * 1024;
@@ -226,18 +227,64 @@ export function sha256(value) {
   return crypto.createHash('sha256').update(value).digest('hex');
 }
 
-export function atomicWriteJsonSync(filePath, value, { durable = true } = {}) {
+// Large stats caches contain many prompt strings. Use the same validation,
+// property order and escaping as stableJsonStringify without joining all of
+// them into one string (and then a second, UTF-8 buffer) before writing.
+function writeJsonChunksSync(fd, value) {
+  let buffer = '';
+  function emit(text) {
+    buffer += text;
+    if (buffer.length >= 64 * 1024) {
+      writeFileSync(fd, buffer);
+      buffer = '';
+    }
+  }
+  function visit(item) {
+    if (Array.isArray(item)) {
+      emit('[');
+      for (let i = 0; i < item.length; i++) {
+        if (i) emit(',');
+        visit(item[i] ?? null);
+      }
+      emit(']');
+    } else if (item && typeof item === 'object') {
+      emit('{');
+      let first = true;
+      for (const key of Object.keys(item)) {
+        if (!first) emit(',');
+        first = false;
+        emit(JSON.stringify(key) + ':');
+        visit(item[key]);
+      }
+      emit('}');
+    } else {
+      emit(JSON.stringify(item));
+    }
+  }
+  visit(canonicalize(value, new Set()));
+  writeFileSync(fd, buffer + '\n');
+}
+
+export function atomicWriteJsonSync(filePath, value, { durable = true, chunked = false, publish = null } = {}) {
   mkdirSync(dirname(filePath), { recursive: true });
   const tmp = `${filePath}.tmp-${process.pid}-${crypto.randomBytes(6).toString('hex')}`;
-  const data = `${stableJsonStringify(value)}\n`;
+  const data = chunked ? null : `${stableJsonStringify(value)}\n`;
   try {
-    writeFileSync(tmp, data, { mode: 0o600, flag: 'wx' });
+    if (chunked) {
+      const fd = openSync(tmp, 'wx', 0o600);
+      try { writeJsonChunksSync(fd, value); } finally { closeSync(fd); }
+    } else {
+      writeFileSync(tmp, data, { mode: 0o600, flag: 'wx' });
+    }
     if (durable) {
       const fd = openSync(tmp, 'r');
       try { fsyncSync(fd); } finally { closeSync(fd); }
     }
-    renameSync(tmp, filePath);
-    if (durable) fsyncDirectorySync(dirname(filePath));
+    const commit = () => {
+      renameSync(tmp, filePath);
+      if (durable) fsyncDirectorySync(dirname(filePath));
+    };
+    return publish ? publish(commit) : commit();
   } finally {
     if (existsSync(tmp)) {
       try { unlinkSync(tmp); } catch {}
@@ -403,7 +450,7 @@ export function repairJsonlTailSync(filePath) {
   return { ...result, repaired: result.validBytes < result.fileSize };
 }
 
-export function readJsonReferenceSync(filePath, ref, { rootDir = null } = {}) {
+export function readJsonReferenceSync(filePath, ref, { rootDir = null, onVerified = null } = {}) {
   if (!Number.isSafeInteger(ref?.offset) || ref.offset < 0
       || !Number.isSafeInteger(ref?.length) || ref.length <= 0
       || !/^sha256:[a-f0-9]{64}$/.test(ref?.checksum || '')) {
@@ -423,6 +470,7 @@ export function readJsonReferenceSync(filePath, ref, { rootDir = null } = {}) {
     if (bytesRead !== buffer.length) throw new Error('truncated JSONL reference');
     if (`sha256:${sha256(buffer)}` !== ref.checksum) throw new Error('JSONL reference checksum mismatch');
     if (buffer[buffer.length - 1] !== 0x0a) throw new Error('JSONL reference is not newline terminated');
+    onVerified?.(filePath, ref.offset, buffer);
     return JSON.parse(buffer.subarray(0, buffer.length - 1).toString('utf8'));
   } finally {
     closeSync(fd);
@@ -433,7 +481,7 @@ export function writeContentObjectSync(sessionDir, value, { durable = true, onCr
   if (onCreate != null && typeof onCreate !== 'function') throw new TypeError('onCreate must be a function');
   const json = stableJsonStringify(value);
   const hash = sha256(json);
-  const relativePath = `objects/${hash.slice(0, 2)}/${hash.slice(2, 4)}/${hash}.json`;
+  const relativePath = objectPath(hash);
   const filePath = join(sessionDir, relativePath);
   if (!existsSync(filePath)) {
     atomicWriteJsonSync(filePath, value, { durable });
@@ -442,26 +490,83 @@ export function writeContentObjectSync(sessionDir, value, { durable = true, onCr
   return Object.freeze({ algorithm: 'sha256', hash, bytes: Buffer.byteLength(json), path: relativePath });
 }
 
-export function readContentObjectSync(sessionDir, ref) {
-  if (ref?.algorithm !== 'sha256' || !/^[a-f0-9]{64}$/.test(ref?.hash || '')) {
-    throw new TypeError('invalid content object reference');
-  }
-  const expected = `objects/${ref.hash.slice(0, 2)}/${ref.hash.slice(2, 4)}/${ref.hash}.json`;
+function objectPath(hash) {
+  if (typeof hash !== 'string' || !/^[a-f0-9]{64}$/.test(hash)) throw new TypeError('invalid content object reference');
+  return `objects/${hash.slice(0, 2)}/${hash.slice(2, 4)}/${hash}.json`;
+}
+
+function verifiedObjectJson(sessionDir, ref) {
+  if (ref?.algorithm !== 'sha256') throw new TypeError('invalid content object reference');
+  const expected = objectPath(ref.hash);
   if (ref.path !== expected) throw new TypeError('content object path does not match its hash');
   const raw = readRegularFileSync(join(sessionDir, expected), 'utf8', sessionDir).trimEnd();
   if (sha256(raw) !== ref.hash) throw new Error('content object checksum mismatch');
-  return JSON.parse(raw);
+  return raw;
+}
+
+export function readContentObjectSync(sessionDir, ref) {
+  return JSON.parse(verifiedObjectJson(sessionDir, ref));
+}
+
+// Legacy imports may contain CRLF or arbitrary trailing whitespace. Match
+// readFileSync(fd, 'utf8').trimEnd() even when a character or the whitespace
+// spans chunks. Save the hash just before a possible trailing run.
+function trimmedObjectHash(fd, size, buffer) {
+  const decoder = new StringDecoder('utf8');
+  const digest = crypto.createHash('sha256');
+  let trimmed;
+  for (let offset = 0; offset < size;) {
+    const n = readSync(fd, buffer, 0, Math.min(buffer.length, size - offset), offset);
+    if (!n) throw new Error('truncated content object');
+    offset += n;
+    const text = decoder.write(buffer.subarray(0, n)) + (offset === size ? decoder.end() : '');
+    const body = text.trimEnd();
+    if (body.length) trimmed = null;
+    if (body.length < text.length && !trimmed) trimmed = digest.copy().update(body);
+    digest.update(text);
+  }
+  return (trimmed ?? digest).digest('hex');
+}
+
+// A single scratch buffer per batch. The long-lived stats worker must not
+// hold on to fragments of conversations or images between updates.
+export function verifyContentHashesSync(sessionDir, hashes) {
+  const buffer = Buffer.allocUnsafe(128 * 1024);
+  try {
+    for (const hash of hashes) verifyContentHashSync(sessionDir, hash, buffer);
+  } finally {
+    buffer.fill(0);
+  }
+}
+
+// Previously parsed objects normally contain canonical UTF-8 plus a single
+// newline. Hash those bytes directly without allocating the entire string.
+function verifyContentHashSync(sessionDir, hash, buffer) {
+  const path = objectPath(hash);
+  const fd = openRegularFileNoFollow(join(sessionDir, path), sessionDir);
+  try {
+    const size = fstatSync(fd).size;
+    const digest = crypto.createHash('sha256');
+    let offset = 0;
+    while (offset < size) {
+      const n = readSync(fd, buffer, 0, Math.min(buffer.length, size - offset), offset);
+      if (!n) throw new Error('truncated content object');
+      offset += n;
+      const end = offset === size && buffer[n - 1] === 10 ? n - 1 : n;
+      digest.update(buffer.subarray(0, end));
+    }
+    if (digest.digest('hex') !== hash && trimmedObjectHash(fd, size, buffer) !== hash) {
+      throw new Error('content object checksum mismatch');
+    }
+    if (fstatSync(fd).size !== size) throw new Error('content object changed during verification');
+  } finally {
+    closeSync(fd);
+  }
 }
 
 /** Returns verified canonical JSON without constructing the stored value. */
 export function readContentObjectRawSync(sessionDir, ref) {
-  if (ref?.algorithm !== 'sha256' || !/^[a-f0-9]{64}$/.test(ref?.hash || '')) {
-    throw new TypeError('invalid content object reference');
-  }
-  const expected = `objects/${ref.hash.slice(0, 2)}/${ref.hash.slice(2, 4)}/${ref.hash}.json`;
-  if (ref.path !== expected) throw new TypeError('content object path does not match its hash');
-  const raw = readRegularFileSync(join(sessionDir, expected), 'utf8', sessionDir).trimEnd();
-  if (sha256(raw) !== ref.hash) throw new Error('content object checksum mismatch');
+  const raw = verifiedObjectJson(sessionDir, ref);
   const bytes = Buffer.byteLength(raw);
   if (Number.isSafeInteger(ref.bytes) && ref.bytes !== bytes) throw new Error('content object byte count mismatch');
   return Object.freeze({ raw, bytes });

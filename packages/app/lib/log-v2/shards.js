@@ -4,7 +4,7 @@
 import { closeSync, existsSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { atomicWriteJsonSync, fsyncDirectorySync, readJsonReferenceSync, scanJsonlSync, sha256 } from './storage.js';
+import { atomicWriteJsonSync, fsyncDirectorySync, readJsonReferenceSync, scanJsonlRangeSync, scanJsonlSync, sha256 } from './storage.js';
 import { restoreWireArchiveState } from "@cxv/core/log-v2/reducer";
 import { SHARDED_SESSION_FORMAT_VERSION } from './schema.js';
 
@@ -90,13 +90,19 @@ export function restoreShardBaseline(sessionDir, part, layout) {
 }
 
 /** Whole-history consumers (export/inspection/summary repair), never cold UI. */
-export function scanSessionTimelineSync(sessionDir, onRecord = () => {}) {
+export function scanSessionTimelineSync(sessionDir, onRecord = () => {}, startOffset = null) {
   const layout = readShardLayout(sessionDir);
+  // Only a verified prefix of the current layout can resume in the active part.
+  if (startOffset !== null) {
+    const path = timelinePartPath(sessionDir, layout.activePart);
+    return scanJsonlRangeSync(path, { startOffset }, record => onRecord(record, path));
+  }
   let records = 0;
   for (let part = 0; part <= layout.activePart; part++) {
     let lastSeq = 0;
-    const scan = scanJsonlSync(safePath(timelinePartDir(sessionDir, part), 'timeline.jsonl'), record => {
-      onRecord(record); lastSeq = record.value.seq;
+    const path = safePath(timelinePartDir(sessionDir, part), 'timeline.jsonl');
+    const scan = scanJsonlSync(path, record => {
+      onRecord(record, path); lastSeq = record.value.seq;
     });
     records += scan.records;
     if (part < layout.activePart && scan.error) fail(`Invalid frozen V2 shard: ${scan.error.cause.message}`);

@@ -43,7 +43,7 @@ function tailHash(source, bytes) {
   return sha256(buffer);
 }
 
-function prefixHash(source, length) {
+export function prefixHash(source, length) {
   const hash = createHash('sha256');
   if (length) {
     const buffer = Buffer.allocUnsafe(Math.min(CHUNK, length));

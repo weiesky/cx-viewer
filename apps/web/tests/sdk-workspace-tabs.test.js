@@ -3534,6 +3534,37 @@ test('assistant render paths omit zero-segment text while preserving real text a
   }
 });
 
+test('project stats keep only displayed totals and discard late responses after closing and reopening', async t => {
+  fixture(t);
+  const { AppHeader } = require(output);
+  const header = new AppHeader({ preferences: {} }, { preferences: {} });
+  header.setState = patch => Object.assign(header.state, patch);
+  let finish, signal;
+  globalThis.fetch = (_, options) => new Promise(resolve => { finish = resolve; signal = options.signal; });
+  const pending = header.openProjectStats();
+  header.closeProjectStats();
+  assert.equal(signal.aborted, true);
+  const summary = { requestCount: 4, input_tokens: 15 };
+  const updatedAt = '2026-12-26T12:00:00.000Z';
+  globalThis.fetch = async () => ({ ok: true, json: async () => ({
+    summary, updatedAt, files: {
+      a: { preview: ['long prompt'], models: { B: { count: 1 }, A: { count: 1, input_tokens: 5, cache_read_tokens: 3 } } },
+      b: { preview: ['second prompt'], models: { A: { count: 2, input_tokens: 10, output_tokens: 1, cache_write_tokens: 4 } } },
+    },
+  }) });
+  await header.openProjectStats();
+  finish({ ok: true, json: async () => ({ summary: { requestCount: 99 } }) });
+  await pending;
+  assert.deepEqual(header.state.projectStats, { summary, updatedAt, modelTokenEntries: [
+    ['A', { count: 3, input: 15, output: 1, cacheRead: 3, cacheWrite: 4 }],
+    ['B', { count: 1, input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }],
+  ] });
+  assert.ok(header.renderProjectStatsContent());
+  header.closeProjectStats();
+  assert.equal(header.state.projectStats, null);
+  assert.equal(header.state.projectStatsVisible, false);
+});
+
 test('menu pins hydrate and migrate from a server-confirmed base, persist serially and follow external preferences', async t => {
   const f = fixture(t), { AppHeader } = require(output);
   const make = (preferences = {}) => {

@@ -1696,7 +1696,9 @@ function startStatsWorker() {
       if (statsWorker === worker) statsWorker = null;
     });
     worker.on('exit', (code) => {
-      if (code !== 0) {
+      // stopViewer deliberately terminates the worker. An error event also
+      // reports its own cause and clears the reference before exit.
+      if (code !== 0 && statsWorker === worker) {
         console.error('[CX Viewer] Stats worker exited with code', code);
       }
       if (statsWorker === worker) statsWorker = null;

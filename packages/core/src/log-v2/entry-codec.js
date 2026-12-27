@@ -104,15 +104,20 @@ export function deriveTurnId(entry) {
     ?? null;
 }
 
-export function applyInputOperations(previous, record) {
-  if (!Array.isArray(previous)) throw new TypeError('previous input sequence must be an array');
-  if (!Number.isSafeInteger(record?.retain) || record.retain < 0 || record.retain > previous.length) {
+export function inputLengthAfterOperations(previousLength, record) {
+  if (!Number.isSafeInteger(record?.retain) || record.retain < 0 || record.retain > previousLength) {
     throw new TypeError('invalid input retain count');
   }
-  if (!Number.isSafeInteger(record.remove) || record.remove < 0 || record.retain + record.remove !== previous.length) {
+  if (!Number.isSafeInteger(record.remove) || record.remove < 0 || record.retain + record.remove !== previousLength) {
     throw new TypeError('invalid input remove count');
   }
   if (!Array.isArray(record.append)) throw new TypeError('input append must be an array');
+  return record.retain + record.append.length;
+}
+
+export function applyInputOperations(previous, record) {
+  if (!Array.isArray(previous)) throw new TypeError('previous input sequence must be an array');
+  inputLengthAfterOperations(previous.length, record);
   return [...previous.slice(0, record.retain), ...record.append];
 }
 
