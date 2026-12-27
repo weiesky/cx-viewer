@@ -57,7 +57,7 @@
     "terser": "^5.48.0",
     "turndown": "7.2.5",
     "turndown-plugin-gfm": "1.0.2",
-    "vite": "^6.3.5",
+    "vite": "^6.4.6",
     "@cxv/core": "0.0.0"
   }
 }
