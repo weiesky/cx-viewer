@@ -520,6 +520,8 @@
   "lib/search-worker.js",
   "lib/shutdown.js",
   "lib/skills-api.js",
+  "lib/stats-cache.js",
+  "lib/stats-verifier.js",
   "lib/stats-worker.js",
   "lib/system-prompt-render.js",
   "lib/target-files-fs.js",

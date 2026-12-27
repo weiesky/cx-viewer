@@ -4,11 +4,12 @@ import {
 } from './archive-scanner.js';
 export { isV2SessionFile, resolveV2SessionFile, scanMaterializedSessionArchive } from './archive-scanner.js';
 import { existsSync, lstatSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { Worker } from 'node:worker_threads';
 
 import { activeTimelinePath, readShardLayout, scanSessionTimelineSync } from './shards.js';
-import { confirmWorkerGrowth } from './timeline-read.js';
+import { confirmWorkerGrowth, SNAPSHOT_CHANGED } from './timeline-read.js';
 import { appendedThrough, confirmsAppend } from './timeline-version.js';
 import { setLatestMapValue } from "@cxv/core/log-entry-order";
 import { projectArchiveDirectoryName } from './identity.js';
@@ -292,10 +293,11 @@ export function dedupeMaterializedEntries(entries) {
   return [...dedup.values()];
 }
 
-function selectWinningTimelineRecords(sessionDir, { strict = true } = {}) {
+function selectWinningTimelineRecords(sessionDir, { strict = true, checkpoint = null, digest = null } = {}) {
   const winners = new Map();
-  let expectedSeq = 1;
-  const timeline = scanSessionTimelineSync(sessionDir, ({ value }) => {
+  let expectedSeq = checkpoint?.state?.nextSeq ?? 1;
+  const timeline = scanSessionTimelineSync(sessionDir, ({ value, raw }) => {
+    digest?.update(raw);
     const validation = validateTimelineRecord(value);
     if (!validation.ok) throw new Error(validation.errors.join('; '));
     if (value.seq !== expectedSeq) throw new Error(`timeline sequence gap at ${expectedSeq}`);
@@ -307,7 +309,7 @@ function selectWinningTimelineRecords(sessionDir, { strict = true } = {}) {
       timestamp: value.timestamp,
       entryKey: value.entryKey,
     }));
-  });
+  }, checkpoint?.startOffset);
   const incompleteTail = timeline.error?.cause?.message === 'incomplete JSONL tail';
   if (timeline.error && !incompleteTail && strict) {
     const error = new Error(`invalid V2 timeline at byte ${timeline.error.offset}: ${timeline.error.cause.message}`);
@@ -331,16 +333,31 @@ export function readV2LogEntries(logDir, file, { dedupe = true, strict = true } 
   return readV2SessionEntries(sessionDir, { dedupe, strict });
 }
 
+/** Replay all revisions, emitting only the last commit per entry key in timeline order. */
+export function scanWinningSessionEntries(sessionDir, onEntry, { strict = true, projectPart = null, checkpoint = null } = {}) {
+  const selected = checkpoint && createHash('sha256');
+  const replayed = checkpoint && createHash('sha256');
+  const { winners } = selectWinningTimelineRecords(sessionDir, { strict, checkpoint, digest: selected });
+  const selectedSeqs = new Set(winners.map((record) => record.seq));
+  const result = scanMaterializedSessionArchive(sessionDir, onEntry, {
+    strict, projectPart, checkpoint,
+    includeRecord: (record, raw) => {
+      replayed?.update(raw);
+      return selectedSeqs.has(record.seq);
+    },
+  });
+  // Never advance a cursor past a commit omitted by the winner-selection pass.
+  if (checkpoint && selected.digest('hex') !== replayed.digest('hex')) {
+    throw Object.assign(new Error('V2 timeline changed during stats replay'), { code: SNAPSHOT_CHANGED });
+  }
+  return result;
+}
+
 /** Reads the final user-visible entries from an already validated session directory. */
 export function readV2SessionEntries(sessionDir, { dedupe = true, strict = true } = {}) {
   if (dedupe) {
-    const selected = selectWinningTimelineRecords(sessionDir, { strict }).winners;
-    const selectedSeqs = new Set(selected.map((record) => record.seq));
     const entries = [];
-    scanMaterializedSessionArchive(sessionDir, (entry) => entries.push(entry), {
-      strict,
-      includeRecord: (record) => selectedSeqs.has(record.seq),
-    });
+    scanWinningSessionEntries(sessionDir, (entry) => entries.push(entry), { strict });
     return entries;
   }
   const materialized = materializeSessionArchive(sessionDir, { strict });

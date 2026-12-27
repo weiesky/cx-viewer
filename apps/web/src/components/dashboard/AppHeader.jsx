@@ -113,6 +113,29 @@ function initialPinnedKeys(context) {
   return [];
 }
 
+// Retain only what the panel renders. The full API response also carries
+// prompt previews for every file, which can dwarf the token counters.
+function projectStatsForDisplay(projectStats) {
+  const { summary, updatedAt } = projectStats;
+  // 从 files 中汇总每个模型的 token 详情
+  const modelTokens = Object.create(null);
+  if (projectStats.files) {
+    for (const fStats of Object.values(projectStats.files)) {
+      if (!fStats.models) continue;
+      for (const [model, data] of Object.entries(fStats.models)) {
+        if (!modelTokens[model]) modelTokens[model] = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, count: 0 };
+        modelTokens[model].input += data.input_tokens || 0;
+        modelTokens[model].output += data.output_tokens || 0;
+        modelTokens[model].cacheRead += data.cache_read_tokens || 0;
+        modelTokens[model].cacheWrite += data.cache_write_tokens || 0;
+        modelTokens[model].count += data.count || 0;
+      }
+    }
+  }
+  const modelTokenEntries = Object.entries(modelTokens).sort((a, b) => b[1].count - a[1].count);
+  return { summary, updatedAt, modelTokenEntries };
+}
+
 class AppHeader extends React.Component {
   static contextType = SettingsContext;
 
@@ -468,6 +491,7 @@ class AppHeader extends React.Component {
     if (authContextChanged) this.reloadAuthState();
 
     if (prevProps.projectName !== this.props.projectName) {
+      if (this.state.projectStatsVisible) this.openProjectStats();
       // seq++ 杀掉任何在途的 reloadFsSkills（即使下面不再重启新的 fetch，也要确保旧回包不会写脏数据）
       this._fsSkillsSeq++;
       this.setState({ _fsSkills: null });
@@ -850,6 +874,7 @@ class AppHeader extends React.Component {
   }
 
   componentWillUnmount() {
+    this._projectStatsRequest?.abort();
     this._narrowRail?.removeEventListener('change', this._onRailChange);
     if (this._headerActionDispose) { try { this._headerActionDispose(); } catch {} this._headerActionDispose = null; }
     document.removeEventListener('mousedown', this._onQrOutsidePointer);
@@ -1100,15 +1125,27 @@ class AppHeader extends React.Component {
     );
   }
 
-  openProjectStats = () => {
-    this.setState({ projectStatsVisible: true, projectStatsLoading: true });
-    fetch(apiUrl('/api/project-stats'))
-      .then(res => {
-        if (!res.ok) throw new Error('not found');
-        return res.json();
-      })
-      .then(data => this.setState({ projectStats: data, projectStatsLoading: false }))
-      .catch(() => this.setState({ projectStats: null, projectStatsLoading: false }));
+  openProjectStats = async () => {
+    this._projectStatsRequest?.abort();
+    const request = new AbortController();
+    this._projectStatsRequest = request;
+    this.setState({ projectStatsVisible: true, projectStatsLoading: true, projectStats: null });
+    try {
+      const res = await fetch(apiUrl('/api/project-stats'), { signal: request.signal });
+      const data = res.ok ? await res.json() : null;
+      if (!request.signal.aborted) {
+        this.setState({ projectStats: data ? projectStatsForDisplay(data) : null, projectStatsLoading: false });
+      }
+    } catch {
+      if (!request.signal.aborted) this.setState({ projectStats: null, projectStatsLoading: false });
+    } finally {
+      if (this._projectStatsRequest === request) this._projectStatsRequest = null;
+    }
+  };
+
+  closeProjectStats = () => {
+    this._projectStatsRequest?.abort();
+    this.setState({ projectStatsVisible: false, projectStatsLoading: false, projectStats: null });
   };
 
   // plugin / process / proxy 三个 modal 已抽到独立组件 (PluginModal/ProcessModal/ProxyModal)
@@ -1144,25 +1181,7 @@ class AppHeader extends React.Component {
       return <div className={styles.projectStatsEmpty}>{t('ui.projectStats.noData')}</div>;
     }
 
-    const { summary, models, updatedAt } = projectStats;
-    const modelEntries = models ? Object.entries(models).sort((a, b) => b[1] - a[1]) : [];
-
-    // 从 files 中汇总每个模型的 token 详情
-    const modelTokens = {};
-    if (projectStats.files) {
-      for (const fStats of Object.values(projectStats.files)) {
-        if (!fStats.models) continue;
-        for (const [model, data] of Object.entries(fStats.models)) {
-          if (!modelTokens[model]) modelTokens[model] = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, count: 0 };
-          modelTokens[model].input += data.input_tokens || 0;
-          modelTokens[model].output += data.output_tokens || 0;
-          modelTokens[model].cacheRead += data.cache_read_tokens || 0;
-          modelTokens[model].cacheWrite += data.cache_write_tokens || 0;
-          modelTokens[model].count += data.count || 0;
-        }
-      }
-    }
-    const modelTokenEntries = Object.entries(modelTokens).sort((a, b) => b[1].count - a[1].count);
+    const { summary, updatedAt, modelTokenEntries } = projectStats;
 
     return (
       <div className={styles.projectStatsContent}>
@@ -1940,7 +1959,7 @@ class AppHeader extends React.Component {
         <Modal
           title={<span><BarChartOutlined className={sharedChrome.titleIcon} />{t('ui.projectStats')}</span>}
           open={this.state.projectStatsVisible}
-          onCancel={() => this.setState({ projectStatsVisible: false })}
+          onCancel={this.closeProjectStats}
           footer={null}
           zIndex={1100}
           width="calc(100vw - 80px)"
