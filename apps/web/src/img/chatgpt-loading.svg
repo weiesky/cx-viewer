@@ -15,8 +15,8 @@
       --cxv-center: #fff;
     }
     @media (prefers-reduced-motion: no-preference) {
-      /* Each pair lasts 6322ms: GPT 2900ms, open 928ms, turn 1566ms, close 928ms. */
-      .cxv-chatgpt-loading { --cxv-pair: 6.322s; }
+      /* GPT weaves twice (2900ms + 1933.333ms), then the eye opens (928ms), turns (1566ms) and closes (928ms). */
+      .cxv-chatgpt-loading { --cxv-pair: 8.2553333s; }
       .cxv-knot {
         transform-origin: 13px 13px;
         animation: cxv-weave var(--cxv-pair) ease-in-out infinite;
@@ -27,41 +27,45 @@
 
       @keyframes cxv-weave {
         0% { transform: rotate(0deg) scale(1); animation-timing-function: cubic-bezier(.38,0,.59,1); }
-        10.550459% { transform: rotate(-7deg) scale(.94); animation-timing-function: cubic-bezier(.44,0,.16,1); }
-        35.321101% { transform: rotate(63deg) scale(1); animation-timing-function: cubic-bezier(.29,0,.46,1); }
-        45.87156% { transform: rotate(60deg); }
-        100% { transform: rotate(0deg); }
+        8.079625% { transform: rotate(-7deg) scale(.94); animation-timing-function: cubic-bezier(.44,0,.16,1); }
+        27.04918% { transform: rotate(63deg) scale(1); animation-timing-function: cubic-bezier(.29,0,.46,1); }
+        35.128806% { transform: rotate(60deg) scale(1); animation-timing-function: cubic-bezier(.38,0,.59,1); }
+        40.515222% { transform: rotate(53deg) scale(.94); animation-timing-function: cubic-bezier(.44,0,.16,1); }
+        53.161593% { transform: rotate(123deg) scale(1); animation-timing-function: cubic-bezier(.29,0,.46,1); }
+        58.548009% { transform: rotate(120deg); }
+        /* Six identical strands make 60° equivalent to 0° at the loop boundary. */
+        100% { transform: rotate(60deg); }
       }
       /* Move in sync. At every pose, rotating the start by 60° lands on the first
          cubic endpoint, and rotating the fourth endpoint by 60° lands on the end. */
       @keyframes cxv-bloom {
-        0%, 41.284404%, 46.788991%, 99.082569%, 100% {
+        0%, 31.615925%, 35.128806%, 56.206089%, 59.250585%, 99.297424%, 100% {
           d: path("M0 3.695 C-1.065 3.077 -2.132 2.463 -3.2 1.848 C-4.267 1.232 -5.335 0.615 -6.4 0 C-6.4 -2.07 -6.4 -4.13 -6.4 -6.2 C-6.4 -6.625 -6.35 -7.038 -6.256 -7.434 C-5.701 -9.767 -3.605 -11.5 -1.1 -11.5 C0.7 -11.5 2.39 -10.59 3.31 -9.135");
           stroke-width: 1.72;
           animation-timing-function: cubic-bezier(.44,0,.59,1);
         }
-        8.256881% {
+        6.323185%, 39.344262% {
           d: path("M0 2.95 C-1.04 2.91 -1.84 2.18 -2.555 1.475 C-3.6 0.45 -5.325 0.557 -5.77 -0.38 C-6.5 -1.92 -6.1 -4.48 -6.04 -5.84 C-6.023 -6.269 -5.965 -6.673 -5.87 -7.05 C-5.312 -9.271 -3.477 -10.55 -1.16 -10.55 C0.5 -10.55 1.97 -9.85 3.17 -8.608");
           stroke-width: 1.94;
           animation-timing-function: cubic-bezier(.4,0,.31,1);
         }
-        20.183486% {
+        15.456674%, 45.433255% {
           d: path("M0 4.65 C-1.661 4.65 -3.199 3.764 -4.027 2.325 C-5.05 0.55 -6.977 -0.187 -7.36 -1.85 C-7.54 -3.64 -7.34 -5.64 -6.36 -7.43 C-6.157 -7.798 -5.929 -8.151 -5.679 -8.486 C-4.206 -10.455 -1.974 -11.761 0.36 -11.59 C2.28 -11.45 3.86 -10.62 4.509 -9.161");
           stroke-width: 1.62;
           animation-timing-function: cubic-bezier(.43,0,.24,1);
         }
-        32.110092% {
+        24.590164%, 51.522248% {
           d: path("M-0.08 4.15 C-1.166 3.619 -2.405 2.654 -3.634 2.006 C-5.02 1.275 -6.353 0.859 -6.66 0.26 C-7.23 -0.86 -6.86 -4.71 -6.76 -6.47 C-6.735 -6.906 -6.66 -7.332 -6.54 -7.74 C-5.832 -10.147 -3.568 -11.96 -0.96 -11.96 C0.99 -11.96 2.71 -11.02 3.433 -9.534");
           stroke-width: 1.75;
           animation-timing-function: cubic-bezier(.36,0,.39,1);
         }
         /* The first cubic is one sixth of the inner ring. Round it before opening the eye. */
-        51.376147%, 54.12844%, 91.743119%, 94.495413% {
+        62.763466%, 64.871194%, 93.676815%, 95.784543% {
           d: path("M0 4.45 C-1.59 4.45 -3.059 3.602 -3.854 2.225 C-4.54 1.05 -5.51 0.63 -6.4 0 C-6.4 -2.07 -6.4 -4.13 -6.4 -6.2 C-6.4 -6.625 -6.35 -7.038 -6.256 -7.434 C-5.701 -9.767 -3.605 -11.5 -1.1 -11.5 C0.7 -11.5 2.39 -10.59 3.31 -9.135");
           stroke-width: 1.65;
           animation-timing-function: ease-in-out;
         }
-        60.550459%, 85.321101% {
+        69.789227%, 88.758782% {
           d: path("M0 11.5 C-4.109 11.5 -7.905 9.308 -9.959 5.75 C-10.462 4.88 -10.848 3.947 -11.108 2.976 C-11.631 1.027 -11.631 -1.027 -11.108 -2.976 C-10.848 -3.947 -10.462 -4.88 -9.959 -5.75 C-8.434 -8.391 -5.922 -10.319 -2.976 -11.108 C-2.006 -11.368 -1.005 -11.5 0 -11.5");
           stroke-width: 1.36;
           animation-timing-function: ease-in-out;
@@ -73,16 +77,16 @@
       @supports (d: path("M0 0")) {
         .cxv-eye {
           animation: cxv-iris calc(5 * var(--cxv-pair)) ease-in-out infinite;
-          animation-delay: calc(var(--cxv-slot) * var(--cxv-pair) + 2.9s);
+          animation-delay: calc(var(--cxv-slot) * var(--cxv-pair) + 4.8333333s);
         }
         @keyframes cxv-iris {
-          0%, 1.238532% { transform: rotate(0deg) scale(0); }
-          1.651376% { transform: rotate(0deg) scale(.36); }
+          0%, 0.948478% { transform: rotate(0deg) scale(0); }
+          1.264637% { transform: rotate(0deg) scale(.36); }
           /* Complete one counterclockwise turn at full size before folding back. */
-          2.93578% { transform: rotate(0deg) scale(1); animation-timing-function: cubic-bezier(.3,0,.7,1); }
-          7.889908% { transform: rotate(-360deg) scale(1); }
-          9.174312% { transform: rotate(-360deg) scale(.36); }
-          9.587156%, 100% { transform: rotate(-360deg) scale(0); }
+          2.248244% { transform: rotate(0deg) scale(1); animation-timing-function: cubic-bezier(.3,0,.7,1); }
+          6.042155% { transform: rotate(-360deg) scale(1); }
+          7.025761% { transform: rotate(-360deg) scale(.36); }
+          7.34192%, 100% { transform: rotate(-360deg) scale(0); }
         }
       }
     }

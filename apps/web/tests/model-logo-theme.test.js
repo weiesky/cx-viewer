@@ -53,18 +53,26 @@ test('waiting and streaming share a theme-aware ChatGPT logo with a static reduc
   assert.doesNotMatch(svg, /<script|<foreignObject|\shref=/i);
 });
 
-test('a standard GPT weave precedes every eye and both passes return to the logo', () => {
+const weaveMs = 2900;
+const repeatAt = t => weaveMs + t * 2 / 3;
+const eyeStartMs = repeatAt(weaveMs);
+
+test('each eye follows a 2900ms GPT weave and a repeat lasting two thirds as long', () => {
   const svg = readFileSync(new URL('../src/img/chatgpt-loading.svg', import.meta.url), 'utf8');
   const pairMs = Number(svg.match(/--cxv-pair: ([\d.]+)s/)[1]) * 1000;
   assert.match(svg, /animation: cxv-weave var\(--cxv-pair\)/);
   assert.match(svg, /animation: cxv-bloom var\(--cxv-pair\)/);
   assert.match(svg, /animation: cxv-iris calc\(5 \* var\(--cxv-pair\)\)/);
-  assert.match(svg, /animation-delay: calc\(var\(--cxv-slot\) \* var\(--cxv-pair\) \+ 2\.9s\)/);
-  const logoStops = svg.match(/@keyframes cxv-bloom\s*\{\s*([\d.,% ]+)\{/)[1].split(',').map(parseFloat);
-  assert.deepEqual(logoStops.map(p => Math.round(p * pairMs / 100)), [0, 2610, 2958, 6264, 6322]);
-  const weaveEnd = Number(svg.match(/([\d.]+)% \{ transform: rotate\(60deg\); \}/)[1]);
-  assert.equal(Math.round(weaveEnd * pairMs / 100), 2900);
-  assert.match(svg, /100% \{ transform: rotate\(0deg\); \}/);
+  const delay = svg.match(/animation-delay: calc\(var\(--cxv-slot\) \* var\(--cxv-pair\) \+ ([\d.]+)s\)/);
+  assert.ok(Math.abs(Number(delay[1]) * 1000 - eyeStartMs) < .001);
+  const weave = svg.split('@keyframes cxv-weave')[1].split('@keyframes cxv-bloom')[0];
+  const turns = [...weave.matchAll(/([\d.]+)% \{ transform: rotate\((-?\d+)deg\)/g)];
+  const ms = p => Math.round(parseFloat(p) * pairMs / 100);
+  assert.deepEqual(turns.map(m => ms(m[1])), [0, 667, 2233, weaveMs, repeatAt(667), repeatAt(2233), eyeStartMs, 8255].map(Math.round));
+  assert.deepEqual(turns.map(m => Number(m[2])), [0, -7, 63, 60, 53, 123, 120, 60]);
+  const poses = [...svg.matchAll(/([\d.,% ]+)\{\s*d: path\(/g)].map(m => m[1].split(',').map(ms));
+  assert.deepEqual(poses[0], [0, 2610, 2900, 4640, 4891, 8197, 8255]);
+  assert.deepEqual(poses.slice(1, 4), [522, 1276, 2030].map(t => [t, Math.round(repeatAt(t))]));
   const eyes = [...svg.matchAll(/class="cxv-eye cxv-(\w+)" transform="scale\(0\)" style="--cxv-slot: (\d+)"/g)];
   assert.deepEqual(eyes.map(m => m[1]), ['tomoe', 'itachi', 'star', 'ripples', 'koto']);
   eyes.forEach((m, i) => assert.equal(Number(m[2]), i));
@@ -78,7 +86,7 @@ test('each eye takes 1566ms to turn once at full size and keeps both 928ms trans
   const iris = svg.split('@keyframes cxv-iris')[1];
   const [start, end] = [...iris.matchAll(/([\d.]+)% \{ transform: rotate\(-?\d+deg\) scale\(1\)/g)]
     .map(m => Math.round(Number(m[1]) * 5 * pairMs / 100));
-  assert.deepEqual([start, end - start, pairMs - 2900 - end], [928, 1566, 928]);
+  assert.deepEqual([start, end - start, Math.round(pairMs - eyeStartMs - end)], [928, 1566, 928]);
   const poses = [...iris.matchAll(/rotate\((-?\d+)deg\) scale\(([\d.]+)\)/g)];
   assert.deepEqual(poses.map(m => Number(m[2])), [0, .36, 1, 1, .36, 0]);
   assert.deepEqual(poses.map(m => Number(m[1])), [0, 0, 0, -360, -360, -360]);
@@ -114,8 +122,8 @@ test('the hexagon rounds before each eye opens and stays round until it closes',
   }
   const [a, b, c, d] = stops.split(',').map(parseFloat);
   const [, open, close] = svg.match(/@keyframes cxv-iris\s*\{\s*0%, ([\d.]+)%[\s\S]*?([\d.]+)%, 100%/);
-  // Eye percentages span five pairs and start after the 2.9s GPT weave.
-  const offset = 100 * 2.9 / Number(svg.match(/--cxv-pair: ([\d.]+)s/)[1]);
+  // Eye percentages span five pairs and start after both GPT weaves.
+  const offset = 100 * eyeStartMs / (Number(svg.match(/--cxv-pair: ([\d.]+)s/)[1]) * 1000);
   const start = offset + 5 * Number(open);
   const end = offset + 5 * Number(close);
   assert.ok(a < start && start < b);
