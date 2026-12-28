@@ -1,5 +1,13 @@
 # cx-viewer
 
+## 1.2.10
+
+### Patch Changes
+
+- b5fc460: 对话等待图标和流式回复头像在每次切换眼纹前连续播放两遍 ChatGPT 动画，第二遍用时为第一遍的 2/3。
+- b5162ac: 减少会话运行时文件树和输入框的重复渲染，避免等待图标和流式头像的动画反复触发长对话布局。
+- 9d413c9: Align the chat scrollbar with the terminal outline, show split handles on hover, and keep the terminal edge button in PTY mode only.
+
 ## 1.2.9
 
 ### Patch Changes
