@@ -4346,13 +4346,18 @@ class ChatView extends React.Component {
       : null;
     if (ctx) this._retrySlashSkillsIfFailed();
     if (ctx) this._ensureSlashSkillsLoaded(!this.state.slashMenu.open);
-    this.setState(prev => ({
-      inputEmpty: empty,
-      inputSuggestion: (prev.inputSuggestion && !empty) ? null : prev.inputSuggestion,
-      slashMenu: ctx
-        ? { open: true, query: ctx.query, activeIndex: ctx.query === prev.slashMenu.query ? prev.slashMenu.activeIndex : 0 }
-        : { ...CLOSED_SLASH_MENU },
-    }));
+    this.setState(prev => {
+      // The textarea owns the text. Most keystrokes change none of the controls.
+      const inputSuggestion = empty ? prev.inputSuggestion : null;
+      if (!ctx && !prev.slashMenu.open && prev.inputEmpty === empty && prev.inputSuggestion === inputSuggestion) return null;
+      return {
+        inputEmpty: empty,
+        inputSuggestion,
+        slashMenu: ctx
+          ? { open: true, query: ctx.query, activeIndex: ctx.query === prev.slashMenu.query ? prev.slashMenu.activeIndex : 0 }
+          : CLOSED_SLASH_MENU,
+      };
+    });
   };
 
   handleSuggestionToTerminal = () => {
@@ -4406,6 +4411,21 @@ class ChatView extends React.Component {
   };
 
   getOpenFileDirtyPath = () => this._openFileDirty || null;
+
+  // These callbacks reach every expanded file row and its context menu.
+  handleExplorerFileClick = (path) => {
+    if (tryOpenWithSystem(path, 'file-explorer')) return;
+    this.setState({ currentFile: path, currentGitDiff: null, scrollToLine: null, scrollToMatch: null });
+  };
+
+  handleExplorerAttach = (filePath) => this._addPendingImage(filePath, 'explorer');
+
+  handleExplorerRename = (oldPath, newPath) => {
+    this.setState(prev => ({
+      currentFile: prev.currentFile === oldPath ? newPath : prev.currentFile,
+      fileExplorerRefresh: prev.fileExplorerRefresh + 1,
+    }));
+  };
 
   handleToggleExpandPath = (path) => {
     // capture projectName 到闭包：用户毫秒内切 workspace 时，callback 触发的写盘
@@ -5401,22 +5421,14 @@ class ChatView extends React.Component {
               refreshTrigger={this.state.fileExplorerRefresh}
               onManualRefresh={() => this.setState(prev => ({ fileExplorerRefresh: prev.fileExplorerRefresh + 1 }))}
               onClose={() => { this._setSearchOpen(false); this._setFileExplorerOpen(false); }}
-              onFileClick={(path) => {
-                if (tryOpenWithSystem(path, 'file-explorer')) return;
-                this.setState({ currentFile: path, currentGitDiff: null, scrollToLine: null, scrollToMatch: null });
-              }}
+              onFileClick={this.handleExplorerFileClick}
               expandedPaths={this.state.fileExplorerExpandedPaths}
               onToggleExpand={this.handleToggleExpandPath}
               currentFile={this.state.currentFile}
-              onAttachToChat={(filePath) => this._addPendingImage(filePath, 'explorer')}
+              onAttachToChat={this.handleExplorerAttach}
               onInsertPathToChat={this._handleInsertPathToChat}
               onLaunchWorkspace={this.props.onLaunchWorkspace}
-              onFileRenamed={(oldPath, newPath) => {
-                this.setState(prev => ({
-                  currentFile: prev.currentFile === oldPath ? newPath : prev.currentFile,
-                  fileExplorerRefresh: prev.fileExplorerRefresh + 1,
-                }));
-              }}
+              onFileRenamed={this.handleExplorerRename}
               searchOpen={this.state.searchOpen}
               onToggleSearch={() => this._setSearchOpen(!this.state.searchOpen)}
               searchGetDirtyPath={this.getOpenFileDirtyPath}
@@ -5472,7 +5484,7 @@ class ChatView extends React.Component {
           )}
           {this.state.gitChangesOpen && (
             <GitChanges
-              onAttachToChat={(filePath) => this._addPendingImage(filePath, 'explorer')}
+              onAttachToChat={this.handleExplorerAttach}
               onInsertPathToChat={this._handleInsertPathToChat}
               style={{ width: this.state.sidebarWidth }}
               refreshTrigger={this.state.gitChangesRefresh}

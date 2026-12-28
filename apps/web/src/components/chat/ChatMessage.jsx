@@ -104,7 +104,7 @@ function ViewRequestIcon() {
 export const ChatLoading = React.memo(function ChatLoading({ svg, className, style }) {
   const id = React.useId();
   const html = svg.replaceAll('cxv-iris-', `cxv-iris-${id}-`);
-  return <div className={className} style={style} aria-hidden="true" dangerouslySetInnerHTML={{ __html: html }} />;
+  return <div className={`${className} ${styles.chatLoading}`} style={style} aria-hidden="true" dangerouslySetInnerHTML={{ __html: html }} />;
 });
 
 // 流式期间 ChatMessage 整树每 chunk 重渲一次；Avatar / Label 的实际 props

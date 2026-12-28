@@ -561,9 +561,8 @@
 
 .streamingSpinnerWrap {
   color: var(--model-logo-mono);
-  display: flex;
-  justify-content: center;
-  padding: 4px 0;
+  flex-shrink: 0;
+  height: 28px; /* 20px icon + 4px above and below, including while hidden */
   /* 纯装饰的 loading 动画：不可选中，且不拦截鼠标（拖选文字时直接划过，不被高亮/选中）。 */
   user-select: none;
   -webkit-user-select: none;

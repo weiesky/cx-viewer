@@ -17,6 +17,18 @@
   overflow: visible;
 }
 
+/* Both hosts reserve their own size. Keep animated SVG paths out of the
+   conversation's flex layout so each morph only lays out the icon. */
+.chatLoading {
+  position: relative;
+}
+
+.chatLoading > svg {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+}
+
 .avatarImg {
   width: 32px;
   height: 32px;

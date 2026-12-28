@@ -2260,6 +2260,54 @@ test('SDK compaction notice uses the original composer slot, keeps ten records a
   assert.deepEqual(chat.state.sdkCompactNotices, []);
 });
 
+test('streaming keeps tree callbacks stable and rename reads the latest selection', t => {
+  const { ChatView } = fixture(t);
+  const chat = new ChatView({ cliMode: true, sdkMode: true, requests: [], mainAgentSessions: [], isStreaming: true });
+  chat.setState = patch => Object.assign(chat.state, typeof patch === 'function' ? patch(chat.state) : patch);
+  const panel = () => descendants(chat.render(), node => node.type?.name === 'FileExplorer')[0].props;
+  const before = panel();
+  chat.props = { ...chat.props, streamingLatest: { timestamp: 'live', content: [{ type: 'text', text: 'working' }] } };
+  const after = panel();
+  for (const key of ['onFileClick', 'onAttachToChat', 'onFileRenamed', 'onToggleExpand', 'onInsertPathToChat']) {
+    assert.equal(after[key], before[key], key);
+  }
+  after.onFileClick('file.txt');
+  before.onFileRenamed('file.txt', 'renamed.txt');
+  assert.equal(panel().currentFile, 'renamed.txt');
+  assert.equal(panel().refreshTrigger, before.refreshTrigger + 1);
+});
+
+test('typing in a running chat only updates state for changes to the composer controls', t => {
+  const { ChatView } = fixture(t);
+  const chat = new ChatView({ cliMode: true, sdkMode: true, isStreaming: true });
+  t.after(() => clearTimeout(chat._draftTimer));
+  const target = { style: {}, scrollHeight: 40 };
+  let updates = 0;
+  chat.setState = patch => {
+    const change = typeof patch === 'function' ? patch(chat.state) : patch;
+    if (change) { updates++; Object.assign(chat.state, change); }
+  };
+  const type = (value, isComposing = false) => {
+    target.value = value;
+    target.selectionStart = value.length;
+    chat.handleInputChange({ target, nativeEvent: { isComposing } });
+  };
+  chat.state.inputSuggestion = 'hint';
+  type('a');
+  assert.equal(chat.state.inputSuggestion, null);
+  target.scrollHeight = 80;
+  type('ab');
+  assert.equal(target.style.height, '80px');
+  assert.equal(updates, 1);
+  chat._ensureSlashSkillsLoaded = () => {};
+  type('/test');
+  assert.equal(chat.state.slashMenu.query, 'test');
+  type('/test', true);
+  assert.equal(chat.state.slashMenu.open, false);
+  type('');
+  assert.equal(chat.state.inputEmpty, true);
+});
+
 test('embedded search restores desktop state and closes through the original explorer controls', t => {
   const f = fixture(t);
   f.values.set('cxv_searchOpen', 'true');
