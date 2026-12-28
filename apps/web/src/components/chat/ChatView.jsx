@@ -166,11 +166,38 @@ const VirtuosoScroller = React.forwardRef((props, ref) => (
   <div ref={ref} {...props} className={styles.container} />
 ));
 
+// CSS handles the resize strip itself. Observe the adjacent 5px without
+// covering the scrollbar with an invisible drag target.
+function trackSplitPointer({ currentTarget, clientX, pointerType, type, buttons }) {
+  if (pointerType === 'touch') return;
+  if (type === 'pointerup') {
+    // Recheck after the document mouseup handler has snapped the panel.
+    requestAnimationFrame(() => {
+      if (currentTarget.matches(':hover')) trackSplitPointer({ currentTarget, clientX });
+    });
+    return;
+  }
+  const clear = buttons || type === 'pointerleave' || type === 'pointercancel';
+  for (const child of currentTarget.children) {
+    if (!child.classList.contains(styles.vResizer)) continue;
+    const near = !clear && Math.abs(clientX - child.getBoundingClientRect().left) <= 5;
+    child.toggleAttribute('data-grip-near', near);
+  }
+}
+
 // Keep the workspace inset outside the measured drag and snap coordinates.
 function WorkspaceSplit({ splitRef, children }) {
   return (
     <div className={styles.workspaceSurface} data-workspace-pane="split">
-      <div className={styles.innerSplitArea} ref={splitRef}>
+      <div
+        className={styles.innerSplitArea}
+        ref={splitRef}
+        onPointerOverCapture={trackSplitPointer}
+        onPointerMoveCapture={trackSplitPointer}
+        onPointerUpCapture={trackSplitPointer}
+        onPointerLeave={trackSplitPointer}
+        onPointerCancel={trackSplitPointer}
+      >
         {children}
       </div>
     </div>
@@ -5823,9 +5850,11 @@ class ChatView extends React.Component {
             )}
             </div>
           </div>
-          {cliMode && !isMobile && onToggleTerminal && (
-            <div
+          {cliMode && !this.props.sdkMode && !isMobile && onToggleTerminal && (
+            <button
+              type="button"
               className={styles.terminalToggle}
+              aria-expanded={terminalVisible}
               onClick={onToggleTerminal}
               title={terminalVisible ? t('ui.collapseTerminal') : t('ui.expandTerminal')}
             >
@@ -5835,11 +5864,11 @@ class ChatView extends React.Component {
                   : <path d="M4 8 L1 12 L4 16" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round"/>
                 }
               </svg>
-            </div>
+            </button>
           )}
           {terminalVisible && !isMobile && (
             <>
-              <div className={styles.vResizer} onMouseDown={this.handleSplitMouseDown} />
+              <div className={`${styles.vResizer} ${styles.terminalResizer}`} onMouseDown={this.handleSplitMouseDown} />
               <div className={styles.terminalPanelWrap} data-workspace-panel style={{ width: terminalWidth }} data-drop-zone="chat">
                 <div className={styles.dropZoneMask} aria-hidden="true">{t('ui.dragDropHint')}</div>
                 <TerminalPanel onResumeSession={this.props.onResumeSession} resumeInstanceKey={this.props.resumeInstanceKey} projectName={this.props.projectName} key={this.props.sdkMode ? 'sdk-scratch' : 'pty'}

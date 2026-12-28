@@ -3005,6 +3005,21 @@ test('a session change cancels a pending jump and its highlight', t => {
   assert.deepEqual(jumps, ['first']);
 });
 
+test('only the desktop PTY shows the terminal edge button, with the current expanded state', t => {
+  const { ChatView } = fixture(t);
+  const onToggleTerminal = () => {};
+  const view = new ChatView({ cliMode: true, requests: [], mainAgentSessions: [], onToggleTerminal });
+  for (const terminalVisible of [false, true]) {
+    view.props = { ...view.props, terminalVisible, sdkMode: false };
+    const toggle = () => descendants(view.render(), node => node.props?.onClick === onToggleTerminal);
+    const [button] = toggle();
+    assert.equal(button.type, 'button');
+    assert.equal(button.props['aria-expanded'], terminalVisible);
+    view.props = { ...view.props, sdkMode: true };
+    assert.equal(toggle().length, 0);
+  }
+});
+
 test('mobile prompt navigation keeps the Virtuoso scroller bound through streaming renders', t => {
   fixture(t);
   // The bundle selects the mobile renderer once, on module load.

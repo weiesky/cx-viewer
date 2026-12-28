@@ -12,6 +12,10 @@
 .headerBar:has([data-project-tabs]) {
   gap: 12px;
 }
+/* Keep the Space row's hit box out of the workspace below the tabs. */
+.headerBar:has([data-project-tabs]) > :first-child {
+  max-height: 100%;
+}
 .headerBar:has([data-project-tabs]) > :first-child,
 .headerBar :global(.ant-space-item):has(> nav > [data-project-tabs]) {
   min-width: 0;
