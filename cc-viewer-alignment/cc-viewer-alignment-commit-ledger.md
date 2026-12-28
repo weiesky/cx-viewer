@@ -1,5 +1,9 @@
 # cc-viewer 逐提交对齐台账
 
+2026-12-28 工作区分隔条。仅对齐本地 cc-viewer 在 1.9.57 之后的 HEAD `416d5f2acf58b0c55a89d76e22e6172a6ddc5151` → `9d413c92`，核对时无后续提交。直接迁入 `ChatView.module.css`、`WorkspaceSplit` 的指针处理和 `splitDragCalc.js` 的 1px 终端边线，沿用 `SplitDragController` 与 `SnapLineOverlay`。保留移动端判断，SDK 通过顶部按钮开关子终端，PTY 侧边按钮提供展开状态。`AppHeader.module.css` 用独立组件 `SdkWorkspaceTabs` 的 `[data-project-tabs]` 限制首行高度。构建和 1,369 项 Web 测试通过。
+
+隔离 Chrome 1400×860（模拟 Codex，SDK 双标签、PTY 单及双标签）实测终端间距从 5px 减为 1px，拖拽区仍为 5px。两侧分隔条顶部、中部和底部进入 ±5px 即显示三条竖线，离开隐藏。终端吸附到 468px，侧栏吸附到 300px。SDK 长对话滚动条宽 11px、圆角 8px，点击轨道滚动 695px，终端宽度保持不变。PTY 按钮点击收起、回车展开通过。上游 7010 原窗口报告的悬停需点击现象在隔离 Chrome 未复现，未操作活动窗口，真机与 Electron 未验。
+
 2026-12-24 工作区切换局部维护。对照 cc-viewer `5c28d4c50a`、`a30d8c92a7` 及 `8cf98de2` 的 `handleActivateChip`。本地 `WorkspaceRoot` 保留最近的标签信息和布局，`AppBase`、`SdkWorkspaceTabs` 按目标 instanceKey 初始化并重新校验，移动端工作区列表复用同一入口。保留按实例重挂载的清理边界，未迁移后台通道或跨实例共用对话数据。隔离 Chrome 中给模式、项目名、列表接口各加 190 ms 延迟，SDK 往返切换的标签栏从消失约 410 ms 改为首帧可见，目标对话约 90–102 ms 后出现。SDK 与 PTY 快速连切、前进后退、网络视图保持通过。前端 996 项测试及构建通过。活动实例 GUI、真机与 Electron 未验。
 
 2026-12-23 上游 1.9.54 增量。`274b5e09..8cf98de2` 的 19 笔见[固定差集、逐提交映射与验收](./upstream-delta-plan-2026-12-23.md)。`bb3ff466` → `7e63ec6/42c98a8/171e5c3/052c2a4/7e756a4/d76b25a/d90f90a`，`da51917b` → `a841373`，`c711efd0/f31781a2` → `62f3f3b/05c55f9/d061d5d/09217fe/74b5c5d/436e5ac/552018b`，`ce5b3420` → `a5a26af/a481ba2`，`2e7dbcb9` → `dab4b01/7340e33`，`6b7becc2/e1325b29/900bfadf` → `1356d28/aa3e1ab`。`4cba2a77/1654ae1b` 保持 Codex 工具和原生阈值。[PR #40](https://github.com/weiesky/cx-viewer/pull/40) 的版本提交 `de1e136` 将 cx-viewer 升到 1.2.4。CR 后 3,132 项通过、零跳过，1,225 个包文件逐项匹配。隔离 Chromium 和 Electron 标签栏通过。真实钉钉、外部模型、用户活动窗口、完整桌面及真机待验。
