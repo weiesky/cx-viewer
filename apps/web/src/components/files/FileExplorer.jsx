@@ -31,7 +31,7 @@ async function readJsonOrThrow(res) {
   throw new Error(reason);
 }
 
-function TreeNode({ item, path, depth, onFileClick, expandedPaths, onToggleExpand, currentFile, onFileRenamed, refreshTrigger, onHtmlPreview, onAttachToChat, onInsertPathToChat, onImportFiles, onLaunchWorkspace }) {
+const TreeNode = React.memo(function FileTreeNode({ item, path, depth, onFileClick, expandedPaths, onToggleExpand, currentFile, onFileRenamed, refreshTrigger, onHtmlPreview, onAttachToChat, onInsertPathToChat, onImportFiles, onLaunchWorkspace }) {
   const [children, setChildren] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -340,7 +340,7 @@ function TreeNode({ item, path, depth, onFileClick, expandedPaths, onToggleExpan
       ))}
     </>
   );
-}
+});
 
 export default function FileExplorer({ style, onClose, onFileClick, expandedPaths, onToggleExpand, currentFile, refreshTrigger, onManualRefresh, onFileRenamed, onAttachToChat, onInsertPathToChat, onLaunchWorkspace, searchOpen, onToggleSearch, searchGetDirtyPath, onSearchReplaceApplied, onOpenSearchResult }) {
   const [fileBrowserOpen, setFileBrowserOpen] = useState(false);

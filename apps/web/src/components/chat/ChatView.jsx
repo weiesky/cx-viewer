@@ -166,11 +166,38 @@ const VirtuosoScroller = React.forwardRef((props, ref) => (
   <div ref={ref} {...props} className={styles.container} />
 ));
 
+// CSS handles the resize strip itself. Observe the adjacent 5px without
+// covering the scrollbar with an invisible drag target.
+function trackSplitPointer({ currentTarget, clientX, pointerType, type, buttons }) {
+  if (pointerType === 'touch') return;
+  if (type === 'pointerup') {
+    // Recheck after the document mouseup handler has snapped the panel.
+    requestAnimationFrame(() => {
+      if (currentTarget.matches(':hover')) trackSplitPointer({ currentTarget, clientX });
+    });
+    return;
+  }
+  const clear = buttons || type === 'pointerleave' || type === 'pointercancel';
+  for (const child of currentTarget.children) {
+    if (!child.classList.contains(styles.vResizer)) continue;
+    const near = !clear && Math.abs(clientX - child.getBoundingClientRect().left) <= 5;
+    child.toggleAttribute('data-grip-near', near);
+  }
+}
+
 // Keep the workspace inset outside the measured drag and snap coordinates.
 function WorkspaceSplit({ splitRef, children }) {
   return (
     <div className={styles.workspaceSurface} data-workspace-pane="split">
-      <div className={styles.innerSplitArea} ref={splitRef}>
+      <div
+        className={styles.innerSplitArea}
+        ref={splitRef}
+        onPointerOverCapture={trackSplitPointer}
+        onPointerMoveCapture={trackSplitPointer}
+        onPointerUpCapture={trackSplitPointer}
+        onPointerLeave={trackSplitPointer}
+        onPointerCancel={trackSplitPointer}
+      >
         {children}
       </div>
     </div>
@@ -4319,13 +4346,18 @@ class ChatView extends React.Component {
       : null;
     if (ctx) this._retrySlashSkillsIfFailed();
     if (ctx) this._ensureSlashSkillsLoaded(!this.state.slashMenu.open);
-    this.setState(prev => ({
-      inputEmpty: empty,
-      inputSuggestion: (prev.inputSuggestion && !empty) ? null : prev.inputSuggestion,
-      slashMenu: ctx
-        ? { open: true, query: ctx.query, activeIndex: ctx.query === prev.slashMenu.query ? prev.slashMenu.activeIndex : 0 }
-        : { ...CLOSED_SLASH_MENU },
-    }));
+    this.setState(prev => {
+      // The textarea owns the text. Most keystrokes change none of the controls.
+      const inputSuggestion = empty ? prev.inputSuggestion : null;
+      if (!ctx && !prev.slashMenu.open && prev.inputEmpty === empty && prev.inputSuggestion === inputSuggestion) return null;
+      return {
+        inputEmpty: empty,
+        inputSuggestion,
+        slashMenu: ctx
+          ? { open: true, query: ctx.query, activeIndex: ctx.query === prev.slashMenu.query ? prev.slashMenu.activeIndex : 0 }
+          : CLOSED_SLASH_MENU,
+      };
+    });
   };
 
   handleSuggestionToTerminal = () => {
@@ -4379,6 +4411,21 @@ class ChatView extends React.Component {
   };
 
   getOpenFileDirtyPath = () => this._openFileDirty || null;
+
+  // These callbacks reach every expanded file row and its context menu.
+  handleExplorerFileClick = (path) => {
+    if (tryOpenWithSystem(path, 'file-explorer')) return;
+    this.setState({ currentFile: path, currentGitDiff: null, scrollToLine: null, scrollToMatch: null });
+  };
+
+  handleExplorerAttach = (filePath) => this._addPendingImage(filePath, 'explorer');
+
+  handleExplorerRename = (oldPath, newPath) => {
+    this.setState(prev => ({
+      currentFile: prev.currentFile === oldPath ? newPath : prev.currentFile,
+      fileExplorerRefresh: prev.fileExplorerRefresh + 1,
+    }));
+  };
 
   handleToggleExpandPath = (path) => {
     // capture projectName 到闭包：用户毫秒内切 workspace 时，callback 触发的写盘
@@ -5374,22 +5421,14 @@ class ChatView extends React.Component {
               refreshTrigger={this.state.fileExplorerRefresh}
               onManualRefresh={() => this.setState(prev => ({ fileExplorerRefresh: prev.fileExplorerRefresh + 1 }))}
               onClose={() => { this._setSearchOpen(false); this._setFileExplorerOpen(false); }}
-              onFileClick={(path) => {
-                if (tryOpenWithSystem(path, 'file-explorer')) return;
-                this.setState({ currentFile: path, currentGitDiff: null, scrollToLine: null, scrollToMatch: null });
-              }}
+              onFileClick={this.handleExplorerFileClick}
               expandedPaths={this.state.fileExplorerExpandedPaths}
               onToggleExpand={this.handleToggleExpandPath}
               currentFile={this.state.currentFile}
-              onAttachToChat={(filePath) => this._addPendingImage(filePath, 'explorer')}
+              onAttachToChat={this.handleExplorerAttach}
               onInsertPathToChat={this._handleInsertPathToChat}
               onLaunchWorkspace={this.props.onLaunchWorkspace}
-              onFileRenamed={(oldPath, newPath) => {
-                this.setState(prev => ({
-                  currentFile: prev.currentFile === oldPath ? newPath : prev.currentFile,
-                  fileExplorerRefresh: prev.fileExplorerRefresh + 1,
-                }));
-              }}
+              onFileRenamed={this.handleExplorerRename}
               searchOpen={this.state.searchOpen}
               onToggleSearch={() => this._setSearchOpen(!this.state.searchOpen)}
               searchGetDirtyPath={this.getOpenFileDirtyPath}
@@ -5445,7 +5484,7 @@ class ChatView extends React.Component {
           )}
           {this.state.gitChangesOpen && (
             <GitChanges
-              onAttachToChat={(filePath) => this._addPendingImage(filePath, 'explorer')}
+              onAttachToChat={this.handleExplorerAttach}
               onInsertPathToChat={this._handleInsertPathToChat}
               style={{ width: this.state.sidebarWidth }}
               refreshTrigger={this.state.gitChangesRefresh}
@@ -5823,9 +5862,11 @@ class ChatView extends React.Component {
             )}
             </div>
           </div>
-          {cliMode && !isMobile && onToggleTerminal && (
-            <div
+          {cliMode && !this.props.sdkMode && !isMobile && onToggleTerminal && (
+            <button
+              type="button"
               className={styles.terminalToggle}
+              aria-expanded={terminalVisible}
               onClick={onToggleTerminal}
               title={terminalVisible ? t('ui.collapseTerminal') : t('ui.expandTerminal')}
             >
@@ -5835,11 +5876,11 @@ class ChatView extends React.Component {
                   : <path d="M4 8 L1 12 L4 16" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round"/>
                 }
               </svg>
-            </div>
+            </button>
           )}
           {terminalVisible && !isMobile && (
             <>
-              <div className={styles.vResizer} onMouseDown={this.handleSplitMouseDown} />
+              <div className={`${styles.vResizer} ${styles.terminalResizer}`} onMouseDown={this.handleSplitMouseDown} />
               <div className={styles.terminalPanelWrap} data-workspace-panel style={{ width: terminalWidth }} data-drop-zone="chat">
                 <div className={styles.dropZoneMask} aria-hidden="true">{t('ui.dragDropHint')}</div>
                 <TerminalPanel onResumeSession={this.props.onResumeSession} resumeInstanceKey={this.props.resumeInstanceKey} projectName={this.props.projectName} key={this.props.sdkMode ? 'sdk-scratch' : 'pty'}
