@@ -122,12 +122,13 @@ function ModalTreeNode({ item, path, depth, expandedPaths, onToggleExpand, onNav
       setLoading(true);
       setLoadFailed(false);
       const requestPath = target ? targetFilesUrl(target, childPath) : `/api/files?path=${encodeURIComponent(childPath)}`;
+      const cache = treeCache.current;
       fetch(apiUrl(withViewParams(requestPath, { project, instance })))
         .then(r => r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))
         .then(data => {
           const entries = target ? data.entries : data;
           if (!Array.isArray(entries)) throw new Error('Invalid directory response');
-          treeCache.current.set(childPath, entries);
+          cache.set(childPath, entries);
           setChildren(entries);
           setLoading(false);
         })
@@ -423,7 +424,7 @@ export default function FileBrowserModal({ open = false, onClose, onAttachToChat
     prevViewScope.current = viewScope;
     targetViewRef.current = viewScope;
     initialTargetRef.current = false;
-    treeCache.current.clear();
+    treeCache.current = new Map();
     dirRequests.current.clear();
     setCurrentPath('');
     setExpandedPaths(new Set());
@@ -449,6 +450,8 @@ export default function FileBrowserModal({ open = false, onClose, onAttachToChat
     const request = fetch(apiUrl(withViewParams(requestPath, { project, instance })))
       .then(r => r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))
       .then(data => {
+        // Refresh invalidates pending reads as well as cached listings.
+        if (dirRequests.current.get(path) !== request) return null;
         if (!target) {
           treeCache.current.set(path, data);
           return data;
@@ -475,13 +478,32 @@ export default function FileBrowserModal({ open = false, onClose, onAttachToChat
     return request;
   }, [project, instance, targetKey, validTarget]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Invalidate the old snapshot before starting root and grid reads on reopen.
+  const prevOpen = useRef(open);
+  useEffect(() => {
+    if (open && !prevOpen.current) {
+      treeCache.current = new Map();
+      dirRequests.current.clear();
+      setCacheEpoch(e => e + 1);
+      setPreviewFile(null);
+      setHtmlPreviewPath(null);
+      setSelectedPath(null);
+      setLoadFailed(false);
+      // Also back to the project root: currentPath may point at a directory
+      // that was renamed/deleted while the modal was closed.
+      setCurrentPath('');
+    }
+    prevOpen.current = open;
+  }, [open]);
+
   // Tree root: load on open; reload after cache invalidation (reopen/refresh).
   useEffect(() => {
     if (!open) return;
     alive.current = true;
+    let active = true;
     fetchDir('')
       .then(data => {
-        if (!alive.current) return;
+        if (!active || !data) return;
         setRootItems(data);
         setRootFailed(false);
         if (target && !initialTargetRef.current) {
@@ -493,7 +515,8 @@ export default function FileBrowserModal({ open = false, onClose, onAttachToChat
           }
         }
       })
-      .catch((err) => { reportSwallowed('fileBrowserTreeRoot', err); if (alive.current) { setRootFailed(true); setTargetInfo(null); } });
+      .catch((err) => { reportSwallowed('fileBrowserTreeRoot', err); if (active) { setRootFailed(true); setTargetInfo(null); } });
+    return () => { active = false; };
   }, [open, cacheEpoch, fetchDir]);
 
   // Grid listing follows currentPath; the sequence number drops stale responses.
@@ -518,26 +541,8 @@ export default function FileBrowserModal({ open = false, onClose, onAttachToChat
     loadGrid(currentPath);
   }, [open, currentPath, cacheEpoch, loadGrid]);
 
-  // Every reopen starts from a fresh snapshot of the project (cache + view state).
-  const prevOpen = useRef(false);
-  useEffect(() => {
-    if (open && !prevOpen.current) {
-      treeCache.current.clear();
-      dirRequests.current.clear();
-      setCacheEpoch(e => e + 1);
-      setPreviewFile(null);
-      setHtmlPreviewPath(null);
-      setSelectedPath(null);
-      setLoadFailed(false);
-      // Also back to the project root: currentPath may point at a directory
-      // that was renamed/deleted while the modal was closed.
-      setCurrentPath('');
-    }
-    prevOpen.current = open;
-  }, [open]);
-
   const refresh = useCallback(() => {
-    treeCache.current.clear();
+    treeCache.current = new Map();
     dirRequests.current.clear();
     setCacheEpoch(e => e + 1);
   }, []);
@@ -563,7 +568,7 @@ export default function FileBrowserModal({ open = false, onClose, onAttachToChat
       // (rename/delete an ancestor while browsing inside it — the tree can
       // delete a directory row without the grid ever entering it).
       const remap = (prev, { onGone }) => {
-        if (prev === oldPath) return newPath;
+        if (prev === oldPath) return newPath ?? onGone;
         if (newPath && prev && prev.startsWith(oldPath + '/')) return newPath + prev.slice(oldPath.length);
         if (!newPath && prev && prev.startsWith(oldPath + '/')) return onGone;
         return prev;

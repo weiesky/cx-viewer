@@ -101,11 +101,31 @@ function ViewRequestIcon() {
 
 // The waiting indicator and the streaming avatar can coexist. Keep each inline
 // SVG's gradient references local, even when the other indicator is hidden.
-export const ChatLoading = React.memo(function ChatLoading({ svg, className, style }) {
+export const ChatLoading = React.memo(function ChatLoading({ svg, className, style, as: Tag = 'div' }) {
   const id = React.useId();
   const html = svg.replaceAll('cxv-iris-', `cxv-iris-${id}-`);
-  return <div className={`${className} ${styles.chatLoading}`} style={style} aria-hidden="true" dangerouslySetInnerHTML={{ __html: html }} />;
+  return <Tag className={`${className} ${styles.chatLoading}`} style={style} aria-hidden="true" dangerouslySetInnerHTML={{ __html: html }} />;
 });
+
+const reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+
+function ReplayAvatar({ avatar }) {
+  const [play, setPlay] = React.useState(null);
+  return (
+    <button type="button" className={`${styles.avatar} ${styles.replayAvatar}`}
+      style={{ background: avatar.color, '--cxv-replay-slot': play?.slot }}
+      aria-label={t('ui.playAvatarAnimation')}
+      onClick={() => setPlay({ slot: Math.floor(Math.random() * 5), key: (play?.key ?? 0) + 1 })}
+      onAnimationEnd={event => {
+        if (event.target.classList.contains('cxv-knot')) setPlay(null);
+      }}
+    >
+      {play
+        ? <ChatLoading key={play.key} as="span" className={styles.avatar} svg={avatar.svgAnimated} />
+        : <span className={styles.avatar} aria-hidden="true" dangerouslySetInnerHTML={{ __html: avatar.svg }} />}
+    </button>
+  );
+}
 
 // 流式期间 ChatMessage 整树每 chunk 重渲一次；Avatar / Label 的实际 props
 // （modelInfo / name / timestamp / requestIndex）在一轮响应内都是稳定的。
@@ -121,6 +141,9 @@ export const ModelAvatar = React.memo(function ModelAvatar({ modelInfo, streamin
   const style = { background: avatar.color || 'var(--bg-model-avatar)' };
   if (streaming && avatar.svgAnimated) {
     return <ChatLoading svg={avatar.svgAnimated} className={className} style={style} />;
+  }
+  if (className === styles.avatar && avatar.provider === 'OpenAI' && avatar.svgAnimated && !reducedMotion?.matches) {
+    return <ReplayAvatar avatar={avatar} />;
   }
   return <div className={className} style={style} aria-hidden="true" dangerouslySetInnerHTML={{ __html: avatar.svg }} />;
 });

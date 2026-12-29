@@ -31,8 +31,13 @@ test('waiting and streaming share a theme-aware ChatGPT logo with a static reduc
   assert.doesNotMatch(view, /codex\/(orbiting|shimmer)\.svg/);
   for (const name of ['OpenAI', 'Codex']) {
     const provider = helpers.split(`name: '${name}',`)[1].split('\n  },')[0];
-    assert.match(provider, /svgAnimated: chatGptAvatarSvg/);
+    assert.match(provider, /svgAnimated: chatGptLoadingSvg/);
   }
+  const light = svg.match(/\[data-theme="light"\] \.cxv-chatgpt-loading \.cxv-eye\s*\{([^}]+)\}/)?.[1];
+  assert.ok(light);
+  for (const part of ['red', 'purple', 'center']) assert.match(light, new RegExp(`--cxv-${part}: #fff;`));
+  assert.match(light, /--cxv-track: #000;/);
+  assert.match(svg, /--cxv-red: url\(#cxv-iris-red\) #b20000; --cxv-purple: #90829b; --cxv-track: #820000; --cxv-center: #a00000/);
   assert.match(svg, /stroke="currentColor"/);
   assert.doesNotMatch(svg, /opacity|rgba\(/i);
   const viewCss = readFileSync(new URL('../src/components/chat/ChatView.module.css', import.meta.url), 'utf8');

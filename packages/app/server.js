@@ -3839,7 +3839,7 @@ async function handleViewerRequest(req, res) {
   if (url === '/api/delete-file' && method === 'POST') {
     let body = '';
     req.on('data', chunk => { body += chunk; if (body.length > MAX_POST_BODY) req.destroy(); });
-    req.on('end', () => {
+    req.on('end', async () => {
       let parsed;
       try { parsed = JSON.parse(body); } catch {
         res.writeHead(400, { 'Content-Type': 'application/json' });
@@ -3890,12 +3890,12 @@ async function handleViewerRequest(req, res) {
             return;
           }
           const realFull2 = realpathSync(fullPath);
-          if (!realFull2.startsWith(realCwd + sep)) {
+          if (realFull2 !== realFull || !realFull2.startsWith(realCwd + sep)) {
             res.writeHead(400, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({ error: 'Path escaped cwd after validation' }));
             return;
           }
-          rmSync(fullPath, { recursive: true, force: true });
+          await fsPromises.rm(realFull2, { recursive: true, force: true });
         } else if (stat.isFile()) {
           unlinkSync(fullPath);
         } else {

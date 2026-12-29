@@ -2,7 +2,7 @@ import React from 'react';
 import { Alert, Button, Popover, Select, Slider, Spin, Tag, Tooltip } from 'antd';
 import { RightOutlined, ThunderboltFilled } from '@ant-design/icons';
 import { t } from '../../i18n';
-import { requestSdkModels } from '../../utils/sdkModelChip';
+import { cacheSdkModels, readCachedSdkModels, requestSdkModels } from '../../utils/sdkModelChip';
 import styles from './ProxyChip.module.css';
 
 const effortLabel = value => {
@@ -14,6 +14,7 @@ export default class SdkModelPicker extends React.Component {
   state = { open: false, loading: false, saving: false, data: null, error: null, draftEffort: null };
   _mounted = false;
   _request = null;
+  _pendingModel = null;
   _dialog = React.createRef();
   closeOnEscape = e => { if (this.state.open && e.key === 'Escape') { e.stopPropagation(); this.setOpen(false); } };
   componentDidMount() { this._mounted = true; document.addEventListener('keydown', this.closeOnEscape, true); }
@@ -26,23 +27,48 @@ export default class SdkModelPicker extends React.Component {
         reasoningEffort: this.props.reasoningEffort, serviceTier: this.props.serviceTier } }));
     }
     if (this.state.open && ((previous.busy && !this.props.busy) || changed)) {
-      if (!this.state.saving) this.load();
+      // A newer live selection supersedes an unsent choice, never an in-flight POST.
+      if (!this.state.saving || this._pendingModel) this.load();
     }
   }
-  load = async (selection) => {
+  load = async (selection, notice = null) => {
+    const view = window.location.search;
+    const instance = new URLSearchParams(view).get('instance');
+    const restore = instance && this.state.data?.instanceKey !== instance;
+    if (selection && restore) return;
+    const cached = restore ? readCachedSdkModels(instance) : null;
+    if (cached) {
+      cached.model = this.props.sdkModel ?? cached.model;
+      cached.reasoningEffort = this.props.reasoningEffort ?? cached.reasoningEffort;
+      cached.serviceTier = this.props.serviceTier ?? cached.serviceTier;
+    }
     this._request?.abort();
     const focused = this._dialog.current?.contains(document.activeElement) ? document.activeElement : null;
-    const controller = new AbortController(), view = window.location.search;
+    const controller = new AbortController();
     this._request = controller;
-    this.setState({ loading: !selection, saving: !!selection, error: null });
+    this._pendingModel = null;
+    // Preserve any live props update already queued by componentDidUpdate.
+    // Cached rows can be browsed, but only a fresh response authorizes edits.
+    this.setState(prev => {
+      const data = restore ? cached : prev.data;
+      return { data: data && !selection ? { ...data, revision: null } : data,
+        loading: !data, saving: !!selection, error: notice, draftEffort: null };
+    });
     try {
-      const data = await requestSdkModels({ instanceKey: this.state.data?.instanceKey,
+      const fresh = await requestSdkModels({ instanceKey: instance || this.state.data?.instanceKey,
         selection, signal: controller.signal });
       if (this._mounted && !controller.signal.aborted && view === window.location.search) {
-        this.setState({ data, draftEffort: null });
+        cacheSdkModels(fresh);
+        this.setState({ data: fresh, draftEffort: null });
+        const model = this._pendingModel;
+        this._pendingModel = null;
+        if (model && !this.props.busy && !fresh.busy && model !== fresh.model && fresh.models.some(m => m.model === model)) {
+          return this.load({ model, revision: fresh.revision });
+        }
       }
     } catch (error) {
       if (this._mounted && !controller.signal.aborted && view === window.location.search) {
+        if (selection && error.code === 'SDK_MODEL_STALE') return this.load(undefined, error.message);
         this.setState({ error: error.message, draftEffort: null });
       }
     } finally {
@@ -59,13 +85,21 @@ export default class SdkModelPicker extends React.Component {
     else this._request?.abort();
   };
   select = (model, reasoningEffort, serviceTier) => {
-    if (this.props.busy || this.state.loading || this.state.saving || !this.state.data) return;
+    if (this.props.busy || this.state.loading || this.state.saving || !this.state.data || this.state.data.busy) return;
+    if (!this.state.data.revision) {
+      // Only an explicit model choice is independent of the previous model.
+      if (reasoningEffort == null && serviceTier === undefined && !this.state.error) {
+        this._pendingModel = model;
+        this.setState({ saving: true });
+      }
+      return;
+    }
     this.load({ model, ...(reasoningEffort != null ? { reasoningEffort } : {}),
       ...(serviceTier !== undefined ? { serviceTier } : {}), revision: this.state.data.revision });
   };
   render() {
     const { data, open, loading, saving, error, draftEffort } = this.state;
-    const disabled = !!this.props.busy || loading || saving || !!data?.busy;
+    const disabled = !!this.props.busy || loading || saving || !!data?.busy || (!data?.revision && !!error);
     const current = data?.models.find(m => m.model === data.model);
     const efforts = current?.supportedReasoningEfforts || [];
     const effort = draftEffort ?? data?.reasoningEffort;
@@ -82,7 +116,7 @@ export default class SdkModelPicker extends React.Component {
         <div className={styles.modelRow}>
         {fast && <Tooltip title={fast.description || t('ui.sdkModels.fast')}>
           <Button type="text" icon={<ThunderboltFilled />} className={styles.fastToggle} data-active={fastEnabled}
-            aria-label={t('ui.sdkModels.fast')} aria-pressed={fastEnabled} disabled={disabled}
+            aria-label={t('ui.sdkModels.fast')} aria-pressed={fastEnabled} disabled={disabled || !data.revision}
             onClick={() => this.select(data.model, data.reasoningEffort, fastEnabled ? null : fast.id)} />
         </Tooltip>}
         <Select aria-label={t('ui.sdkModels.select')} className={styles.modelSelect} variant="borderless" suffixIcon={null}
@@ -97,7 +131,7 @@ export default class SdkModelPicker extends React.Component {
           style={{ '--effort-progress': `calc(${ratio * 100}% + ${12 - 24 * ratio}px)` }}>
           <Slider className={styles.effortSlider} min={0} max={Math.max(1, efforts.length - 1)} step={1} value={Math.max(0, index)} dots
             marks={null}
-            disabled={disabled || efforts.length === 1} ariaLabelForHandle={t('ui.sdkModels.effort')}
+            disabled={disabled || !data.revision || efforts.length === 1} ariaLabelForHandle={t('ui.sdkModels.effort')}
             ariaValueTextFormatterForHandle={i => effortLabel(efforts[i]?.reasoningEffort)}
             tooltip={{ formatter: i => effortLabel(efforts[i]?.reasoningEffort) }}
             onChange={i => this.setState({ draftEffort: efforts[i]?.reasoningEffort })}

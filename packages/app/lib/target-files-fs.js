@@ -30,7 +30,7 @@
 //    (TOCTOU defense).
 import {
   existsSync, statSync, lstatSync, mkdirSync, writeFileSync,
-  realpathSync, rmSync, unlinkSync, readdirSync,
+  realpathSync, promises as fsPromises, unlinkSync, readdirSync,
 } from 'node:fs';
 import { join, dirname, basename } from 'node:path';
 import { getAllowedRoots, isWriteAllowed, isReadAllowed } from './file-access-policy.js';
@@ -66,7 +66,7 @@ async function withBody(req, res, parsedUrl, isLocal, deps, run) {
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw targetError(400, 'Invalid request body');
     const scope = resolveTargetWriteScope(parsedUrl, deps.cwd, { codexMdEntries: deps.codexMdEntries });
     scope.options = { cwd: deps.cwd, roots: getAllowedRoots(deps.cwd) };
-    run(parsed, scope);
+    await run(parsed, scope);
   } catch (err) { replyTargetError(res, err); }
 }
 
@@ -259,7 +259,7 @@ function targetRenameFile(req, res, parsedUrl, isLocal, deps) {
 
 // ─── delete ─────────────────────────────────────────────────────────────────
 function targetDeleteFile(req, res, parsedUrl, isLocal, deps) {
-  return withBody(req, res, parsedUrl, isLocal, deps, (parsed, scope) => {
+  return withBody(req, res, parsedUrl, isLocal, deps, async (parsed, scope) => {
     const filePath = parsed.path;
     if (!filePath) throw targetError(400, 'Missing path');
     const segs = requiredTargetRelPath(filePath);
@@ -278,14 +278,14 @@ function targetDeleteFile(req, res, parsedUrl, isLocal, deps) {
       }
       // Defense-in-depth: re-realpath in the window between lstat and rmdir.
       const real2 = realpathSync(full);
-      if (!insidePath(real2, scope.rootReal)) throw targetError(403, 'Path escaped navigation root');
+      if (real2 !== real || !insidePath(real2, scope.rootReal)) throw targetError(403, 'Path escaped navigation root');
       // SECURITY: a recursive rmdir must not bypass the per-file write policy.
       // Scan the subtree and refuse the whole delete if ANY descendant is
       // write-denied (settings.json / credentials / sessions transcripts / …),
       // otherwise deleting ~/.codex would wipe the very files the policy
       // protects one-by-one. Do NOT remove this scan to "speed up" deletes.
       assertSubtreeWritable(real2, scope.options);
-      rmSync(full, { recursive: true, force: true });
+      await fsPromises.rm(real2, { recursive: true, force: true });
     } else if (st.isFile()) {
       unlinkSync(full);
     } else {

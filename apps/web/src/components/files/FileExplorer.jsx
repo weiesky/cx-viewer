@@ -31,7 +31,7 @@ async function readJsonOrThrow(res) {
   throw new Error(reason);
 }
 
-const TreeNode = React.memo(function FileTreeNode({ item, path, depth, onFileClick, expandedPaths, onToggleExpand, currentFile, onFileRenamed, refreshTrigger, onHtmlPreview, onAttachToChat, onInsertPathToChat, onImportFiles, onLaunchWorkspace }) {
+const TreeNode = React.memo(function FileTreeNode({ item, path, depth, onFileClick, expandedPaths, onToggleExpand, currentFile, onFileRenamed, isViewActive, refreshTrigger, onHtmlPreview, onAttachToChat, onInsertPathToChat, onImportFiles, onLaunchWorkspace }) {
   const [children, setChildren] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -52,35 +52,28 @@ const TreeNode = React.memo(function FileTreeNode({ item, path, depth, onFileCli
   const expanded = expandedPaths.has(childPath);
   const isGitIgnored = item.gitIgnored || false;
 
-  const fetchChildren = useCallback(async () => {
+  // Only the current expansion/refresh may update this row. A refresh while
+  // collapsed also invalidates cached children for the next expansion.
+  const isDir = item.type === 'directory';
+  const childrenEpoch = useRef(-1);
+  useEffect(() => {
+    if (!isDir || !expanded || childrenEpoch.current === refreshTrigger) return;
+    let active = true;
     setLoading(true);
     setError(null);
-    try {
-      const res = await fetch(apiUrl(`/api/files?path=${encodeURIComponent(childPath)}`));
-      const data = await readJsonOrThrow(res);
-      setChildren(data);
-    } catch (e) {
-      setError(t('ui.fileExplorer.loadFailed', { reason: e.message }));
-    } finally {
-      setLoading(false);
-    }
-  }, [childPath]);
+    fetch(apiUrl(`/api/files?path=${encodeURIComponent(childPath)}`), { signal: AbortSignal.timeout(15000) })
+      .then(readJsonOrThrow)
+      .then(data => {
+        if (!active) return;
+        childrenEpoch.current = refreshTrigger;
+        setChildren(data);
+      })
+      .catch(e => { if (active) setError(t('ui.fileExplorer.loadFailed', { reason: e.message })); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [childPath, isDir, expanded, refreshTrigger]);
 
-  // expanded 变为 true 时自动加载子节点（恢复展开状态 & 从对话点击路径时级联展开）
-  useEffect(() => {
-    if (item.type === 'directory' && expanded && children === null && !loading) {
-      fetchChildren();
-    }
-  }, [expanded]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // refreshTrigger 变化时，已展开的目录重新加载子节点
-  useEffect(() => {
-    if (refreshTrigger > 0 && item.type === 'directory' && expanded && children !== null) {
-      fetchChildren();
-    }
-  }, [refreshTrigger]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const toggle = useCallback(async () => {
+  const toggle = useCallback(() => {
     if (item.type !== 'directory') {
       const ext = (childPath || '').split('.').pop().toLowerCase();
       // .html/.htm 文件在弹窗 iframe 中预览
@@ -92,17 +85,9 @@ const TreeNode = React.memo(function FileTreeNode({ item, path, depth, onFileCli
       if (onFileClick) onFileClick(childPath);
       return;
     }
-    if (expanded) {
-      onToggleExpand(childPath);
-      return;
-    }
-    if (children === null) {
-      await fetchChildren();
-    }
     onToggleExpand(childPath);
-  }, [expanded, children, childPath, item, onFileClick, onToggleExpand, fetchChildren, onHtmlPreview]);
+  }, [childPath, item, onFileClick, onToggleExpand, onHtmlPreview]);
 
-  const isDir = item.type === 'directory';
   const isSelected = currentFile && currentFile === childPath;
 
   // 选中文件时自动滚动到可见区域
@@ -280,9 +265,9 @@ const TreeNode = React.memo(function FileTreeNode({ item, path, depth, onFileCli
       path: childPath, name: item.name, isDir, renameMode: 'inline',
       startEditing, onFileRenamed, onAttachToChat, onInsertPathToChat,
       onLaunchWorkspace,
-      isActive: () => alive.current,
+      isActive: () => alive.current, isViewActive,
     }),
-    [childPath, item.name, isDir, startEditing, onFileRenamed, onAttachToChat, onInsertPathToChat, onLaunchWorkspace]);
+    [childPath, item.name, isDir, startEditing, onFileRenamed, isViewActive, onAttachToChat, onInsertPathToChat, onLaunchWorkspace]);
 
   const treeItemDiv = (
     <div
@@ -336,13 +321,13 @@ const TreeNode = React.memo(function FileTreeNode({ item, path, depth, onFileCli
         <div className={styles.error} style={{ paddingLeft: 24 + depth * 16 }}>{error}</div>
       )}
       {expanded && children && children.map(child => (
-        <TreeNode key={child.name} item={child} path={childPath} depth={depth + 1} onFileClick={onFileClick} expandedPaths={expandedPaths} onToggleExpand={onToggleExpand} currentFile={currentFile} onFileRenamed={onFileRenamed} refreshTrigger={refreshTrigger} onHtmlPreview={onHtmlPreview} onAttachToChat={onAttachToChat} onInsertPathToChat={onInsertPathToChat} onImportFiles={onImportFiles} onLaunchWorkspace={onLaunchWorkspace} />
+        <TreeNode key={child.name} item={child} path={childPath} depth={depth + 1} onFileClick={onFileClick} expandedPaths={expandedPaths} onToggleExpand={onToggleExpand} currentFile={currentFile} isViewActive={isViewActive} onFileRenamed={onFileRenamed} refreshTrigger={refreshTrigger} onHtmlPreview={onHtmlPreview} onAttachToChat={onAttachToChat} onInsertPathToChat={onInsertPathToChat} onImportFiles={onImportFiles} onLaunchWorkspace={onLaunchWorkspace} />
       ))}
     </>
   );
 });
 
-export default function FileExplorer({ style, onClose, onFileClick, expandedPaths, onToggleExpand, currentFile, refreshTrigger, onManualRefresh, onFileRenamed, onAttachToChat, onInsertPathToChat, onLaunchWorkspace, searchOpen, onToggleSearch, searchGetDirtyPath, onSearchReplaceApplied, onOpenSearchResult }) {
+export default function FileExplorer({ style, onClose, onFileClick, expandedPaths, onToggleExpand, currentFile, refreshTrigger, onManualRefresh, onFileRenamed, isViewActive, onAttachToChat, onInsertPathToChat, onLaunchWorkspace, searchOpen, onToggleSearch, searchGetDirtyPath, onSearchReplaceApplied, onOpenSearchResult }) {
   const [fileBrowserOpen, setFileBrowserOpen] = useState(false);
   const [viewInstance] = useState(() => new URLSearchParams(window.location.search).get('instance'));
   const [items, setItems] = useState(null);
@@ -359,38 +344,28 @@ export default function FileExplorer({ style, onClose, onFileClick, expandedPath
   // 内部拖动（树内文件拖到容器空白处 = 移到项目根目录）的容器高亮状态。
   // 与 externalDragOver 同帧只可能有一个为 true（容器 dragOver handler 用 isInternal 二选一）。
   const [internalContainerDragOver, setInternalContainerDragOver] = useState(false);
-  const mounted = useRef(true);
+  const rootRequest = useRef(0);
   const [refreshing, setRefreshing] = useState(false);
-  const manualRefreshRef = useRef(false);
   const containerRef = useRef(null);
   const autoRefreshCallbackRef = useRef(onManualRefresh);
   const lastAutoRefreshRef = useRef(Date.now());
   autoRefreshCallbackRef.current = onManualRefresh;
 
-  // 重新加载根目录
+  // Initial load, focus and mutation refreshes share one request sequence.
   const refreshRoot = useCallback(() => {
-    if (!mounted.current) return Promise.resolve();
+    const seq = ++rootRequest.current;
     setError(null);
-    return fetch(apiUrl('/api/files?path='))
+    return fetch(apiUrl('/api/files?path='), { signal: AbortSignal.timeout(15000) })
       .then(readJsonOrThrow)
-      .then(data => { if (mounted.current) setItems(data); })
-      .catch(e => { if (mounted.current) setError(t('ui.fileExplorer.loadFailed', { reason: e.message })); });
+      .then(data => { if (seq === rootRequest.current) setItems(data); })
+      .catch(e => { if (seq === rootRequest.current) setError(t('ui.fileExplorer.loadFailed', { reason: e.message })); })
+      .finally(() => { if (seq === rootRequest.current) setRefreshing(false); });
   }, []);
 
   useEffect(() => {
-    mounted.current = true;
-
-    // 加载根目录
-    setError(null);
-    fetch(apiUrl('/api/files?path='))
-      .then(readJsonOrThrow)
-      .then(data => { if (mounted.current) setItems(data); })
-      .catch(e => { if (mounted.current) setError(t('ui.fileExplorer.loadFailed', { reason: e.message })); });
-
-    return () => {
-      mounted.current = false;
-    };
-  }, []); // 空依赖数组，只在挂载时执行一次
+    refreshRoot();
+    return () => { rootRequest.current++; };
+  }, [refreshTrigger, refreshRoot]);
 
   // 项目可能在页面保持打开时被 git pull、安装器或外部编辑器更新。
   // 页面重新可见时刷新整棵已展开的树，避免展示已经不存在的文件。
@@ -412,21 +387,9 @@ export default function FileExplorer({ style, onClose, onFileClick, expandedPath
   }, [refreshRoot]);
 
   const handleManualRefresh = useCallback(() => {
-    manualRefreshRef.current = true;
     setRefreshing(true);
-    onManualRefresh && onManualRefresh();
+    onManualRefresh?.();
   }, [onManualRefresh]);
-
-  // 工具触发的增量刷新
-  useEffect(() => {
-    if (refreshTrigger > 0) {
-      const isManual = manualRefreshRef.current;
-      manualRefreshRef.current = false;
-      Promise.resolve(refreshRoot()).finally(() => {
-        if (isManual && mounted.current) setRefreshing(false);
-      });
-    }
-  }, [refreshTrigger]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const headerMenuItems = useMemo(
     () => buildFileContextMenuItems({ isDir: true, isRemote: false, scope: 'container' }),
@@ -626,7 +589,7 @@ export default function FileExplorer({ style, onClose, onFileClick, expandedPath
         {error && <div className={styles.error}>{error}</div>}
         {!items && !error && <div className={styles.loading}>{t('ui.loading')}</div>}
         {items && items.map(item => (
-          <TreeNode key={item.name} item={item} path="" depth={0} onFileClick={onFileClick} expandedPaths={expandedPaths} onToggleExpand={onToggleExpand} currentFile={currentFile} onFileRenamed={onFileRenamed} refreshTrigger={refreshTrigger} onHtmlPreview={setHtmlPreviewPath} onAttachToChat={onAttachToChat} onInsertPathToChat={onInsertPathToChat} onImportFiles={handleImportFiles} onLaunchWorkspace={onLaunchWorkspace} />
+          <TreeNode key={item.name} item={item} path="" depth={0} onFileClick={onFileClick} expandedPaths={expandedPaths} onToggleExpand={onToggleExpand} currentFile={currentFile} isViewActive={isViewActive} onFileRenamed={onFileRenamed} refreshTrigger={refreshTrigger} onHtmlPreview={setHtmlPreviewPath} onAttachToChat={onAttachToChat} onInsertPathToChat={onInsertPathToChat} onImportFiles={handleImportFiles} onLaunchWorkspace={onLaunchWorkspace} />
         ))}
         {/* Blank area below the list: right-click = the header context menu
             (same 'container' definition). Tree rows have their own Dropdown and
