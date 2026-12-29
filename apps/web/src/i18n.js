@@ -7323,6 +7323,26 @@ const i18nData = {
     "tr": "Ağ",
     "uk": "Мережа"
   },
+  "ui.playAvatarAnimation": {
+    "zh": "播放头像动画",
+    "en": "Play avatar animation",
+    "zh-TW": "播放頭像動畫",
+    "ko": "아바타 애니메이션 재생",
+    "ja": "アバターのアニメーションを再生",
+    "de": "Avatar-Animation abspielen",
+    "es": "Reproducir animación del avatar",
+    "fr": "Lire l’animation de l’avatar",
+    "it": "Riproduci animazione dell’avatar",
+    "da": "Afspil avataranimation",
+    "pl": "Odtwórz animację awatara",
+    "ru": "Воспроизвести анимацию аватара",
+    "ar": "تشغيل حركة الصورة الرمزية",
+    "no": "Spill av avataranimasjon",
+    "pt-BR": "Reproduzir animação do avatar",
+    "th": "เล่นภาพเคลื่อนไหวของอวาตาร์",
+    "tr": "Avatar animasyonunu oynat",
+    "uk": "Відтворити анімацію аватара"
+  },
   "ui.viewRequest": {
     "zh": "查看请求",
     "en": "View Request",
@@ -8433,6 +8453,26 @@ const i18nData = {
     "th": "เปิดในเทอร์มินัล",
     "tr": "Terminalde aç",
     "uk": "Відкрити в терміналі"
+  },
+  "ui.contextMenu.deleteUnconfirmed": {
+    "zh": "无法确认是否已删除「{name}」，请稍后刷新文件列表核实。",
+    "en": "Could not confirm deletion of “{name}”. Refresh the file list later to check.",
+    "zh-TW": "無法確認是否已刪除「{name}」，請稍後重新整理檔案清單確認。",
+    "ko": "‘{name}’ 삭제 여부를 확인할 수 없습니다. 잠시 후 파일 목록을 새로 고쳐 확인하세요.",
+    "ja": "「{name}」の削除を確認できませんでした。しばらくしてからファイル一覧を更新してご確認ください。",
+    "de": "Löschen von „{name}“ konnte nicht bestätigt werden. Aktualisieren Sie die Dateiliste später zur Kontrolle.",
+    "es": "No se pudo confirmar si se eliminó «{name}». Actualiza la lista de archivos más tarde para comprobarlo.",
+    "fr": "Impossible de confirmer la suppression de « {name} ». Actualisez la liste des fichiers plus tard pour vérifier.",
+    "it": "Impossibile confermare l’eliminazione di «{name}». Aggiorna più tardi l’elenco dei file per verificare.",
+    "da": "Kunne ikke bekræfte sletning af ”{name}”. Opdater fillisten senere for at tjekke.",
+    "pl": "Nie udało się potwierdzić usunięcia „{name}”. Odśwież później listę plików, aby to sprawdzić.",
+    "ru": "Не удалось подтвердить удаление «{name}». Обновите список файлов позже для проверки.",
+    "ar": "تعذر تأكيد حذف «{name}». حدّث قائمة الملفات لاحقًا للتحقق.",
+    "no": "Kunne ikke bekrefte sletting av «{name}». Oppdater fillisten senere for å sjekke.",
+    "pt-BR": "Não foi possível confirmar a exclusão de “{name}”. Atualize a lista de arquivos mais tarde para verificar.",
+    "th": "ไม่สามารถยืนยันการลบ “{name}” ได้ โปรดรีเฟรชรายการไฟล์ภายหลังเพื่อตรวจสอบ",
+    "tr": "“{name}” öğesinin silindiği doğrulanamadı. Kontrol etmek için dosya listesini daha sonra yenileyin.",
+    "uk": "Не вдалося підтвердити видалення «{name}». Оновіть список файлів пізніше для перевірки."
   },
   "ui.contextMenu.deleteDirConfirm": {
     "zh": "确定要删除文件夹 {name} 及其所有内容吗？",

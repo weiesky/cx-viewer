@@ -538,7 +538,8 @@ function createSdkSession(instanceKey, queueStore = null) {
       || _modelCatalog?.configuredReasoningEffort || entry?.defaultReasoningEffort || null,
     serviceTier: _threadOptions.serviceTier ?? _modelCatalog?.configuredServiceTier ?? entry?.defaultServiceTier ?? null,
     busy: _queryBusy || !!_dispatchingQueueItem || _messageQueue.length > 0,
-    revision: `${_sessionGeneration}:${_modelSelectionRevision}` };
+    // A reopened workspace can reuse both its directory key and generation.
+    revision: `${_queueEpoch}:${_modelSelectionRevision}` };
   }
 
   async function getPlanUsage() {

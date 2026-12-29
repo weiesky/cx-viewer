@@ -88,6 +88,27 @@ test('delete revalidates a directory swapped after lstat and preserves outside b
   assert.ok(fs.lstatSync(path).isSymbolicLink());
 });
 
+test('recursive deletion awaits disk completion while other requests remain serviceable', async t => {
+  const dir = join(a, 'pending-delete');
+  mkdirSync(dir);
+  const realDir = fs.realpathSync(dir), rm = fs.promises.rm;
+  let started, release;
+  const entered = new Promise(resolve => { started = resolve; });
+  const gate = new Promise(resolve => { release = resolve; });
+  t.mock.method(fs.promises, 'rm', async (path, options) => {
+    if (path === realDir) { started(); await gate; }
+    return rm(path, options);
+  });
+  const pending = remove('pending-delete');
+  try {
+    assert.equal(await Promise.race([entered, pending]), undefined, 'delete returned before asynchronous removal');
+    const response = await fetch(`http://127.0.0.1:${port}/api/files?` + new URLSearchParams({ instance: infoA.instanceKey }));
+    assert.ok((await response.json()).some(item => item.name === 'pending-delete'));
+  } finally { release(); }
+  assert.equal((await pending).status, 200);
+  assert.equal(existsSync(dir), false);
+});
+
 test('ordinary file/directory delete remains scoped to the requested instance', async () => {
   for (const dir of [a, b]) { mkdirSync(join(dir, 'delete-owned')); writeFileSync(join(dir, 'delete-owned/note.txt'), dir === a ? 'A bytes' : 'B canary'); }
   assert.equal((await remove('delete-owned/note.txt')).status, 200);

@@ -29,6 +29,38 @@
   margin: auto;
 }
 
+.replayAvatar {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  transition: transform 160ms ease-out;
+}
+
+.replayAvatar:focus-visible {
+  outline: 2px solid var(--model-logo-mono) !important;
+  outline-offset: 3px;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .replayAvatar:hover {
+    transform: scale(1.1);
+  }
+}
+
+/* Start the knot at the final 3422 ms of the shared timeline. Only the
+   selected eye's turn overlaps this interval. The knot ends the replay. */
+.replayAvatar :global(.cxv-knot),
+.replayAvatar :global(.cxv-knot) > path {
+  animation-delay: calc(3.422s - var(--cxv-pair));
+  animation-iteration-count: 1;
+  animation-fill-mode: forwards;
+}
+
+.replayAvatar :global(.cxv-eye) {
+  animation-delay: calc((var(--cxv-slot) - var(--cxv-replay-slot)) * var(--cxv-pair));
+}
+
 .avatarImg {
   width: 32px;
   height: 32px;

@@ -33,6 +33,33 @@ function confirmOnEnter() {
 let _newWorkspaceInFlight = false;
 let _extractInFlight = false;
 
+async function missingFromParent(url, target, name) {
+  const data = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(5000) })
+    .then(res => res.ok ? res.json() : null).catch(() => null);
+  const entries = target ? data?.entries : data;
+  return Array.isArray(entries) && entries.every(entry => typeof entry?.name === 'string' && entry.name !== name);
+}
+
+// The UI deadline must not discard a late success. If the response is lost
+// entirely, only retry the read, never the destructive request.
+function followDelete(request, missing, active, notify) {
+  let timer, finished = false;
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    clearTimeout(timer);
+    if (active()) notify();
+  };
+  request.then(response => { if (response?.ok) finish(); });
+  const delays = [2000, 4000, 8000, 16000, 30000];
+  const poll = async () => {
+    if (finished || !active()) return;
+    if (await missing()) finish();
+    else if (!finished && delays.length && active()) timer = setTimeout(poll, delays.shift());
+  };
+  timer = setTimeout(poll, delays.shift());
+}
+
 export function createFileMenuHandler({
   path,            // childPath (node scope) or currentPath (container scope; '' = root)
   name,            // item.name (node scope) or '' (container scope)
@@ -44,13 +71,15 @@ export function createFileMenuHandler({
   onInsertPathToChat,
   onLaunchWorkspace,
   isActive = () => true,
+  isViewActive = isActive, // A sidebar row may disappear before its delete response arrives.
   project, instance, target,
   onDownload,      // optional; the modal passes its downloadFile helper
 }) {
   // Freeze the existing exact-instance API URLs before a static confirm modal
   // can outlive its workspace subtree. Late confirmation must never target the new view.
+  const fileUrl = route => apiUrl(withViewParams(withTargetParams('/api/' + (target ? 'target-' : '') + route, target), { project, instance }));
   const urls = Object.fromEntries(['reveal-file', 'open-project-dir', 'open-terminal', 'resolve-path',
-    'rename-file', 'create-file', 'create-dir', 'delete-file', 'extract-archive'].map(name => [name, apiUrl(withViewParams(withTargetParams('/api/' + (target ? 'target-' : '') + name, target), { project, instance }))]));
+    'rename-file', 'create-file', 'create-dir', 'delete-file', 'files', 'extract-archive'].map(name => [name, fileUrl(name)]));
   const downloadUrl = apiUrl(withViewParams(withTargetParams(`/api/download-file?path=${encodeURIComponent(path)}`, target), { project, instance }));
   const workspacesUrl = apiUrl('/api/workspaces');
   return ({ key }) => {
@@ -288,21 +317,38 @@ export function createFileMenuHandler({
           okType: 'danger',
           okText: t('ui.contextMenu.delete'),
           onOk: async () => {
-            let errMsg;
-            try {
-              const r = await fetch(urls['delete-file'], {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ path }),
-              });
-              if (r.ok) { if (onFileRenamed) onFileRenamed(path, null); return; }
-              errMsg = `HTTP ${r.status}`;
-              try { const d = await r.json(); if (d?.error) errMsg = d.error; } catch {}
-            } catch (err) {
-              errMsg = err?.message || 'network error';
+            const active = () => isViewActive() && fileUrl('delete-file') === urls['delete-file'];
+            const notify = () => onFileRenamed?.(path, null);
+            const request = fetch(urls['delete-file'], {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ path }),
+              signal: AbortSignal.timeout(120000),
+            }).catch(() => null);
+            let timer;
+            const deadline = new Promise(resolve => { timer = setTimeout(resolve, 15000); });
+            const r = await Promise.race([request, deadline]);
+            clearTimeout(timer);
+            if (!active()) return;
+            if (r?.ok) { notify(); return; }
+            if (!r || r.status === 404 || r.status === 408 || r.status >= 500) {
+              const parent = path.substring(0, path.lastIndexOf('/'));
+              const listUrl = urls.files + (urls.files.includes('?') ? '&' : '?') + 'path=' + encodeURIComponent(parent);
+              const missing = () => missingFromParent(listUrl, target, name);
+              const removed = await missing();
+              if (!active()) return;
+              if (removed) { notify(); return; }
+              if (!r || r.status === 408 || r.status === 502 || r.status === 504) {
+                followDelete(request, missing, active, notify);
+              }
+              onFileRenamed?.(null, null);
+              message.warning(t('ui.contextMenu.deleteUnconfirmed', { name }));
+              return;
             }
-            message.error(t('ui.contextMenu.deleteFailed', { error: errMsg }));
-            throw new Error(errMsg);
+            const data = await r.json().catch(() => null);
+            const error = data?.error || `HTTP ${r.status}`;
+            message.error(t('ui.contextMenu.deleteFailed', { error }));
+            throw new Error(error);
           },
         });
         break;

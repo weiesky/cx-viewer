@@ -38,6 +38,7 @@ export { getLang, setLang, t as translate } from './src/i18n.js';
 export { ResumeSessionsList } from './src/components/chat/ResumeSessionsPopover.jsx';
 export { default as QuickAutoApproveRows } from './src/components/common/QuickAutoApproveRows.jsx';
 export { default as FileBrowserModal } from './src/components/files/FileBrowserModal.jsx';
+export { default as FileExplorer } from './src/components/files/FileExplorer.jsx';
 export { default as WorkspaceList } from './src/components/dashboard/WorkspaceList.jsx';
 export { default as NewProjectModal } from './src/components/dashboard/NewProjectModal.jsx';
 export { default as VoicePackSettings } from './src/components/settings/VoicePackSettings.jsx';
@@ -2028,6 +2029,111 @@ test('native model picker handles keyboard opening, busy gating, errors and stal
   await pending; assert.equal(picker.state.data.model, 'alpha', 'late response does not alter another view');
 });
 
+test('model picker renders cached choices immediately but only writes with a fresh revision', async t => {
+  const f = fixture(t), { SdkModelPicker } = require(output);
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
+  const cache = new Map();
+  Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: {
+    getItem: key => cache.get(key) ?? null, setItem: (key, value) => cache.set(key, value),
+  } });
+  t.after(() => previous ? Object.defineProperty(globalThis, 'sessionStorage', previous) : delete globalThis.sessionStorage);
+  const pending = [];
+  globalThis.fetch = (url, options) => new Promise(resolve => pending.push({ options, resolve }));
+  const open = (props = {}) => {
+    const picker = new SdkModelPicker(props);
+    picker.setState = patch => Object.assign(picker.state, typeof patch === 'function' ? patch(picker.state) : patch);
+    picker.componentDidMount();
+    t.after(() => picker.componentWillUnmount());
+    picker.setOpen(true);
+    return picker;
+  };
+  const data = { instanceKey: 'a', revision: '1:0', model: 'alpha', reasoningEffort: 'low', busy: true,
+    models: ['alpha', 'beta'].map(model => ({ model, displayName: model,
+      serviceTiers: [{ id: 'priority', name: 'Fast' }], supportedReasoningEfforts: [{ reasoningEffort: 'low' }, { reasoningEffort: 'high' }] })) };
+  const first = open();
+  assert.equal(first.state.loading, true);
+  pending[0].resolve(Response.json(data)); await f.tick();
+  first.componentWillUnmount();
+  const [key] = cache.keys();
+  assert.ok(key && !key.includes('synthetic'));
+  assert.equal(JSON.parse(cache.get(key)).revision, undefined);
+  cache.set(key, JSON.stringify(data)); // Earlier builds also persisted a revision.
+  const warm = open({ reasoningEffort: 'high' });
+  assert.equal(warm.state.loading, false);
+  assert.equal(warm.state.data.reasoningEffort, 'high');
+  assert.equal(warm.render().props.content.props['aria-busy'], false);
+  const select = descendants(warm.render().props.content, node => Array.isArray(node.props?.options))[0];
+  assert.equal(select.props.disabled, false, 'cached busy state must not lock the picker');
+  const fast = descendants(warm.render().props.content, node => typeof node.props?.['aria-pressed'] === 'boolean')[0];
+  assert.equal(fast.props.disabled, true);
+  fast.props.onClick();
+  warm.select('alpha', 'low');
+  assert.equal(pending.length, 2, 'cached controls cannot submit a previous session setting');
+  select.props.onChange('beta');
+  assert.equal(pending[1].options.signal.aborted, false);
+  assert.equal(pending.length, 2);
+  pending[1].resolve(Response.json({ ...data, busy: false, revision: '2:0' })); await f.tick();
+  assert.deepEqual(JSON.parse(pending[2].options.body), { instanceKey: 'a', model: 'beta', revision: '2:0' });
+  pending[2].resolve(Response.json({ ...data, busy: false, model: 'beta', revision: '2:1' })); await f.tick();
+  assert.equal(warm.state.data.model, 'beta');
+  assert.equal(JSON.parse(cache.get(key)).model, 'beta');
+  warm.setOpen(false); warm.setOpen(true);
+  assert.equal(warm.state.loading, false);
+  pending[3].resolve(Response.json({ error: 'offline' }, { status: 502 })); await f.tick();
+  assert.equal(warm.state.error, 'offline');
+  assert.equal(warm.state.data.model, 'beta');
+  warm.select('alpha');
+  assert.equal(pending.length, 4, 'a failed refresh does not reauthorize cached state');
+  window.location.search = '?instance=b';
+  assert.equal(open().state.data, null);
+  window.location.search = '?instance=a';
+  cache.set(key, JSON.stringify({ ...data, models: [null] }));
+  assert.equal(open().state.loading, true);
+});
+
+test('batched live model changes survive refresh and a stale write refetches without retrying the POST', async t => {
+  const f = fixture(t), { SdkModelPicker } = require(output);
+  const picker = new SdkModelPicker({ sdkModel: 'alpha', reasoningEffort: 'low' });
+  picker.componentDidMount();
+  t.after(() => picker.componentWillUnmount());
+  const patches = [], requests = [];
+  picker.setState = patch => patches.push(patch);
+  const flush = () => {
+    for (const patch of patches.splice(0)) Object.assign(picker.state, typeof patch === 'function' ? patch(picker.state) : patch);
+  };
+  globalThis.fetch = (url, options) => new Promise(resolve => requests.push({ options, resolve }));
+  const data = { instanceKey: 'a', revision: '1:0', model: 'alpha', reasoningEffort: 'low', models:
+    ['alpha', 'beta'].map(model => ({ model, displayName: model, supportedReasoningEfforts: [] })) };
+  Object.assign(picker.state, { open: true, data });
+  const previous = picker.props;
+  picker.props = { sdkModel: 'beta', reasoningEffort: 'high', serviceTier: 'priority' };
+  picker.componentDidUpdate(previous); flush();
+  assert.equal(picker.state.data.model, 'beta');
+  assert.equal(picker.state.data.reasoningEffort, 'high');
+  assert.equal(picker.state.data.serviceTier, 'priority');
+  picker.select('alpha', 'low');
+  assert.equal(requests.length, 1);
+  requests[0].resolve(Response.json({ ...data, model: 'beta', revision: '1:1' })); await f.tick(); flush();
+  picker.select('alpha'); flush();
+  requests[1].resolve(Response.json({ code: 'SDK_MODEL_STALE', error: 'stale' }, { status: 409 }));
+  await f.tick(); flush();
+  assert.deepEqual(requests.map(r => r.options.method || 'GET'), ['GET', 'POST', 'GET']);
+  requests[2].resolve(Response.json({ ...data, model: 'beta', revision: '1:2' })); await f.tick(); flush();
+  assert.equal(picker.state.data.revision, '1:2');
+  assert.equal(picker.state.saving, false);
+  picker.setOpen(false); flush(); picker.setOpen(true); flush();
+  picker.select('alpha'); flush();
+  const beforePush = picker.props;
+  picker.props = { ...beforePush, reasoningEffort: 'low' };
+  picker.componentDidUpdate(beforePush); flush();
+  assert.ok(requests[3].options.signal.aborted);
+  requests[3].resolve(Response.json({ ...data, model: 'beta', revision: '1:2' }));
+  requests[4].resolve(Response.json({ ...data, model: 'beta', revision: '1:3' }));
+  await f.tick(); flush();
+  assert.equal(picker.state.data.revision, '1:3');
+  assert.equal(requests.length, 5, 'a new live selection cancels an unsent cached choice');
+});
+
 test('model picker reflects model/effort changes received from another client while closed', t => {
   fixture(t); const { SdkModelPicker } = require(output);
   const picker = new SdkModelPicker({ sdkModel: 'alpha', reasoningEffort: 'low' });
@@ -2373,6 +2479,127 @@ test('static file confirmations retain the original exact-instance URL after a w
     assert.equal(url.searchParams.get('instance'), initial ? 'a' : null);
     assert.equal(url.pathname.endsWith('/api/delete-file'), true);
   }
+});
+
+test('lost delete responses check the original parent without repeating the delete', async t => {
+  const f = fixture(t), { Modal, message } = require('antd');
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let dialog;
+  const warnings = [], changes = [], calls = [];
+  t.mock.method(Modal, 'confirm', config => { dialog = config; });
+  t.mock.method(message, 'warning', text => warnings.push(text));
+  const item = { path: 'src & lib/gone', name: 'gone', isDir: true, onFileRenamed: (...args) => changes.push(args) };
+  let listing = [];
+  globalThis.fetch = async (url, options) => {
+    calls.push(new URL(url, window.location.href));
+    assert.ok(options.signal instanceof AbortSignal);
+    if (options.method === 'POST') throw new DOMException('timeout', 'TimeoutError');
+    assert.equal(options.cache, 'no-store');
+    return Response.json(listing);
+  };
+  f.fileMenu(item)({ key: 'delete' });
+  await dialog.onOk();
+  assert.deepEqual(changes, [['src & lib/gone', null]]);
+  assert.deepEqual(calls.map(url => url.pathname), ['/api/delete-file', '/api/files']);
+  assert.equal(calls[1].searchParams.get('path'), 'src & lib');
+  assert.equal(warnings.length, 0);
+  for (const result of [[{ name: 'gone' }], null, [{}]]) {
+    listing = result;
+    await dialog.onOk();
+    assert.deepEqual(changes.at(-1), [null, null]);
+  }
+  assert.equal(warnings.length, 3);
+  assert.equal(calls.length, 8);
+  listing = { entries: [] };
+  f.fileMenu({ ...item, target: { kind: 'codex-md', id: 'original' } })({ key: 'delete' });
+  await dialog.onOk();
+  const probe = calls.at(-1);
+  assert.equal(probe.pathname, '/api/target-files');
+  assert.equal(probe.searchParams.get('instance'), 'a');
+  assert.equal(probe.searchParams.get('id'), 'original');
+  assert.equal(changes.length, 5);
+  window.location.search = '?instance=b';
+  await dialog.onOk();
+  t.mock.timers.tick(3000); await f.tick();
+  assert.equal(changes.length, 5, 'old dialog cannot change a different workspace');
+});
+
+test('a late delete survives row unmount and settles once, including when the response is lost', async t => {
+  const f = fixture(t), { Modal, message } = require('antd');
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let dialog, reply, posts = 0, reads = 0, exists = true, active = true;
+  const changes = [];
+  t.mock.method(Modal, 'confirm', config => { dialog = config; });
+  t.mock.method(message, 'warning', () => {});
+  globalThis.fetch = async (_, options) => {
+    if (options.method === 'POST') {
+      posts++;
+      return new Promise(resolve => { reply = resolve; });
+    }
+    reads++;
+    return Response.json(exists ? [{ name: 'dir' }] : []);
+  };
+  f.fileMenu({ name: 'dir', path: 'dir', isDir: true, isActive: () => false, isViewActive: () => active,
+    onFileRenamed: (...args) => changes.push(args) })({ key: 'delete' });
+  const first = dialog.onOk();
+  t.mock.timers.tick(15000); await first;
+  assert.deepEqual(changes, [[null, null]]);
+  reply(Response.json({ ok: true })); await f.tick();
+  t.mock.timers.tick(2000); await f.tick();
+  assert.deepEqual(changes, [[null, null], ['dir', null]]);
+  assert.equal(reads, 1);
+  const second = dialog.onOk();
+  t.mock.timers.tick(15000); await second;
+  exists = false;
+  t.mock.timers.tick(2000); await f.tick();
+  assert.deepEqual(changes.slice(2), [[null, null], ['dir', null]]);
+  reply(Response.json({ ok: true })); await f.tick();
+  assert.equal(changes.length, 4, 'a late success after a successful probe is ignored');
+  const third = dialog.onOk();
+  exists = true;
+  t.mock.timers.tick(15000); await third;
+  active = false;
+  reply(Response.json({ ok: true })); await f.tick();
+  t.mock.timers.tick(60000); await f.tick();
+  assert.equal(changes.length, 5, 'a retired workspace cannot receive the late success');
+  assert.equal(posts, 3);
+  assert.equal(reads, 4);
+});
+
+for (const component of ['FileExplorer', 'FileBrowserModal']) {
+  test(`${component} ignores stale listings after deletion`, async t => {
+    const props = { open: true, expandedPaths: new Set(), refreshTrigger: 0 };
+    const f = fixture(t, { component, props, memoize: true });
+    const pending = [];
+    globalThis.fetch = () => new Promise(resolve => pending.push(resolve));
+    f.draw();
+    props.refreshTrigger++;
+    f.draw(); f.draw(); // The modal also increments its cache epoch.
+    assert.equal(pending.length, 2);
+    const kept = { name: 'kept', type: 'directory' };
+    pending[1](Response.json([kept]));
+    await f.tick(); f.draw();
+    pending[0](Response.json([kept, { name: 'deleted', type: 'directory' }]));
+    await f.tick(); f.draw();
+    const rows = descendants(f.tree, node => node.props?.item).map(node => node.props.item.name);
+    assert.deepEqual(rows, component === 'FileExplorer' ? ['kept'] : ['kept', 'kept']); // tree + grid
+  });
+}
+
+test('deleting a directory clears its expanded paths and clean preview but keeps unsaved edits', t => {
+  const f = fixture(t), chat = new f.ChatView({ projectName: 'same' });
+  chat.setState = patch => Object.assign(chat.state, patch(chat.state));
+  chat.state.fileExplorerExpandedPaths = new Set(['src', 'src/lib', 'src2']);
+  chat.state.currentFile = 'src/lib/app.js';
+  chat.handleExplorerRename('src', null);
+  assert.deepEqual([...chat.state.fileExplorerExpandedPaths], ['src2']);
+  assert.equal(chat.state.currentFile, null);
+  chat.state.currentFile = 'src2/next.js';
+  chat.handleExplorerRename('src', null);
+  assert.equal(chat.state.currentFile, 'src2/next.js');
+  chat.handleFileDirtyChange(true, chat.state.currentFile);
+  chat.handleExplorerRename('src2', null);
+  assert.equal(chat.state.currentFile, 'src2/next.js');
 });
 
 test('shared menus retain server-returned paths and keep a failed write open for retry', async t => {
@@ -3455,7 +3682,43 @@ test('MainAgent uses the GPT logo only as a visual fallback, including while str
   assert.equal(getModelInfo(null), null);
 });
 
-test('chat waits in color, streams with a monochrome MainAgent avatar and finishes static', t => {
+test('a static GPT chat avatar replays a random eye and resets only when the knot finishes', t => {
+  const f = fixture(t, { component: () => {
+    const { ModelAvatar, getModelInfo } = require(output);
+    const replay = ModelAvatar.type({ modelInfo: getModelInfo('gpt-6.3-astra') });
+    return replay.type(replay.props);
+  } });
+  const { ChatLoading, ModelAvatar, getModelInfo } = require(output);
+  const gpt = getModelInfo('gpt-6.3-astra');
+  assert.equal(ModelAvatar.type({ modelInfo: gpt, streaming: true }).type, ChatLoading);
+  assert.equal(ModelAvatar.type({ modelInfo: gpt, className: 'team' }).type, 'div');
+  assert.equal(ModelAvatar.type({ modelInfo: getModelInfo('gemini') }).type, 'div');
+  f.draw();
+  assert.equal(f.tree.type, 'button');
+  assert.ok(f.tree.props['aria-label']);
+  const staticIcon = () => f.tree.props.children.props.dangerouslySetInnerHTML?.__html;
+  assert.equal(staticIcon(), gpt.svg);
+  let slot = 0;
+  t.mock.method(Math, 'random', () => (slot + .5) / 5);
+  for (; slot < 5; slot++) {
+    const previous = f.tree.props.children.key;
+    f.tree.props.onClick(); f.draw();
+    assert.equal(f.tree.props.style['--cxv-replay-slot'], slot);
+    assert.notEqual(f.tree.props.children.key, previous);
+    assert.equal(f.tree.props.children.type, ChatLoading);
+    assert.equal(f.tree.props.children.props.svg, gpt.svgAnimated);
+  }
+  const finish = name => {
+    f.tree.props.onAnimationEnd({ target: { classList: { contains: value => value === name } } });
+    f.draw();
+  };
+  finish('cxv-eye');
+  assert.equal(f.tree.props.children.type, ChatLoading);
+  finish('cxv-knot');
+  assert.equal(staticIcon(), gpt.svg);
+});
+
+test('the small waiting icon and streaming avatar share the themed SVG and finish static', t => {
   const f = fixture(t);
   const { ChatLoading, ChatMessage, ModelAvatar } = require(output);
   const React = require('react');
@@ -3467,19 +3730,19 @@ test('chat waits in color, streams with a monochrome MainAgent avatar and finish
     return view._virtuosoFooter || tree;
   };
   const [waiting] = descendants(footer(), node => node.type === ChatLoading);
-  assert.match(renderToStaticMarkup(waiting), /data-palette="color"/);
+  assert.match(renderToStaticMarkup(waiting), /data-theme="light"/);
   for (const model of ['gpt-5', 'gpt-5-codex']) {
     view.props = { ...props, streamingLatest: { model, timestamp: 'live-turn', content: [{ type: 'text', text: 'Hi' }] } };
     const [live] = descendants(footer(), node => node.type === ChatMessage && node.props.showTrailingCursor);
     const shell = new ChatMessage(live.props)._renderAssistantShell(null);
     const [avatar] = descendants(shell, node => node.type === ModelAvatar);
-    assert.match(renderToStaticMarkup(avatar), /data-palette="mono"/);
+    assert.equal(avatar.props.modelInfo.svgAnimated, waiting.props.svg);
     const html = renderToStaticMarkup(React.createElement(React.Fragment, null, waiting, avatar));
     const ids = [...html.matchAll(/Gradient id="([^"]+)"/g)].map(m => m[1]);
     assert.equal(new Set(ids).size, 2);
     assert.match(html, /--cxv-purple: #[\da-f]{6};/i);
     for (const id of ids) assert.ok(html.includes(`url(#${id})`));
-    assert.doesNotMatch(renderToStaticMarkup(React.cloneElement(avatar, { streaming: false })), /data-palette/);
+    assert.doesNotMatch(renderToStaticMarkup(React.cloneElement(avatar, { streaming: false })), /cxv-chatgpt-loading/);
   }
   view.props = { ...props, isStreaming: false };
   assert.equal(descendants(footer(), node => node.type === ChatLoading).length, 0);

@@ -4420,7 +4420,23 @@ class ChatView extends React.Component {
 
   handleExplorerAttach = (filePath) => this._addPendingImage(filePath, 'explorer');
 
+  isExplorerViewActive = () => !this._unmounted;
+
   handleExplorerRename = (oldPath, newPath) => {
+    if (oldPath && newPath === null) {
+      const projectName = this.props.projectName;
+      const removed = path => path === oldPath || path?.startsWith(oldPath + '/');
+      this.setState(prev => {
+        const current = normalizeProjectPath(prev.currentFile);
+        const close = removed(current) && !prev.editorSessionId && this.getOpenFileDirtyPath() !== current;
+        return {
+          ...(close && { currentFile: null, fileVersion: 0, scrollToLine: null, scrollToMatch: null }),
+          fileExplorerExpandedPaths: new Set([...prev.fileExplorerExpandedPaths].filter(path => !removed(path))),
+          fileExplorerRefresh: prev.fileExplorerRefresh + 1,
+        };
+      }, () => saveExpandedPaths(projectName, this.state.fileExplorerExpandedPaths));
+      return;
+    }
     this.setState(prev => ({
       currentFile: prev.currentFile === oldPath ? newPath : prev.currentFile,
       fileExplorerRefresh: prev.fileExplorerRefresh + 1,
@@ -5428,6 +5444,7 @@ class ChatView extends React.Component {
               onAttachToChat={this.handleExplorerAttach}
               onInsertPathToChat={this._handleInsertPathToChat}
               onLaunchWorkspace={this.props.onLaunchWorkspace}
+              isViewActive={this.isExplorerViewActive}
               onFileRenamed={this.handleExplorerRename}
               searchOpen={this.state.searchOpen}
               onToggleSearch={() => this._setSearchOpen(!this.state.searchOpen)}

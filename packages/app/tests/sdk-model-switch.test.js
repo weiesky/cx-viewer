@@ -134,6 +134,26 @@ test('concurrent browser selections accept only one write for the same revision'
   assert.equal(results.find(r => r.status === 'rejected').reason.code, 'SDK_MODEL_STALE');
 });
 
+test('reopening the same directory rejects a Fast toggle from the previous session', async () => {
+  const cwd = join(root, 'reopened');
+  mkdirSync(cwd);
+  const start = model => sdk.initSdkSession(cwd, 'reopened', { codexPath: script, codexArgs: ['--model', model] });
+  const first = start('alpha');
+  const cached = await sdk.listSdkModels(first);
+  sdk.closeSdkSession(first);
+  const second = start('beta');
+  try {
+    assert.equal(second.instanceKey, first.instanceKey);
+    const fresh = await sdk.listSdkModels(second);
+    assert.notEqual(fresh.revision, cached.revision);
+    const result = await call(second, '/api/sdk-model', { instanceKey: first.instanceKey, revision: cached.revision,
+      model: cached.model, reasoningEffort: cached.reasoningEffort, serviceTier: 'priority' });
+    assert.equal(result.status, 409);
+    assert.equal(result.data.code, 'SDK_MODEL_STALE');
+    assert.deepEqual(await sdk.listSdkModels(second), fresh);
+  } finally { sdk.closeSdkSession(second); }
+});
+
 test('malformed catalog, cursor loops and native failures always close the owned catalog client', async () => {
   for (const mode of ['cursor', 'invalid', 'failure', 'tier-type', 'tier-id', 'tier-default']) {
     let stopped = 0;
