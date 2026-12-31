@@ -1,5 +1,12 @@
 # cx-viewer
 
+## 1.2.12
+
+### Patch Changes
+
+- a7d27a0: Keep the last Codex quota visible while switching workspace tabs and refreshing usage.
+- 0c0e0e9: Render user prompts as Markdown in chat with high-contrast text, links, tables and code on dark message bubbles.
+
 ## 1.2.11
 
 ### Patch Changes

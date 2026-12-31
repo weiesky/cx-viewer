@@ -4497,7 +4497,7 @@ class ChatView extends React.Component {
   handleChatMdKeydown = (e) => {
     if (e.key !== 'Enter' && e.key !== ' ') return;
     if (e.repeat) return; // 长按 repeat 会反复打开同一文件
-    const img = e.target.closest('.chat-md img[data-md-image]');
+    const img = e.target.closest('.chat-md img[role="button"]');
     if (img?.src) {
       e.preventDefault();
       this.setState({ mdLightboxSrc: img.src });
@@ -4519,8 +4519,8 @@ class ChatView extends React.Component {
 
   // Intercept copy events whose selection sits entirely inside one assistant bubble's
   // .chat-md markdown body, and write both markdown source (text/plain) and the original
-  // rendered HTML (text/html) to the clipboard. Selections outside .chat-md (user bubbles,
-  // diff cards, cross-bubble selections) fall through to the native copy behavior.
+  // rendered HTML (text/html) to the clipboard. User bubbles, diff cards and
+  // cross-bubble selections fall through to the native copy behavior.
   handleMessageListCopy = (e) => {
     const sel = typeof window !== 'undefined' ? window.getSelection() : null;
     if (!selectionInSingleAssistantMarkdown(sel)) return;

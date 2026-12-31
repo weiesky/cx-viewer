@@ -30,6 +30,8 @@ export default function WorkspaceRoot({ children }) {
   // Never carry a transcript, preferences, approval handlers or sockets across.
   const registry = useRef(null);
   const workspaceLayoutRef = useRef({ viewMode: 'chat', scrollLeft: 0 });
+  // Only the displayed quota survives a tab switch. Each tab owns its request and timer.
+  const sdkUsageRef = useRef(null);
   useEffect(() => {
     const changed = () => flushSync(() => setScope(sdkWorkspaceScope(window.location.href, window.history.state)));
     window.addEventListener('popstate', changed);
@@ -62,6 +64,7 @@ export default function WorkspaceRoot({ children }) {
   const view = React.isValidElement(children) ? React.cloneElement(children, {
     initialWorkspace: target ? { ...registry.current, target, viewMode: workspaceLayoutRef.current.viewMode } : undefined,
     workspaceLayoutRef,
+    sdkUsageRef,
     userProfile,
     onWorkspaceTabsChange: rememberTabs,
     initialApprovalDismissedIds: liveSdkView ? approvalDismissals.get(scope) : undefined,

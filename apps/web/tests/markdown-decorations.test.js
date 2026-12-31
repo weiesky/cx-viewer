@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Marked } from 'marked';
 import { renderMdLink, renderMdImage } from '../src/utils/markdownLinkRenderer.js';
-import { readChatImageBlob, syncChatImages } from '../src/utils/chatImage.js';
+import { readChatImageBlob, showPromptUploads, syncChatImages } from '../src/utils/chatImage.js';
 import { renderMdCodespan } from '../src/utils/markdownCodeSpanRenderer.js';
 const marked = new Marked({renderer:{link:renderMdLink,image:renderMdImage,codespan:renderMdCodespan}});
 test('actual renderers preserve link text, safe attributes, external navigation and inert path candidates',()=>{
@@ -25,6 +25,35 @@ test('assistant Markdown defers absolute local images to the scoped preview endp
   const escaped = marked.parse('![preview](/tmp/%22%20onload=%22x.png)', { chatImages: true });
   assert.doesNotMatch(escaped, /" onload="/);
   assert.match(escaped, /&quot;/);
+});
+
+test('prompt uploads preserve code and links while resolving prose images in the current workspace', t => {
+  const path = '/tmp/cx-viewer-uploads/demo.png';
+  const inserted = [];
+  const text = (tag, data) => ({
+    data, parentElement: { closest: selector => selector.split(', ').includes(tag) },
+    before: (...parts) => inserted.push(...parts),
+    deleteData(start, length) { this.data = this.data.slice(length); },
+  });
+  const prose = text('p', `前 "${path}" 中 [Image: source: ${path}] 后`);
+  const nodes = [text('code', path), text('pre', path), text('a', path), prose];
+  globalThis.window = { location: new URL('http://localhost/?instance=a') };
+  globalThis.NodeFilter = { SHOW_TEXT: 4 };
+  globalThis.document = {
+    createTreeWalker: () => ({ nextNode: () => nodes.shift() }),
+    createElement: () => ({ setAttribute(name, value) { this[name] = value; }, replaceWith(value) { this.fallback = value; } }),
+  };
+  t.after(() => { delete globalThis.document; delete globalThis.NodeFilter; delete globalThis.window; });
+  showPromptUploads({ textContent: prose.data }, 'thumb');
+  assert.deepEqual([inserted.length, inserted[0], inserted[2], prose.data], [4, '前 ', ' 中 ', ' 后']);
+  const img = inserted[1];
+  const url = new URL(img.src, window.location.href);
+  assert.equal(url.pathname, '/api/file-raw');
+  assert.deepEqual(Object.fromEntries(url.searchParams), { path, instance: 'a' });
+  assert.equal(img.tabIndex, 0);
+  assert.equal(img.role, 'button');
+  img.onerror();
+  assert.equal(img.fallback, `"${path}"`);
 });
 
 test('chat previews reject SPA fallback HTML and failed responses', async () => {

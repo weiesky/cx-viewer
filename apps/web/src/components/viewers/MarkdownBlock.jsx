@@ -3,7 +3,8 @@ import { Tooltip } from 'antd';
 import { CopyOutlined, DownloadOutlined, CameraOutlined, SaveOutlined } from '@ant-design/icons';
 import { renderMarkdown } from '../../utils/markdown';
 import { renderIncremental } from '../../utils/markdownIncremental';
-import { syncChatImages } from '../../utils/chatImage';
+import { syncChatImages, showPromptUploads } from '../../utils/chatImage';
+import imageStyles from '../common/ChatImage.module.css';
 import { recordMountSample, DEV_PROFILER_ENABLED } from '../../utils/markdownProfiler';
 import { isMobile, isPad } from '../../env';
 import { t } from '../../i18n';
@@ -13,7 +14,7 @@ import styles from './MarkdownBlock.module.css';
 // markdown ≤ 此字符数视为「简短」，隐藏 hover 的「另存为」操作栏 —— 短内容无下载价值，可直接选中复制。
 const SHORT_MD_CHAR_THRESHOLD = 200;
 
-function MarkdownBlock({ text, className, style, trailingCursor, chatImages }) {
+function MarkdownBlock({ text, className, style, trailingCursor, chatImages, userPrompt }) {
   const [hovered, setHovered] = useState(false);
   const [saveMenuOpen, setSaveMenuOpen] = useState(false);
   const timerRef = useRef(null);
@@ -31,8 +32,12 @@ function MarkdownBlock({ text, className, style, trailingCursor, chatImages }) {
   useEffect(() => () => clearTimeout(timerRef.current), []);
 
   const html = useMemo(
-    () => text ? (trailingCursor ? renderIncremental : renderMarkdown)(text, chatImages) : '',
-    [text, trailingCursor, chatImages]
+    () => {
+      if (!text) return '';
+      if (trailingCursor && !userPrompt) return renderIncremental(text, chatImages);
+      return renderMarkdown(text, chatImages, userPrompt);
+    },
+    [text, trailingCursor, chatImages, userPrompt]
   );
 
   const imageRequests = useRef(null);
@@ -43,7 +48,8 @@ function MarkdownBlock({ text, className, style, trailingCursor, chatImages }) {
     } else if (imageRequests.current) {
       syncChatImages(imageRequests.current, null);
     }
-  }, [html, chatImages]);
+    if (userPrompt) showPromptUploads(wrapRef.current.querySelector('.chat-md'), imageStyles.chatImageImg);
+  }, [html, chatImages, userPrompt]);
   useEffect(() => () => {
     if (imageRequests.current) syncChatImages(imageRequests.current, null);
   }, []);
@@ -60,8 +66,6 @@ function MarkdownBlock({ text, className, style, trailingCursor, chatImages }) {
     }
   });
 
-  if (!text) return null;
-
   const handleMouseEnter = useCallback(() => {
     clearTimeout(timerRef.current);
     setHovered(true);
@@ -71,19 +75,21 @@ function MarkdownBlock({ text, className, style, trailingCursor, chatImages }) {
     timerRef.current = setTimeout(() => { setHovered(false); setSaveMenuOpen(false); }, 150);
   }, []);
 
+  if (!text) return null;
+  const showActions = !userPrompt && (!isMobile || isPad) && text.length > SHORT_MD_CHAR_THRESHOLD;
   return (
     <div
       ref={wrapRef}
       className={styles.mdBlockWrapper}
-      onMouseEnter={(isMobile && !isPad) ? undefined : handleMouseEnter}
-      onMouseLeave={(isMobile && !isPad) ? undefined : handleMouseLeave}
+      onMouseEnter={showActions ? handleMouseEnter : undefined}
+      onMouseLeave={showActions ? handleMouseLeave : undefined}
     >
       <div
         className={`chat-md ${className || ''} ${trailingCursor ? styles.streamingTail : ''}`}
         style={style}
         dangerouslySetInnerHTML={{ __html: html }}
       />
-      {(!isMobile || isPad) && hovered && text.length > SHORT_MD_CHAR_THRESHOLD && (
+      {showActions && hovered && (
         <div className={styles.actionBar} data-html2canvas-ignore>
           <div className={`${styles.hoverPad} ${styles.hoverPadTop}`} aria-hidden="true" />
           <div className={styles.saveAsWrap}

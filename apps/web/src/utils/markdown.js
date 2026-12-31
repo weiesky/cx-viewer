@@ -1,4 +1,4 @@
-import { marked } from 'marked';
+import { marked, Marked } from 'marked';
 import DOMPurify from 'dompurify';
 import { escapeHtml } from './helpers';
 import { setupMermaidAutoRender } from '../hooks/useMermaidRender';
@@ -9,6 +9,20 @@ import { renderMdCodespan } from './markdownCodeSpanRenderer';
 setupMermaidAutoRender();
 
 marked.use({ renderer: { link: renderMdLink, image: renderMdImage, codespan: renderMdCodespan } });
+
+// Prompts can contain pasted HTML or come from IM. Keep tags visible and
+// make remote images opt-in links instead of loading them on history replay.
+const promptMarkdown = new Marked({ renderer: {
+  link: renderMdLink,
+  codespan: renderMdCodespan,
+  html: ({ text }) => escapeHtml(text),
+  image(token) {
+    const preview = renderMdImage.call(this, token);
+    if (preview) return preview;
+    const link = token.text.trim() ? token : { ...token, tokens: [{ type: 'text', text: token.href }] };
+    return renderMdLink.call(this, link) || escapeHtml(token.raw);
+  },
+} });
 
 const _mdCache = new Map();
 const _chatImageCache = new Map();
@@ -23,19 +37,25 @@ const MEMORY_HTML_TAGS = [
 const MEMORY_HTML_ATTRS = ['href', 'title', 'id', 'class', 'open', 'colspan', 'rowspan'];
 const MEMORY_RELATIVE_URI = /^(?:#|(?!\/)(?![a-z][a-z0-9+.-]*:)[^\\\u0000-\u001f]*)$/i;
 
-export function renderMarkdown(text, chatImages = false) {
+function parseMarkdown(parser, text, chatImages) {
+  try {
+    return measureParse(() => DOMPurify.sanitize(parser.parse(text, { breaks: true, chatImages }), { ADD_ATTR: ['target'] }));
+  } catch {
+    return escapeHtml(text);
+  }
+}
+
+export function renderMarkdown(text, chatImages = false, userPrompt = false) {
   if (!text) return '';
+  if (userPrompt) {
+    const html = parseMarkdown(promptMarkdown, text, chatImages);
+    return html.trim() ? html : escapeHtml(text);
+  }
   const cache = chatImages && text.includes('![') ? _chatImageCache : _mdCache;
   const hit = cache.get(text);
   if (hit !== undefined) return hit;
 
-  let html;
-  try {
-    html = measureParse(() => DOMPurify.sanitize(marked.parse(text, { breaks: true, chatImages }), { ADD_ATTR: ['target'] }));
-  } catch (e) {
-    html = escapeHtml(text);
-  }
-
+  const html = parseMarkdown(marked, text, chatImages);
   if (cache.size >= (cache === _chatImageCache ? 64 : _MD_CACHE_MAX)) {
     // evict oldest (Map preserves insertion order)
     cache.delete(cache.keys().next().value);

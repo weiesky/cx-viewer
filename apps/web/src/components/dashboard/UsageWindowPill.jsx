@@ -100,7 +100,7 @@ function localizedWindowName(w, short = false) {
   return label || String(id || '');
 }
 
-function UsageWindowPill({ planUsage }) {
+function UsageWindowPill({ planUsage, stale = false }) {
   const windows = Array.isArray(planUsage?.windows) ? planUsage.windows : [];
   const summaryWindow = useMemo(() => windows[0] || null, [windows]);
   const planMeta = useMemo(() => {
@@ -119,6 +119,7 @@ function UsageWindowPill({ planUsage }) {
   if (!planUsage) return null;
 
   const pillLabel = summaryWindow ? `${windowShort(summaryWindow)} ${fmtPct(summaryWindow.utilization)}` : '—';
+  const staleHint = stale ? t('ui.usage.lastKnown') : '';
 
   const popContent = (
     <div className={styles.pop}>
@@ -126,6 +127,7 @@ function UsageWindowPill({ planUsage }) {
         <div className={styles.popTitle}>{t('ui.usage.title')}</div>
         {planMeta && <div className={styles.popMeta}>{planMeta}</div>}
       </div>
+      {staleHint && <div className={styles.popMeta}>{staleHint}</div>}
       {/* 无边框 table 让「窗口名 / 血条 / 重置时间」三列对齐;百分比用 50px 血条 + 数字叠加展示。 */}
       <table className={styles.popTable}>
         <tbody>
@@ -157,7 +159,8 @@ function UsageWindowPill({ planUsage }) {
       placement="topRight"
       overlayInnerStyle={POPOVER_OVERLAY_STYLE}
     >
-      <span className={styles.usagePill} style={triggerStyle} role="button" tabIndex={0} aria-label={t('ui.usage.ariaLabel')}>
+      <span className={styles.usagePill} style={triggerStyle} role="button" tabIndex={0}
+        aria-label={[t('ui.usage.ariaLabel'), pillLabel, staleHint].filter(Boolean).join(' · ')}>
         <span className={styles.usageFill} />
         <span className={styles.usageContent}>
           <span className={styles.usageText}>{pillLabel}</span>
