@@ -34,6 +34,7 @@ export { default as ScratchTerminal } from './src/components/terminal/ScratchTer
 export { default as TerminalPanel } from './src/components/terminal/TerminalPanel.jsx';
 export { default as WorkspaceRoot } from './src/components/dashboard/WorkspaceRoot.jsx';
 export { default as App } from './src/App.jsx';
+export { renderMarkdown } from './src/utils/markdown.js';
 export { SettingsProvider } from './src/contexts/SettingsContext.jsx';
 export { getLang, setLang, t as translate } from './src/i18n.js';
 export { ResumeSessionsList } from './src/components/chat/ResumeSessionsPopover.jsx';
@@ -1396,6 +1397,48 @@ test('absolute chat previews use a fresh scoped response and never reuse a delet
   for (const props of [{ filePath: 'normal.png' }, { filePath, target: { kind: 'codex-md', id: 'abc' } }, { filePath, editorSession: true }]) {
     assert.doesNotMatch(ImageViewer(props).props.imgSrc, /chatImage/);
   }
+});
+
+test('conversation prompts render Markdown around uploads and keep command and summary handling', t => {
+  fixture(t);
+  const { ChatMessage } = require(output);
+  const render = (text, images) => new ChatMessage({ role: 'user', text, images }).render();
+  const parts = tree => descendants(tree, node => node.props?.userPrompt || node.props?.fallbackText);
+  const text = '## 标题\n\n**粗体** 和 `code`';
+  const [plain] = parts(render(text));
+  assert.equal(plain.type.type.name, 'MarkdownBlock');
+  assert.equal(plain.props.text, text);
+  const path = '/tmp/cx-viewer-uploads/test.png';
+  const mixed = parts(render(`⟦im:dingtalk⟧ ${text}\n"${path}"\n> 引用`, [{ sourceType: 'unavailable', alt: 'attachment' }]));
+  assert.deepEqual(mixed.map(n => n.props.text || n.props.fallbackText), ['attachment', `${text}\n"${path}"\n> 引用`]);
+  assert.equal(mixed[1].type, plain.type);
+  assert.equal(mixed[1].props.chatImages, true);
+  assert.deepEqual(parts(render('/model **demo**')), []);
+  assert.deepEqual(parts(render('This session is being continued from a previous conversation that ran out of context')), []);
+});
+
+test('prompt Markdown keeps upload syntax in context and gives remote images visible links', t => {
+  fixture(t);
+  const { renderMarkdown } = require(output);
+  // No DOM in this fixture. Check the actual Marked output at the sanitizer boundary.
+  const purify = require('dompurify'), original = purify.sanitize;
+  purify.sanitize = html => html;
+  t.after(() => { if (original) purify.sanitize = original; else delete purify.sanitize; });
+  const render = text => renderMarkdown(text, true, true);
+  const path = '/tmp/cx-viewer-uploads/a.png';
+  const html = render(['```sh', path, '```', '**after**', '`' + path + '`', `![preview](${path})`, `[file](${path})`].join('\n'));
+  assert.ok(html.includes(`<pre><code class="language-sh">${path}`));
+  assert.match(html, /<strong>after<\/strong>/);
+  assert.ok(html.includes(path + '</code>'));
+  assert.ok(html.includes(`data-md-image="${path}"`));
+  assert.ok(html.includes(`data-md-file="${path}"`));
+  for (const href of ['https://example.test/image.png', 'assets/test.png']) {
+    const link = render(`![](${href})`);
+    assert.ok(link.includes('>' + href + '</a>'));
+    assert.doesNotMatch(link, /<img/);
+  }
+  assert.match(render('<img src="test">'), /&lt;img/);
+  assert.match(render('[id]: https://example.test'), /\[id\]/);
 });
 
 test('SDK shell-only progress uses existing tool cards and results before any canonical MainAgent entry', t => {

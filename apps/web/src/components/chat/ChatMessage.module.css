@@ -246,6 +246,31 @@
   box-shadow: var(--bubble-user-highlight-shadow-light);
 }
 
+/* User bubbles stay dark in both themes. Scope the chat-md palette to the prompt. */
+.bubbleUser .userMd {
+  --text-primary: #fff;
+  --text-white: #fff;
+  --text-tertiary: #f2f6ff;
+  --text-gray: rgba(255, 255, 255, 0.45);
+  --color-primary-light: rgba(255, 255, 255, 0.65);
+  --color-primary-lighter: #f2f6ff;
+  --code-inline-color: #eef3ff;
+  --code-inline-bg: rgba(0, 0, 0, 0.4);
+  --border-primary: rgba(255, 255, 255, 0.35);
+  --bg-elevated: rgba(0, 0, 0, 0.25);
+  overflow-wrap: anywhere;
+}
+.userMd > :first-child { margin-top: 0; }
+.userMd > :last-child { margin-bottom: 0; }
+.userMd a { text-decoration: underline; text-underline-offset: 2px; }
+.bubbleUser .userMd pre { background: rgba(0, 0, 0, 0.3); }
+.userMd table { display: block; overflow-x: auto; color: inherit; }
+/* Override the global focus reset for links, verified paths and image previews. */
+.bubbleUser :is(a, [tabindex]):focus-visible {
+  outline: 2px solid #fff !important;
+  outline-offset: 2px;
+}
+
 .bubbleAssistant {
   composes: bubble;
   background: var(--bg-container);

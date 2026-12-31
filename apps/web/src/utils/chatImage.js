@@ -1,4 +1,36 @@
 import { apiUrl } from './apiUrl.js';
+import { findUserImageRefs } from '@cxv/core/userImageRefs';
+
+// Resolve legacy upload markers only in ordinary prose after Markdown has
+// identified links, images and code. Never splice the Markdown source itself.
+export function showPromptUploads(root, className) {
+  if (!root || !findUserImageRefs(root.textContent).length) return;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let node = walker.nextNode();
+  while (node) {
+    const next = walker.nextNode();
+    if (!node.parentElement.closest('a, pre, code')) {
+      const refs = findUserImageRefs(node.data);
+      let offset = 0;
+      for (const ref of refs) {
+        const img = document.createElement('img');
+        img.className = className;
+        img.alt = ref.path.split('/').pop();
+        img.loading = 'lazy';
+        img.decoding = 'async';
+        img.referrerPolicy = 'no-referrer';
+        img.tabIndex = 0;
+        img.setAttribute('role', 'button');
+        img.onerror = () => img.replaceWith(ref.raw);
+        img.src = apiUrl(`/api/file-raw?path=${encodeURIComponent(ref.path)}`);
+        node.before(node.data.slice(offset, ref.index), img);
+        offset = ref.index + ref.raw.length;
+      }
+      if (offset) node.deleteData(0, offset);
+    }
+    node = next;
+  }
+}
 
 export function isChatImagePath(path) {
   return /^(?:\/(?![\\/])|[a-z]:[\\/])/i.test(path) && /\.(?:png|jpe?g|gif|webp)$/i.test(path);
