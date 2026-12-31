@@ -33,6 +33,7 @@ export { default as ChatInputBar } from './src/components/chat/ChatInputBar.jsx'
 export { default as ScratchTerminal } from './src/components/terminal/ScratchTerminal.jsx';
 export { default as TerminalPanel } from './src/components/terminal/TerminalPanel.jsx';
 export { default as WorkspaceRoot } from './src/components/dashboard/WorkspaceRoot.jsx';
+export { default as App } from './src/App.jsx';
 export { SettingsProvider } from './src/contexts/SettingsContext.jsx';
 export { getLang, setLang, t as translate } from './src/i18n.js';
 export { ResumeSessionsList } from './src/components/chat/ResumeSessionsPopover.jsx';
@@ -344,7 +345,7 @@ function fixture(t, { blocked = false, component = 'Component', props = {}, memo
     get tree() { return tree; }, set live(rows) { live = rows; }, set listed(rows) { listed = rows; }, set history(data) { history = data; } };
 }
 
-test('SDK footer loads native quota independently of request rows, refreshes, and clears unavailable quota', async t => {
+test('SDK footer keeps quota on refresh failure and clears it on an explicit empty result', async t => {
   const f = fixture(t, { component: 'SdkPlanUsagePill' }), timers = new Map(), requests = [];
   let planUsage = { windows: [{ id: 'codex:primary', utilization: 0.23 }] }, fail = false;
   t.mock.method(globalThis, 'setTimeout', (fn, delay) => { timers.set(1, { fn, delay }); return 1; });
@@ -362,8 +363,61 @@ test('SDK footer loads native quota independently of request rows, refreshes, an
   await timers.get(1).fn(); f.draw();
   assert.equal(f.tree.props.planUsage.windows[0].utilization, 0.31);
   fail = true; await timers.get(1).fn(); f.draw();
+  assert.equal(f.tree.props.planUsage, planUsage);
+  assert.equal(f.tree.props.stale, true);
+  fail = false;
+  const lastGood = planUsage;
+  for (const windows of ['bad', [], [null], [{ utilization: -1 }]]) {
+    planUsage = { windows }; await timers.get(1).fn(); f.draw();
+    assert.equal(f.tree.props.planUsage, lastGood);
+    assert.equal(f.tree.props.stale, true);
+  }
+  planUsage = { windows: [{ utilization: 0 }] }; await timers.get(1).fn(); f.draw();
+  assert.equal(f.tree.props.planUsage, planUsage);
+  assert.equal(f.tree.props.stale, false);
+  planUsage = null; await timers.get(1).fn(); f.draw();
   assert.equal(f.tree.props.planUsage, null);
   f.cleanup(); assert.equal(timers.size, 0); assert.equal(requests[0].options.signal.aborted, true);
+});
+
+test('SDK footer keeps the last displayed quota through rapid tab remounts until the current tab responds', async t => {
+  const React = require('react');
+  const { App, SdkPlanUsagePill } = require(output);
+  const root = fixture(t, { component: 'WorkspaceRoot', props: { children: React.createElement(App) } });
+  root.draw();
+  root.tree.props.children.props.onWorkspaceTabsChange({ sessions: [session('a'), session('b')], sdkMode: true });
+  const usageRef = root.tree.props.children.props.sdkUsageRef;
+  assert.ok(usageRef);
+  window.location.search = '?instance=b';
+  root.windowEvents.get('popstate')(); root.draw();
+  const app = new App(root.tree.props.children.props);
+  const [pill] = descendants(app.render(), node => node.type === SdkPlanUsagePill);
+  assert.equal(pill.props.usageRef, usageRef);
+  const f = fixture(t, { component: 'SdkPlanUsagePill', props: { usageRef } });
+  const pending = {};
+  t.mock.method(globalThis, 'fetch', url => new Promise(resolve => {
+    const instanceKey = new URL(url, window.location.href).searchParams.get('instance');
+    pending[instanceKey] = planUsage => resolve({ ok: true, json: async () => ({ instanceKey, planUsage }) });
+  }));
+  const first = { windows: [{ utilization: 0.26 }] };
+  const latest = { windows: [{ utilization: 0.37 }] };
+  f.draw();
+  assert.equal(f.tree.props.planUsage, null);
+  pending.a(first); await f.tick(); f.draw();
+  for (const instance of ['b', 'c']) {
+    window.location.search = '?instance=' + instance;
+    f.reload();
+    assert.equal(f.tree.props.planUsage, first);
+    assert.equal(f.tree.props.stale, true);
+  }
+  pending.c(latest); await f.tick(); f.draw();
+  assert.equal(f.tree.props.planUsage, latest);
+  assert.equal(f.tree.props.stale, false);
+  pending.b(first); await f.tick();
+  window.location.search = '?instance=a'; f.reload();
+  assert.equal(f.tree.props.planUsage, latest);
+  pending.a(null); await f.tick(); f.reload();
+  assert.equal(f.tree.props.planUsage, null);
 });
 
 test('SDK footer discards quota arriving after workspace switch or unmount', async t => {

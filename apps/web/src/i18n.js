@@ -6963,6 +6963,26 @@ const i18nData = {
     "tr": "Plan kullanımı",
     "uk": "Використання плану"
   },
+  "ui.usage.lastKnown": {
+    "zh": "当前用量尚未更新，显示上次获取的数据",
+    "en": "Showing the last known usage until refreshed",
+    "zh-TW": "目前用量尚未更新，顯示上次取得的資料",
+    "ko": "새로 고칠 때까지 마지막으로 확인된 사용량을 표시합니다",
+    "ja": "更新されるまで前回取得した使用量を表示します",
+    "de": "Bis zur Aktualisierung wird die letzte bekannte Nutzung angezeigt",
+    "es": "Se muestra el último uso conocido hasta que se actualice",
+    "fr": "Dernière utilisation connue en attendant l’actualisation",
+    "it": "Ultimo utilizzo noto in attesa dell’aggiornamento",
+    "da": "Viser seneste kendte forbrug indtil opdatering",
+    "pl": "Do czasu odświeżenia widoczne jest ostatnie znane użycie",
+    "ru": "До обновления показаны последние известные данные",
+    "ar": "يُعرض آخر استخدام معروف حتى التحديث",
+    "no": "Viser sist kjente bruk frem til oppdatering",
+    "pt-BR": "Exibindo o último uso conhecido até a atualização",
+    "th": "แสดงข้อมูลการใช้งานล่าสุดที่ทราบจนกว่าจะรีเฟรช",
+    "tr": "Yenilenene kadar bilinen son kullanım gösterilir",
+    "uk": "До оновлення показано останні відомі дані"
+  },
   "ui.usage.title": {
     "zh": "套餐用量",
     "en": "Plan usage",

@@ -564,7 +564,7 @@ class App extends AppBase {
           <div className={styles.footer}>
             {!this._isLocalLog && this.state.proxyOfficialDefault === true && this.state.planUsage && <CountryFlag />}
             {/* SDK reads native account quota; other live views use captured headers. */}
-            {!this._isLocalLog && this.state.sdkMode ? <SdkPlanUsagePill /> : shouldDisplayPlanUsage({ planUsage: this.state.planUsage, isLocalLog: this._isLocalLog }) && (
+            {!this._isLocalLog && this.state.sdkMode ? <SdkPlanUsagePill usageRef={this.props.sdkUsageRef} /> : shouldDisplayPlanUsage({ planUsage: this.state.planUsage, isLocalLog: this._isLocalLog }) && (
               <UsageWindowPill
                 planUsage={this.state.planUsage}
               />
