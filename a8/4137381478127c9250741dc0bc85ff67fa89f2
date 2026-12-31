@@ -1,0 +1,34 @@
+apps/web/src/components/viewers/ToolResultView.jsx
+  s_df21502f540e37::t_1a08f3ae92d374 14-15
+apps/web/src/components/files/FileContentView.jsx
+  s_df21502f540e37::t_1a08f3ae92d374 60-61,297-298,300-307,311-315
+apps/web/src/utils/fileIcons.jsx
+  s_df21502f540e37::t_1a08f3ae92d374 19-20
+apps/web/tests/file-types.test.js
+  s_df21502f540e37::t_1a08f3ae92d374 14
+apps/web/src/components/git/FullFileDiffView.jsx
+  s_df21502f540e37::t_1a08f3ae92d374 55-56
+apps/web/src/global.css
+  s_df21502f540e37::t_1a08f3ae92d374 94-104,276-285
+apps/web/src/utils/fileTypes.js
+  s_df21502f540e37::t_1a08f3ae92d374 21-25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "a84137381478127c9250741dc0bc85ff67fa89f2",
+  "prompts": {},
+  "sessions": {
+    "s_df21502f540e37": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a1ee-124b-7bb0-8bb3-0b5b92df0075",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_1a08f3ae92d374": 1
+  }
+}

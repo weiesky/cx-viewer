@@ -1,0 +1,38 @@
+docs/refactor/cx-viewer-log-optimization.zh.md
+  s_1f125d15f4c8ae::t_cca38310837b2c 5,9,14,244
+  s_1f125d15f4c8ae::t_aad18521d83cdd 281-282,285-299
+  s_1f125d15f4c8ae::t_c2d516e0ca5107 283-284
+packages/app/lib/sdk-manager.js
+  s_1f125d15f4c8ae::t_033108280bbd4a 1298-1299
+packages/app/tests/sdk-appserver-manager.test.js
+  s_1f125d15f4c8ae::t_56e67e4a75ba99 151-158
+packages/app/tests/sdk-manager.test.js
+  s_1f125d15f4c8ae::t_1557dd61e5c777 56,127-170
+  s_1f125d15f4c8ae::t_1704e920aaec48 171-172
+.changeset/sdk-history-snapshot.md
+  s_1f125d15f4c8ae::t_033108280bbd4a 1-5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "f4aed45c619e8c3d7139d11d9bc550ec67cd0ea4",
+  "prompts": {},
+  "sessions": {
+    "s_1f125d15f4c8ae": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b0b1-206d-7c52-bef1-3e192a78c086",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_033108280bbd4a": 9,
+    "t_1557dd61e5c777": 9,
+    "t_56e67e4a75ba99": 9,
+    "t_aad18521d83cdd": 9,
+    "t_c2d516e0ca5107": 9,
+    "t_cca38310837b2c": 9
+  }
+}

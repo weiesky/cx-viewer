@@ -1,0 +1,103 @@
+packages/app/lib/target-files-fs.js
+  s_f5d644bb60a8eb::t_cc3c61fcedb3b6 33,69,262,281,288
+apps/web/src/components/files/FileBrowserModal.jsx
+  s_f5d644bb60a8eb::t_14cf454661bd52 125,131,427,453-454,503,506,518-519,545,571
+  s_f5d644bb60a8eb::t_4b90bf35c0ee43 481-498
+packages/app/tests/file-move.test.js
+  s_f5d644bb60a8eb::t_fdfde47d16ddfa 91-103,105-111
+  s_f5d644bb60a8eb::t_6348c0d58f5119 104
+apps/web/src/components/chat/ChatView.jsx
+  s_f5d644bb60a8eb::t_14cf454661bd52 4426-4439
+  s_f5d644bb60a8eb::t_36d45bfbaba596 4423-4424,5447
+apps/web/src/components/files/FileExplorer.jsx
+  s_f5d644bb60a8eb::t_f0e2a33b6dd05b 58,60,74
+  s_f5d644bb60a8eb::t_054777ddc6e05f 55-57,59,61,64-73,75-76,89,347,354,356,358,360-362,366-368,391
+  s_f5d644bb60a8eb::t_36d45bfbaba596 34,268,270,324,330,592
+.changeset/file-delete-refresh.md
+  s_f5d644bb60a8eb::t_14cf454661bd52 1-4
+  s_f5d644bb60a8eb::t_9875e1e1da347e 5
+apps/web/src/i18n.js
+  s_f5d644bb60a8eb::t_e1aa5cbe57bacd 8457-8476
+  s_f5d644bb60a8eb::t_04553f3cd3f721 7326-7345
+packages/app/server.js
+  s_f5d644bb60a8eb::t_cc3c61fcedb3b6 3842,3893,3898
+apps/web/tests/sdk-workspace-tabs.test.js
+  s_f5d644bb60a8eb::t_6348c0d58f5119 41,2485,2487-2505,2508-2513,2515-2519,2567-2568,2588-2603
+  s_f5d644bb60a8eb::t_de08d8aab0a64a 2506-2507,2569-2587
+  s_f5d644bb60a8eb::t_1b6bab1ad40cab 2604
+  s_f5d644bb60a8eb::t_5b66ef583d0361 3719-3720
+  s_f5d644bb60a8eb::t_6540bec4a2ac4b 3709,3721,3733,3739,3745
+  s_f5d644bb60a8eb::t_bd24c9f72c1d71 3712
+  s_f5d644bb60a8eb::t_1e177b4cfbeac9 3685-3708,3710-3711,3713-3718
+  s_f5d644bb60a8eb::t_fff8ff509538b9 2033-2050,2053-2058,2061-2066,2072,2078,2080-2084,2087-2093
+  s_f5d644bb60a8eb::t_83a117dfb25262 2032,2051-2052,2059-2060,2067-2071,2073-2077,2079,2085-2086,2094-2123
+  s_f5d644bb60a8eb::t_9875e1e1da347e 2124-2134,2484
+  s_f5d644bb60a8eb::t_debe2e3ff83020 2135-2136
+  s_f5d644bb60a8eb::t_23f44bd93bc2e0 2486,2514,2520-2566
+apps/web/src/components/files/fileContextMenuActions.jsx
+  s_f5d644bb60a8eb::t_25462dd56343e2 80,82,323-325,327,335-336,344-351
+  s_f5d644bb60a8eb::t_a6cd7d44e7e7eb 36-62,74,320-322,326,328-334,337-343
+apps/web/src/utils/helpers.js
+  s_f5d644bb60a8eb::t_6540bec4a2ac4b 86,91
+apps/web/src/components/chat/ChatMessage.jsx
+  s_f5d644bb60a8eb::t_b3b58285be8eb8 104,107,110-123,125-129,146
+  s_f5d644bb60a8eb::t_6540bec4a2ac4b 124,145
+  s_f5d644bb60a8eb::t_fde9f08585d937 147
+apps/web/tests/model-logo-theme.test.js
+  s_f5d644bb60a8eb::t_6540bec4a2ac4b 34,36-40
+.changeset/chat-avatar-replay.md
+  s_f5d644bb60a8eb::t_b3b58285be8eb8 1-4
+  s_f5d644bb60a8eb::t_714915335722bb 5
+apps/web/src/img/chatgpt-loading.svg
+  s_f5d644bb60a8eb::t_6540bec4a2ac4b 1,11
+apps/web/src/components/chat/ChatMessage.module.css
+  s_f5d644bb60a8eb::t_b3b58285be8eb8 32-35,37-63
+  s_f5d644bb60a8eb::t_714915335722bb 36
+apps/web/src/components/chat/SdkModelPicker.jsx
+  s_f5d644bb60a8eb::t_4ef361a5220e24 5,35-36,44,47,61-62,88
+  s_f5d644bb60a8eb::t_dc3de6505f9999 34,37-43,49-56,58,63,65-67,71,89-96,102,119,134
+  s_f5d644bb60a8eb::t_9875e1e1da347e 17,30-31,64
+apps/web/src/utils/sdkModelChip.js
+  s_f5d644bb60a8eb::t_4ef361a5220e24 1,9-13,15-27,32-34,36,38-40
+  s_f5d644bb60a8eb::t_9b313184023903 14,28-31,35,37,53
+.changeset/sdk-model-picker-cache.md
+  s_f5d644bb60a8eb::t_4ef361a5220e24 1-4
+  s_f5d644bb60a8eb::t_9875e1e1da347e 5
+packages/app/lib/sdk-manager.js
+  s_f5d644bb60a8eb::t_9b313184023903 541-542
+packages/app/tests/sdk-model-switch.test.js
+  s_f5d644bb60a8eb::t_83a117dfb25262 137-156
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "c10f2b4d2ccd0a955fcf877cdb945815be2b087b",
+  "prompts": {},
+  "sessions": {
+    "s_f5d644bb60a8eb": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c067-16b2-7171-99d1-37ac50bbf620",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_04553f3cd3f721": 3,
+    "t_054777ddc6e05f": 2,
+    "t_14cf454661bd52": 2,
+    "t_1e177b4cfbeac9": 3,
+    "t_25462dd56343e2": 2,
+    "t_4b90bf35c0ee43": 2,
+    "t_6348c0d58f5119": 2,
+    "t_6540bec4a2ac4b": 4,
+    "t_b3b58285be8eb8": 3,
+    "t_bd24c9f72c1d71": 3,
+    "t_cc3c61fcedb3b6": 2,
+    "t_de08d8aab0a64a": 2,
+    "t_e1aa5cbe57bacd": 2,
+    "t_f0e2a33b6dd05b": 2,
+    "t_fdfde47d16ddfa": 2
+  }
+}

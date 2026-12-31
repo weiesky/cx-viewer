@@ -1,0 +1,25 @@
+packages/app/tests/archive-extract.test.js
+  s_df21502f540e37::t_43baff388b2069 145-175
+packages/app/lib/archive-extract.js
+  s_df21502f540e37::t_a223039355a331 19,156-159,229,270-271,310-311,313
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "d90f90aa8a164bed01e866339bf23465622babe0",
+  "prompts": {},
+  "sessions": {
+    "s_df21502f540e37": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a1ee-124b-7bb0-8bb3-0b5b92df0075",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_43baff388b2069": 2,
+    "t_a223039355a331": 2
+  }
+}

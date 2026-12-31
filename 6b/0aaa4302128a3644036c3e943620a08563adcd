@@ -1,0 +1,33 @@
+apps/web/src/utils/skillsParser.js
+  s_facc16f9512091::t_e2f2e55da476d2 82-103
+apps/web/src/components/dashboard/CachePopoverContent.jsx
+  s_facc16f9512091::t_15e45c5eb160df 8,126,251-269,271-300,302-308,335,338,352,633
+  s_facc16f9512091::t_89f2e1afeab3f8 33
+  s_facc16f9512091::t_9a7f8fbd7aca1f 270,301
+apps/web/tests/skills-parser.test.js
+  s_facc16f9512091::t_c49f27f4aefdf3 4-41
+apps/web/tests/sdk-workspace-tabs.test.js
+  s_facc16f9512091::t_b41cb0d61a0c0c 2714-2716,2723,2725-2736
+.changeset/context-plugin-groups.md
+  s_facc16f9512091::t_c729bbf1bf96aa 1-5
+apps/web/src/components/dashboard/CachePopoverContent.module.css
+  s_facc16f9512091::t_c729bbf1bf96aa 534
+  s_facc16f9512091::t_80fdbd55d9ad4c 497-503,506-508,513-533,535-536
+  s_facc16f9512091::t_9a7f8fbd7aca1f 504-505,509-512
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "6b0aaa4302128a3644036c3e943620a08563adcd",
+  "prompts": {},
+  "sessions": {
+    "s_facc16f9512091": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a62a-3ebe-7fd0-b315-391476d44463",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  }
+}

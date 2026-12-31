@@ -1,0 +1,30 @@
+packages/app/lib/log-v2/session-summary.js
+  s_1f125d15f4c8ae::t_572b51b6578e59 103,105-107
+.changeset/log-summary-input-hashes.md
+  s_1f125d15f4c8ae::t_1e98f1061c14e7 1-5
+packages/app/lib/log-v2/writer.js
+  s_1f125d15f4c8ae::t_572b51b6578e59 652,654,773
+packages/app/tests/log-v2-session-summary.test.js
+  s_1f125d15f4c8ae::t_572b51b6578e59 158-183
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "65af000911252a19b8a2890ed17a77ea4e22dd4e",
+  "prompts": {},
+  "sessions": {
+    "s_1f125d15f4c8ae": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b0b1-206d-7c52-bef1-3e192a78c086",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_1e98f1061c14e7": 14,
+    "t_572b51b6578e59": 14,
+    "t_964d64c2d3e593": 14
+  }
+}

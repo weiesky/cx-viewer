@@ -1,0 +1,35 @@
+pnpm-workspace.yaml
+  s_649e07b91a31ca::t_b3812af7685860 17-18
+apps/web/package.json
+  s_649e07b91a31ca::t_b3812af7685860 60
+.changeset/secure-build-dependencies.md
+  s_649e07b91a31ca::t_b3812af7685860 1-5
+pnpm-lock.yaml
+  s_649e07b91a31ca::t_8bc00b6c74d707 9,169,240-241,2498-2499,4430-4431,5704,6832,6840,7090,7247,7771-7774,7790,9638,9641-9642
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "a46ecdb238883603885dc832a712a39714e545f4",
+  "prompts": {},
+  "sessions": {
+    "s_649e07b91a31ca": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b34e-e6ba-7b92-a8d7-f95ffeee087e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_672ab29e257fa2": 23,
+    "t_9670a3ca57de3f": 22,
+    "t_af8dd5da794884": 23,
+    "t_b3812af7685860": 23,
+    "t_cef9adb3be6faa": 25,
+    "t_d2fa577eded3ec": 25,
+    "t_de69e3ed7fbb53": 25,
+    "t_e38c7afc9a946c": 22
+  }
+}

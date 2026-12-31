@@ -1,0 +1,67 @@
+apps/web/src/components/chat/ChatView.jsx
+  s_ce9e87f1df739f::t_972a84b9710bcc 60,4539-4541
+apps/web/src/components/agentloop/AgentLoopModal.jsx
+  s_ce9e87f1df739f::t_8f60af347f94bd 1-310
+apps/web/src/i18n.js
+  s_ce9e87f1df739f::t_8f60af347f94bd 5484-5515
+apps/web/src/components/agentloop/Minimap.jsx
+  s_ce9e87f1df739f::t_8f60af347f94bd 1-144
+apps/web/src/components/agentloop/AgentLoopButton.jsx
+  s_ce9e87f1df739f::t_8f60af347f94bd 1-28
+apps/web/src/components/agentloop/AgentLoopModal.module.css
+  s_ce9e87f1df739f::t_8f60af347f94bd 1-440
+apps/web/src/components/agentloop/TimelineView.jsx
+  s_ce9e87f1df739f::t_8f60af347f94bd 1-214,221-258,262-264,266-285,289-291,293-323
+  s_ce9e87f1df739f::t_a7bb21e02f6a60 215-220,259-261,265,286-288,292
+apps/web/src/App.module.css
+  s_ce9e87f1df739f::t_8f60af347f94bd 58-87
+apps/web/src/components/agentloop/DetailsPanel.jsx
+  s_ce9e87f1df739f::t_8f60af347f94bd 1-94
+packages/app/lib/sdk-manager.js
+  s_ce9e87f1df739f::t_a546b56a5614f6 1220
+.changeset/agent-loop-analysis.md
+  s_ce9e87f1df739f::t_b37b7ab596c4cf 1-5
+packages/app/lib/sdk-appserver-transport.js
+  s_ce9e87f1df739f::t_a546b56a5614f6 238-242,462
+apps/web/src/components/agentloop/TimeAxis.jsx
+  s_ce9e87f1df739f::t_8f60af347f94bd 1-58
+apps/web/src/utils/agentLoopModel.js
+  s_ce9e87f1df739f::t_039d000344b586 1-5,8-150,152-160,169-172,176-183,185-186,188-205,207-218,220-301,304-320,325-332,334-488,490-509,513-542,545-692
+  s_ce9e87f1df739f::t_ca9205028611c8 6-7,151,161-168,184,187,206,219,302-303,321-324,333
+  s_ce9e87f1df739f::t_d8a86dfda0c883 173-175
+  s_ce9e87f1df739f::t_66aa89dbe7e4c7 489,510-512,543-544
+apps/web/src/App.jsx
+  s_ce9e87f1df739f::t_972a84b9710bcc 10,33-34,36-39,485-488,523,571-576
+packages/app/lib/appserver-bridge.js
+  s_ce9e87f1df739f::t_a546b56a5614f6 362,1374,1380,1559,1789,2009,2080-2081,2104-2106
+apps/web/tests/agent-loop-model.test.js
+  s_ce9e87f1df739f::t_5ea7727a066abf 1-60
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ee546c48778465d24475492b7ca6e1cb00fc720d",
+  "prompts": {},
+  "sessions": {
+    "s_ce9e87f1df739f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26bcf-a38e-7072-80a3-b85e54949344",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_039d000344b586": 6,
+    "t_5ea7727a066abf": 6,
+    "t_66aa89dbe7e4c7": 6,
+    "t_8f60af347f94bd": 6,
+    "t_972a84b9710bcc": 6,
+    "t_a546b56a5614f6": 6,
+    "t_a7bb21e02f6a60": 6,
+    "t_b37b7ab596c4cf": 6,
+    "t_ca9205028611c8": 6,
+    "t_d8a86dfda0c883": 6
+  }
+}

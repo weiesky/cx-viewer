@@ -1,0 +1,61 @@
+apps/web/src/components/chat/ChatMessage.jsx
+  s_baea7d4ccf4601::t_fc21ac2443a0f0 989
+apps/web/src/components/viewers/MarkdownBlock.jsx
+  s_baea7d4ccf4601::t_8406471e743b75 35-39
+  s_baea7d4ccf4601::t_b567569540ae29 6-7,51-52
+  s_baea7d4ccf4601::t_63f5529b724737 17,40,78-79,84-85,92
+apps/web/tests/sdk-workspace-tabs.test.js
+  s_baea7d4ccf4601::t_d2439f05b9ca44 37,1413,1415,1418-1442
+  s_baea7d4ccf4601::t_775edd4498f525 1402-1412,1414,1416-1417
+  s_2bfe4b44cae33e::t_dbe01a7e3b3d15 1443
+apps/web/src/utils/chatImage.js
+  s_baea7d4ccf4601::t_b567569540ae29 2-33
+apps/web/tests/markdown-decorations.test.js
+  s_baea7d4ccf4601::t_8050d3e46c9a6b 5,30-56
+  s_2643f132508f91::t_67c7bb9e21443c 57-58
+apps/web/src/components/chat/ChatMessage.module.css
+  s_baea7d4ccf4601::t_b567569540ae29 268-272
+  s_baea7d4ccf4601::t_63f5529b724737 249-266,273
+  s_baea7d4ccf4601::t_8406471e743b75 267
+apps/web/src/components/chat/ChatView.jsx
+  s_baea7d4ccf4601::t_b567569540ae29 4500,4522-4523
+.changeset/user-prompt-markdown.md
+  s_baea7d4ccf4601::t_8406471e743b75 1-5
+apps/web/src/utils/markdown.js
+  s_baea7d4ccf4601::t_8406471e743b75 40-46,58
+  s_baea7d4ccf4601::t_b567569540ae29 20-23,50-53
+  s_baea7d4ccf4601::t_63f5529b724737 1,13-19,24-26,48
+  s_2bfe4b44cae33e::t_ea575df1e813f1 47
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "0c0e0e944598a8137588e1f57ebc7fe071963e3e",
+  "prompts": {},
+  "sessions": {
+    "s_2643f132508f91": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c4cc-0753-7c00-b85d-42e8d159e243",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    },
+    "s_2bfe4b44cae33e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c240-1175-7893-b761-bba2b23ac832",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    },
+    "s_baea7d4ccf4601": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c6eb-3146-7901-8e5f-ce3a1d2850b3",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  }
+}

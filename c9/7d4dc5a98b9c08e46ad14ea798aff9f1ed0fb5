@@ -1,0 +1,35 @@
+apps/web/tests/model-logo-theme.test.js
+  s_3fdd3602d482e9::t_8a769bc5b41ac9 54-72
+.changeset/chat-loading-inner-ring.md
+  s_3fdd3602d482e9::t_8a769bc5b41ac9 1-5
+apps/web/src/img/chatgpt-loading.svg
+  s_3fdd3602d482e9::t_e54b2c2f86a8d4 34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "c97d4dc5a98b9c08e46ad14ea798aff9f1ed0fb5",
+  "prompts": {},
+  "sessions": {
+    "s_3fdd3602d482e9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b287-883a-7050-86fd-3474549611e8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_6370f2a4a05f32": 4,
+    "t_68a3836ec515e9": 5,
+    "t_6cc78f0c6df8bf": 5,
+    "t_760e6dfdf0ad61": 5,
+    "t_8a769bc5b41ac9": 3,
+    "t_98f66223d8c84f": 5,
+    "t_b01d96a8594ad6": 4,
+    "t_da981a87c08c61": 4,
+    "t_e54b2c2f86a8d4": 3,
+    "t_f086acb2a57464": 4
+  }
+}

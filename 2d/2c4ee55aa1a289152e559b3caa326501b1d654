@@ -1,0 +1,131 @@
+scripts/tarball-baseline.json
+  s_649e07b91a31ca::t_700e9c1d8abf40 523
+  s_649e07b91a31ca::t_3eace41ce3d1cd 524
+packages/app/lib/log-v2/timeline-read.js
+  s_649e07b91a31ca::t_21571ef165ea93 46
+apps/web/src/components/dashboard/SdkWorkspaceTabs.module.css
+  s_649e07b91a31ca::t_3ccba72e53910e 69
+packages/app/tests/log-v2-storage-guards.test.js
+  s_649e07b91a31ca::t_82dcfdfbb8b1ce 3,7-8,10,14-25,27-30,32-33,35-43,45
+  s_649e07b91a31ca::t_73441764be6070 9,26,31,34,44
+  s_649e07b91a31ca::t_5b328f514bf86e 46-62
+  s_649e07b91a31ca::t_ae5fa3b949be40 63
+packages/core/src/log-v2/entry-codec.js
+  s_649e07b91a31ca::t_21571ef165ea93 107-108,111,115-120
+packages/app/lib/log-v2/materializer.js
+  s_649e07b91a31ca::t_150946c795b01e 7,296,299-300,338-340,344-347,350
+  s_649e07b91a31ca::t_0f1337884063a2 12,341-342,349,351-353
+  s_649e07b91a31ca::t_a2eb187bff5ae2 336,348,354-355,360
+  s_649e07b91a31ca::t_eb3afb7d1d1877 298,312,337,343
+packages/app/server.js
+  s_649e07b91a31ca::t_d8ba17aa16f734 1699-1701
+packages/app/lib/log-v2/storage.js
+  s_649e07b91a31ca::t_0f1337884063a2 268,283-287
+  s_649e07b91a31ca::t_0137316955b362 22,484,511-530,557-559
+  s_649e07b91a31ca::t_112be832a07570 493-497,499-500,542-543,545-556,560-564
+  s_649e07b91a31ca::t_700e9c1d8abf40 498,504-510,569
+  s_649e07b91a31ca::t_21571ef165ea93 453,473
+  s_649e07b91a31ca::t_dd3c714f3ee49a 531-541,544
+  s_649e07b91a31ca::t_df6e533fcb940e 230-267,271
+  s_649e07b91a31ca::t_808274cf2126a6 273-278
+packages/app/tests/stats-worker.test.js
+  s_649e07b91a31ca::t_73131a9a66ee05 3,7-8,11,41-148,170-197
+  s_649e07b91a31ca::t_df5cfd1474cdb8 12,15-40,198-248,275-297
+  s_649e07b91a31ca::t_bb6895f22b020c 160-164
+  s_649e07b91a31ca::t_18f251f34e3f58 149-159,165-169
+  s_649e07b91a31ca::t_82dcfdfbb8b1ce 9,249-274
+packages/app/lib/stats-cache.js
+  s_649e07b91a31ca::t_5e56a0bd0eb095 7,14,16,23-27,29,70,73-91,112-114,116,121,124-125
+  s_649e07b91a31ca::t_3eace41ce3d1cd 57,59,61,108
+  s_649e07b91a31ca::t_d8ba17aa16f734 107,110
+  s_649e07b91a31ca::t_dd3c714f3ee49a 8,109
+  s_649e07b91a31ca::t_4c26eb8dc72b0b 40,45,50
+  s_649e07b91a31ca::t_97dc4cd637b908 1-6,9-13,15,17-22,28,30-39,41-44,46-49,51-56,58,60,62-69,71-72,92-106,111,115,117-120,122-123,126-129
+packages/app/lib/stats-worker.js
+  s_649e07b91a31ca::t_bc749971527851 2,6-9,143-144,151-156
+  s_649e07b91a31ca::t_a2eb187bff5ae2 22-25
+  s_649e07b91a31ca::t_fedf570840b70a 1,3,10-13,135-142,157-162,164-166,168-212,214
+  s_649e07b91a31ca::t_3eace41ce3d1cd 15,132-133,234
+  s_649e07b91a31ca::t_bb6895f22b020c 145-150
+  s_649e07b91a31ca::t_24d6631b69f105 14,28-89,91-92,95-107,110,113,120,127,167
+  s_649e07b91a31ca::t_fc495046cb4227 134
+docs/log-store-v2.md
+  s_649e07b91a31ca::t_1ffe30755056ca 68-72
+  s_649e07b91a31ca::t_d8ba17aa16f734 55-67,73-79
+apps/web/tests/sdk-workspace-tabs.test.js
+  s_649e07b91a31ca::t_5b328f514bf86e 3537-3567
+packages/app/lib/stats-verifier.js
+  s_649e07b91a31ca::t_1ffe30755056ca 44
+  s_649e07b91a31ca::t_dd3c714f3ee49a 3,22,45,50,57-67
+  s_649e07b91a31ca::t_843d3405af1bc5 1-2,4-21,23-43,46-49,51-56,68-85
+handoffs/cc-viewer-stats-worker.md
+  s_649e07b91a31ca::t_f2f33bc4e4cf61 11,52,61-65,81,83-84,86,88,97,99,111,116,121,191,194,203
+  s_649e07b91a31ca::t_79bf372e00c8b3 1-10,12-51,53-60,66-80,82,85,87,89-96,98,100-110,112-115,117-120,122-190,192-193,195-202,204
+.changeset/workspace-tab-divider.md
+  s_649e07b91a31ca::t_3ccba72e53910e 1-5
+apps/web/src/components/dashboard/AppHeader.jsx
+  s_649e07b91a31ca::t_34d8ce5e894a35 116-138,877,1128-1129,1132-1148,1184,1962
+  s_649e07b91a31ca::t_5b328f514bf86e 494,1130-1131
+packages/app/lib/log-v2/shards.js
+  s_649e07b91a31ca::t_21571ef165ea93 7,93,95-99,103-105
+packages/app/lib/log-v2/archive-scanner.js
+  s_649e07b91a31ca::t_eb3afb7d1d1877 4,113-116,119,126,145,160,174,184-194,229-230,236,244-246,249,252,260-262
+  s_649e07b91a31ca::t_a2eb187bff5ae2 123-125,127,208-210,213-215,227-228,235
+  s_649e07b91a31ca::t_150946c795b01e 247
+  s_649e07b91a31ca::t_e5fdf4440b4025 195
+  s_649e07b91a31ca::t_d1b5645167dd3e 263
+.changeset/stats-stream-archive.md
+  s_649e07b91a31ca::t_df6e533fcb940e 1-4
+  s_649e07b91a31ca::t_1ffe30755056ca 5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "2d2c4ee55aa1a289152e559b3caa326501b1d654",
+  "prompts": {},
+  "sessions": {
+    "s_649e07b91a31ca": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b34e-e6ba-7b92-a8d7-f95ffeee087e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_0137316955b362": 17,
+    "t_0f1337884063a2": 16,
+    "t_112be832a07570": 17,
+    "t_150946c795b01e": 16,
+    "t_18f251f34e3f58": 16,
+    "t_1ffe30755056ca": 17,
+    "t_21571ef165ea93": 16,
+    "t_24d6631b69f105": 16,
+    "t_2f7db556b60dd2": 15,
+    "t_34d8ce5e894a35": 15,
+    "t_3ccba72e53910e": 19,
+    "t_3eace41ce3d1cd": 17,
+    "t_4c26eb8dc72b0b": 16,
+    "t_5b328f514bf86e": 15,
+    "t_5e56a0bd0eb095": 16,
+    "t_700e9c1d8abf40": 16,
+    "t_73131a9a66ee05": 16,
+    "t_73441764be6070": 17,
+    "t_79bf372e00c8b3": 18,
+    "t_808274cf2126a6": 15,
+    "t_82dcfdfbb8b1ce": 17,
+    "t_843d3405af1bc5": 17,
+    "t_97dc4cd637b908": 16,
+    "t_a2eb187bff5ae2": 15,
+    "t_bb6895f22b020c": 16,
+    "t_bc749971527851": 16,
+    "t_d8ba17aa16f734": 16,
+    "t_dd3c714f3ee49a": 17,
+    "t_df5cfd1474cdb8": 15,
+    "t_df6e533fcb940e": 15,
+    "t_eb3afb7d1d1877": 16,
+    "t_f2f33bc4e4cf61": 18,
+    "t_fedf570840b70a": 16
+  }
+}

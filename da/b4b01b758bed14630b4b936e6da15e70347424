@@ -1,0 +1,89 @@
+apps/web/src/components/viewers/ArchivePreview.module.css
+  s_df21502f540e37::t_ba654253f72880 60,91-111
+apps/web/package.json
+  s_df21502f540e37::t_5ccd4ca0d7366d 51
+apps/web/tests/pdf-preview.test.js
+  s_df21502f540e37::t_ba654253f72880 1-221,223-226
+  s_df21502f540e37::t_d5e80c4483ef5d 222
+apps/web/src/components/viewers/SubtitlePreview.module.css
+  s_df21502f540e37::t_ba654253f72880 62,68-88
+apps/web/tests/pdf-preview-liveness.test.js
+  s_df21502f540e37::t_ba654253f72880 1-194,196-260
+  s_df21502f540e37::t_b4754740c34548 195
+apps/web/src/utils/previewKind.js
+  s_df21502f540e37::t_ba654253f72880 4,24-25,27
+apps/web/src/components/viewers/ArchivePreview.jsx
+  s_df21502f540e37::t_ba654253f72880 272,275
+apps/web/src/components/viewers/UnsupportedFilePreview.module.css
+  s_df21502f540e37::t_ba654253f72880 44,49-69
+apps/web/tests/preview-kind.test.js
+  s_df21502f540e37::t_ba654253f72880 34-35
+apps/web/public/assets/pdfjs/cmaps/LICENSE
+  s_df21502f540e37::t_4067ff8f36bc25 1-36
+apps/web/src/components/viewers/PdfPreview.jsx
+  s_df21502f540e37::t_ba654253f72880 1-484
+apps/web/src/components/viewers/PdfPreview.module.css
+  s_df21502f540e37::t_ba654253f72880 1-128
+packages/app/server.js
+  s_df21502f540e37::t_ba654253f72880 1724-1727
+apps/web/src/components/viewers/AudioPreview.jsx
+  s_df21502f540e37::t_ba654253f72880 22,25
+pnpm-workspace.yaml
+  s_df21502f540e37::t_5ccd4ca0d7366d 24-27
+apps/web/src/components/viewers/UnsupportedFilePreview.jsx
+  s_df21502f540e37::t_ba654253f72880 17,20
+apps/web/src/utils/pdfPreview.js
+  s_df21502f540e37::t_ba654253f72880 1-47
+apps/web/public/assets/pdfjs/standard_fonts/LICENSE_LIBERATION
+  s_df21502f540e37::t_4067ff8f36bc25 1-363
+apps/web/src/components/viewers/AudioPreview.module.css
+  s_df21502f540e37::t_ba654253f72880 44,50-70
+apps/web/src/components/viewers/SubtitlePreview.jsx
+  s_df21502f540e37::t_ba654253f72880 106,127
+apps/web/src/i18n.js
+  s_df21502f540e37::t_cee84eee6dd610 3030-3033,3035-3051,3053-3054,3056-3074
+  s_df21502f540e37::t_5537f1040847bd 3034,3052,3055
+apps/web/src/components/files/FileContentView.jsx
+  s_df21502f540e37::t_ba654253f72880 344-351,1134-1139
+  s_df21502f540e37::t_67adc9c9081ef3 1140-1142
+apps/web/public/assets/pdfjs/cmaps/CNS2-V.bcmap
+  s_df21502f540e37::t_40cee570b29fa8 1-3
+apps/web/public/assets/pdfjs/cmaps/ETenms-B5-H.bcmap
+  s_df21502f540e37::t_5efcce4319436f 1-3
+apps/web/public/assets/pdfjs/cmaps/GB-H.bcmap
+  s_df21502f540e37::t_a3c1e841ccbc27 1-4
+apps/web/public/assets/pdfjs/iccs/LICENSE
+  s_df21502f540e37::t_e499b830e8fa15 1-116
+apps/web/public/assets/pdfjs/standard_fonts/LICENSE_FOXIT
+  s_df21502f540e37::t_c81499c9031def 1-27
+apps/web/public/assets/pdfjs/wasm/jbig2_nowasm_fallback.js
+  s_df21502f540e37::t_aefb745eda9c8e 1-2
+apps/web/public/assets/pdfjs/wasm/openjpeg_nowasm_fallback.js
+  s_df21502f540e37::t_c53419a966b944 1-2
+apps/web/tests/preview-i18n-params.test.js
+  s_df21502f540e37::t_49e5e082fa9ec2 10-11
+pnpm-lock.yaml
+  s_df21502f540e37::t_e69874ba364705 211-213,3651-3654,4562-4564,8756-8757
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "dab4b01b758bed14630b4b936e6da15e70347424",
+  "prompts": {},
+  "sessions": {
+    "s_df21502f540e37": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a1ee-124b-7bb0-8bb3-0b5b92df0075",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_4067ff8f36bc25": 1,
+    "t_5ccd4ca0d7366d": 1,
+    "t_ba654253f72880": 1,
+    "t_cee84eee6dd610": 1
+  }
+}

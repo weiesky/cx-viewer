@@ -1,0 +1,81 @@
+apps/web/src/img/chatgpt-loading.svg
+  s_649e07b91a31ca::t_c8a6e60346a652 18-19,30-32,38-39,43-44,48-49,53,59-64,76,79-80,82-85
+  s_649e07b91a31ca::t_3f6a79ac3b83b9 66,68-70,73,77,86,108,129,144
+  s_649e07b91a31ca::t_83da243b3054fa 24
+  s_649e07b91a31ca::t_ce39125109fced 101,110,116,123,139
+  s_649e07b91a31ca::t_3f9172328014c8 99
+  s_649e07b91a31ca::t_512ef93a7693a0 22,25,33,75,81,100,109,115,122,138
+  s_649e07b91a31ca::t_bfdcf01512b1cb 1-9,11-16,20,74,78,90,97-98,102-107,111-114,117-121,124-128,130-137,140-143
+  s_649e07b91a31ca::t_b91e4d08d4f862 54
+  s_649e07b91a31ca::t_d9889f7b1ba0f3 58
+  s_649e07b91a31ca::t_e014450b18530c 65
+  s_649e07b91a31ca::t_3f2c11617eabed 67
+  s_649e07b91a31ca::t_847c908f7d5b95 71-72
+  s_649e07b91a31ca::t_0f9dccb1b686e1 91-96
+.changeset/chat-loading-eye-cycles.md
+  s_649e07b91a31ca::t_473a4b09c4e56e 1-4
+  s_649e07b91a31ca::t_6a0be0df45169e 5
+apps/web/src/components/chat/ChatMessage.jsx
+  s_649e07b91a31ca::t_ebf50da05043be 102-109,121-125
+apps/web/tests/sdk-workspace-tabs.test.js
+  s_649e07b91a31ca::t_245417fb6905da 3398-3399,3423-3424
+  s_649e07b91a31ca::t_f9c69453fd771c 61,3395-3397,3400-3422
+apps/web/src/utils/helpers.js
+  s_649e07b91a31ca::t_6a0be0df45169e 72-74,89,94
+apps/web/src/components/chat/ChatView.jsx
+  s_649e07b91a31ca::t_ebf50da05043be 6,5096,5098
+apps/web/tests/model-logo-theme.test.js
+  s_649e07b91a31ca::t_cc0668c861d658 87-91,93-100,104-114,116
+  s_649e07b91a31ca::t_473a4b09c4e56e 43-44,63
+  s_649e07b91a31ca::t_c0e6e58ce013c3 59-61,67-68,70,73-74,76,78,82-85,115,121-123
+  s_649e07b91a31ca::t_6a0be0df45169e 34
+  s_649e07b91a31ca::t_3e56bc1bc787b1 56,58,62,64-66,75,77,79-81,117-120
+  s_649e07b91a31ca::t_ce39125109fced 69,71-72
+  s_649e07b91a31ca::t_c85d48bcf5b529 46
+  s_75494fd779483e::t_6712cb6acbf80e 86
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "8fef7f028034e17cb138ee5026e9cdbf5ca7abf3",
+  "prompts": {},
+  "sessions": {
+    "s_649e07b91a31ca": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b34e-e6ba-7b92-a8d7-f95ffeee087e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    },
+    "s_75494fd779483e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b32f-d78a-7801-9f89-78de44394967",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_1c0b8cf09b9f11": 2,
+    "t_245417fb6905da": 2,
+    "t_299ad2c607f081": 6,
+    "t_3e56bc1bc787b1": 7,
+    "t_3f6a79ac3b83b9": 1,
+    "t_3f9172328014c8": 8,
+    "t_473a4b09c4e56e": 1,
+    "t_512ef93a7693a0": 6,
+    "t_6a0be0df45169e": 9,
+    "t_83da243b3054fa": 1,
+    "t_b40420423111d1": 1,
+    "t_bfdcf01512b1cb": 2,
+    "t_c0e6e58ce013c3": 6,
+    "t_c85d48bcf5b529": 1,
+    "t_c8a6e60346a652": 7,
+    "t_cc0668c861d658": 4,
+    "t_ce39125109fced": 2,
+    "t_ebf50da05043be": 2,
+    "t_f9c69453fd771c": 9
+  }
+}

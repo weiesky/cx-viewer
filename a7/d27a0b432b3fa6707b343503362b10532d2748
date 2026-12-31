@@ -1,0 +1,57 @@
+.changeset/keep-sdk-usage-visible.md
+  s_baea7d4ccf4601::t_3c87704d2a0943 1-5
+apps/web/src/App.jsx
+  s_baea7d4ccf4601::t_3c87704d2a0943 567
+apps/web/src/components/dashboard/SdkPlanUsagePill.jsx
+  s_baea7d4ccf4601::t_3c87704d2a0943 10-11,39
+  s_baea7d4ccf4601::t_98b435bd898939 5-9,25-27
+  s_baea7d4ccf4601::t_6e85e622515101 12,23-24,28-30,32,40
+apps/web/tests/sdk-workspace-tabs.test.js
+  s_baea7d4ccf4601::t_d2439f05b9ca44 36,367-378,384-395,411,415
+  s_baea7d4ccf4601::t_4bf6368dc8f88f 348,366,383,396-410,412-414,416-421
+  s_2bfe4b44cae33e::t_8221aa623f7a5f 422
+apps/web/src/components/dashboard/UsageWindowPill.jsx
+  s_baea7d4ccf4601::t_6e85e622515101 103,122,130,162-163
+apps/web/src/components/dashboard/WorkspaceRoot.jsx
+  s_baea7d4ccf4601::t_3c87704d2a0943 33-34,67
+apps/web/src/i18n.js
+  s_baea7d4ccf4601::t_6e85e622515101 6966-6985
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "a7d27a0b432b3fa6707b343503362b10532d2748",
+  "prompts": {},
+  "sessions": {
+    "s_2bfe4b44cae33e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c240-1175-7893-b761-bba2b23ac832",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    },
+    "s_baea7d4ccf4601": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c6eb-3146-7901-8e5f-ce3a1d2850b3",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_26ada3b5311488": 2,
+    "t_3c87704d2a0943": 1,
+    "t_4bf6368dc8f88f": 1,
+    "t_63f5529b724737": 2,
+    "t_6e85e622515101": 5,
+    "t_775edd4498f525": 2,
+    "t_8050d3e46c9a6b": 5,
+    "t_8406471e743b75": 2,
+    "t_98b435bd898939": 5,
+    "t_b567569540ae29": 5,
+    "t_d2439f05b9ca44": 5,
+    "t_fc21ac2443a0f0": 5
+  }
+}

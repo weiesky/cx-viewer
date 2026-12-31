@@ -1,0 +1,40 @@
+apps/web/tests/im-inject-i18n.test.js
+  s_df21502f540e37::t_cd8afed8dea42d 1-40
+apps/web/tests/im-conversation-composer.test.js
+  s_df21502f540e37::t_cd8afed8dea42d 1-100
+apps/web/src/components/settings/ImConversationModal.jsx
+  s_df21502f540e37::t_cd8afed8dea42d 30,32,35-39,43-44,129,262,270,306,337,574
+  s_df21502f540e37::t_80fe3db885c208 2,14,55,57,107-108,114-126,130-147,251-261,263-269,271-285,537-538,559-573,575-581
+  s_df21502f540e37::t_b21881aee9f35b 286
+apps/web/src/components/settings/ImConversationModal.module.css
+  s_df21502f540e37::t_80fe3db885c208 2-6,9-11,13,19-34,42,46-47,51
+apps/web/src/utils/imLastReply.js
+  s_df21502f540e37::t_cd8afed8dea42d 1-31
+apps/web/tests/im-conversation-lastreply.test.js
+  s_df21502f540e37::t_cd8afed8dea42d 1-175
+apps/web/src/i18n.js
+  s_df21502f540e37::t_cd8afed8dea42d 5800-5805
+apps/web/src/utils/sessionMerge.js
+  s_df21502f540e37::t_cd8afed8dea42d 144-145
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "a5a26af146c32e2c2db42e7a646d37f3ccb9bc65",
+  "prompts": {},
+  "sessions": {
+    "s_df21502f540e37": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a1ee-124b-7bb0-8bb3-0b5b92df0075",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_80fe3db885c208": 1,
+    "t_a4f69f4632da58": 1,
+    "t_cd8afed8dea42d": 1
+  }
+}

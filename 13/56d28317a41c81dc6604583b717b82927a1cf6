@@ -1,0 +1,57 @@
+apps/web/src/App.jsx
+  s_df21502f540e37::t_2baef78ce8b95f 347-348,399,419-420,484,521
+apps/web/src/App.module.css
+  s_df21502f540e37::t_2baef78ce8b95f 22-111,120-122,186-187,189
+apps/web/src/components/chat/ChatInputBar.module.css
+  s_df21502f540e37::t_2baef78ce8b95f 73,322-332
+apps/web/src/components/common/PanelResizer.module.css
+  s_df21502f540e37::t_2baef78ce8b95f 4
+apps/web/src/components/chat/RoleFilterBar.jsx
+  s_df21502f540e37::t_2baef78ce8b95f 9
+apps/web/src/components/dashboard/RequestList.module.css
+  s_df21502f540e37::t_2baef78ce8b95f 19
+apps/web/src/components/dashboard/SdkWorkspaceTabs.module.css
+  s_df21502f540e37::t_2baef78ce8b95f 34-35,38-45,47,53-70,72-73,75-85,91,93,95-103,105-144,154-158,162-164,182-184,212-213,216,219,230
+apps/web/tests/sdk-workspace-tabs.test.js
+  s_df21502f540e37::t_2baef78ce8b95f 324,720-731,734
+  s_df21502f540e37::t_81273f2a0e19a0 732-733
+apps/web/src/components/dashboard/DetailPanel.module.css
+  s_df21502f540e37::t_2baef78ce8b95f 7
+apps/web/src/components/chat/RoleFilterBar.module.css
+  s_df21502f540e37::t_2baef78ce8b95f 6,14
+apps/web/src/components/dashboard/SdkWorkspaceTabs.jsx
+  s_df21502f540e37::t_2baef78ce8b95f 23,25,34-35,47-70,148,169,172,176-215
+apps/web/src/components/files/FileExplorer.jsx
+  s_df21502f540e37::t_2baef78ce8b95f 574
+apps/web/src/components/chat/ChatView.jsx
+  s_df21502f540e37::t_2baef78ce8b95f 171-181,5293,5321,5439-5442,5794,5817
+apps/web/src/components/chat/ChatView.module.css
+  s_df21502f540e37::t_2baef78ce8b95f 65,68,107-110,113,220-221,412-415,441-451
+apps/web/src/AppBase.jsx
+  s_df21502f540e37::t_2baef78ce8b95f 3327
+apps/web/src/components/dashboard/AppHeader.module.css
+  s_df21502f540e37::t_2baef78ce8b95f 10-24
+apps/web/src/components/git/GitChanges.jsx
+  s_df21502f540e37::t_2baef78ce8b95f 436
+apps/web/tests/app-header-auth.test.js
+  s_df21502f540e37::t_389929f2755d49 78-88
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "1356d28317a41c81dc6604583b717b82927a1cf6",
+  "prompts": {},
+  "sessions": {
+    "s_df21502f540e37": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a1ee-124b-7bb0-8bb3-0b5b92df0075",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_2baef78ce8b95f": 1
+  }
+}

@@ -1,0 +1,39 @@
+packages/app/lib/sdk-manager.js
+  s_3fdd3602d482e9::t_815a34269d8919 26,168-169,1499,1504,1507,1721
+packages/app/tests/appserver-bridge-isolation.test.js
+  s_3fdd3602d482e9::t_815a34269d8919 27,36,40-41,66
+packages/core/src/userImageRefs.js
+  s_3fdd3602d482e9::t_815a34269d8919 18
+.changeset/chat-temp-html-preview.md
+  s_3fdd3602d482e9::t_42b77693ffa8b4 1-5
+apps/web/src/components/common/HtmlPreviewModal.jsx
+  s_3fdd3602d482e9::t_42b77693ffa8b4 1,3-4,22-42,45-46,65,79
+packages/app/server.js
+  s_3fdd3602d482e9::t_bdca86f9bd77b6 4762-4764,4766-4769,4778-4779,4782-4785
+  s_3fdd3602d482e9::t_815a34269d8919 45,129,4771-4774
+packages/app/lib/pty-workspace-runtime.js
+  s_3fdd3602d482e9::t_815a34269d8919 98
+packages/app/lib/file-browser-access.js
+  s_3fdd3602d482e9::t_815a34269d8919 37,63-64
+  s_3fdd3602d482e9::t_bdca86f9bd77b6 6,35,58-60,80,82-83
+packages/app/lib/appserver-bridge.js
+  s_3fdd3602d482e9::t_815a34269d8919 2,2550,2552,2882,2905
+packages/app/tests/html-preview-scope.test.js
+  s_3fdd3602d482e9::t_9ef56db33df419 60-101
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "b1046ebb30bebf591dc1c5724c9fd8ca78ceb116",
+  "prompts": {},
+  "sessions": {
+    "s_3fdd3602d482e9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b287-883a-7050-86fd-3474549611e8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  }
+}

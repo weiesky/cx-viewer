@@ -1,0 +1,59 @@
+packages/app/tests/log-v2-write-queue.test.js
+  s_1f125d15f4c8ae::t_35af52baff7f82 8,121-139,141-175,177-186
+  s_1f125d15f4c8ae::t_087cf6800257cc 187
+  s_1f125d15f4c8ae::t_8f62a225bd4f74 120,140,176
+packages/app/interceptor.js
+  s_1f125d15f4c8ae::t_17677a73be5011 371-372,383
+packages/app/tests/log-v2-coordinator.test.js
+  s_1f125d15f4c8ae::t_082f546b0b2062 696-712,714,716,725-727
+packages/app/lib/log-v2/write-queue.js
+  s_1f125d15f4c8ae::t_17677a73be5011 73,96,117-118,120-129,136-139,149,151,153,157-159,163-164,196
+  s_1f125d15f4c8ae::t_8f62a225bd4f74 119,130,132-135,140-142,144-146,148,154
+.changeset/log-write-dispatch.md
+  s_1f125d15f4c8ae::t_1699aae6441993 1-5
+packages/app/lib/log-v2/session-summary.js
+  s_1f125d15f4c8ae::t_572b51b6578e59 103,105-107
+.changeset/log-summary-input-hashes.md
+  s_1f125d15f4c8ae::t_1e98f1061c14e7 1-5
+packages/app/lib/log-v2/writer.js
+  s_1f125d15f4c8ae::t_572b51b6578e59 651,653,772
+  s_1f125d15f4c8ae::t_c876100999c76b 31-32,220
+packages/app/tests/log-v2-session-summary.test.js
+  s_1f125d15f4c8ae::t_572b51b6578e59 158-183
+packages/app/tests/log-v2-shards.test.js
+  s_1f125d15f4c8ae::t_c51889cee12935 14,29-48
+  s_1f125d15f4c8ae::t_5c463003513f37 49
+packages/app/lib/log-v2/shards.js
+  s_1f125d15f4c8ae::t_c51889cee12935 72-73
+  s_1f125d15f4c8ae::t_c876100999c76b 69-71,74-75,84,89
+packages/app/lib/log-v2/transport.js
+  s_1f125d15f4c8ae::t_c876100999c76b 4-5,393-394,616
+.changeset/log-shard-restore.md
+  s_1f125d15f4c8ae::t_c51889cee12935 1-5
+packages/app/tests/log-v2-object-api.test.js
+  s_1f125d15f4c8ae::t_cca0ff5a650208 461-477
+scripts/benchmark-log-snapshot-memory.mjs
+  s_1f125d15f4c8ae::t_af4eccdc123b3a 1-71
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "66bfd9154a090ac6065d8bf256cf422714732bc3",
+  "prompts": {},
+  "sessions": {
+    "s_1f125d15f4c8ae": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b0b1-206d-7c52-bef1-3e192a78c086",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_082f546b0b2062": 14,
+    "t_1699aae6441993": 14,
+    "t_17677a73be5011": 14,
+    "t_35af52baff7f82": 14
+  }
+}

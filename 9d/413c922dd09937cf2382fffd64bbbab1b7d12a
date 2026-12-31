@@ -1,0 +1,38 @@
+apps/web/tests/split-drag-calc.test.js
+  s_99110a4111d8dd::t_37ca591420fb8a 25,36,42
+  s_99110a4111d8dd::t_7d2d3599dd0d09 28
+apps/web/src/components/chat/ChatView.jsx
+  s_99110a4111d8dd::t_b21f740a84a83a 169-187,192-200,5853-5855,5857,5867,5871
+apps/web/src/components/chat/ChatView.module.css
+  s_99110a4111d8dd::t_b21f740a84a83a 29-53,89-95,97,103-139,150-151,158,160-166,492-493
+apps/web/src/utils/splitDragCalc.js
+  s_99110a4111d8dd::t_b21f740a84a83a 18-19
+apps/web/src/components/dashboard/AppHeader.module.css
+  s_99110a4111d8dd::t_b1ed31f0fb7cd1 15-18
+apps/web/tests/sdk-workspace-tabs.test.js
+  s_99110a4111d8dd::t_7d2d3599dd0d09 3008-3022
+.changeset/chat-terminal-divider.md
+  s_99110a4111d8dd::t_b1ed31f0fb7cd1 1-5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "9d413c922dd09937cf2382fffd64bbbab1b7d12a",
+  "prompts": {},
+  "sessions": {
+    "s_99110a4111d8dd": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb9f-dd85-7200-8945-3049eb68d529",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_37ca591420fb8a": 1,
+    "t_7d2d3599dd0d09": 1,
+    "t_b1ed31f0fb7cd1": 1,
+    "t_b21f740a84a83a": 1
+  }
+}

@@ -1,0 +1,39 @@
+.changeset/restart-wait-overlay.md
+  s_ce9e87f1df739f::t_3ff41142fba858 1-5
+apps/web/tests/sdk-workspace-tabs.test.js
+  s_ce9e87f1df739f::t_7058f47468b562 3143-3149
+  s_ce9e87f1df739f::t_e6743d3103129d 3132-3133
+apps/web/tests/update-modal.test.js
+  s_ce9e87f1df739f::t_7058f47468b562 28
+apps/web/src/components/update/RestartOverlay.module.css
+  s_ce9e87f1df739f::t_3ff41142fba858 1-30
+apps/web/src/components/update/RestartOverlay.jsx
+  s_ce9e87f1df739f::t_3ff41142fba858 1-17
+apps/web/src/i18n.js
+  s_ce9e87f1df739f::t_3ff41142fba858 45-53
+apps/web/src/components/update/UpdateModal.jsx
+  s_ce9e87f1df739f::t_3ff41142fba858 10,39-41,48
+apps/web/src/App.jsx
+  s_ce9e87f1df739f::t_3ff41142fba858 24,47,111,114,120-122,124,126,129,143-145,374,548,560-563
+  s_ce9e87f1df739f::t_44687a079c648f 564
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "78065c14b99a85c553408f139a3f5c06da5d534b",
+  "prompts": {},
+  "sessions": {
+    "s_ce9e87f1df739f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26bcf-a38e-7072-80a3-b85e54949344",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_3ff41142fba858": 1,
+    "t_7058f47468b562": 1
+  }
+}

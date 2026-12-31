@@ -1,0 +1,45 @@
+scripts/tarball-baseline.json
+  s_ce9e87f1df739f::t_55c83c70684549 533
+packages/app/server.js
+  s_ce9e87f1df739f::t_2bdecf6dd8e228 950-953
+  s_ce9e87f1df739f::t_2587fc9bc72fa6 65,885-886,888-889,892-897,923-927,941-944,948-949,954,961,966,6456-6463,6467-6473,6886
+packages/app/lib/sdk-manager.js
+  s_ce9e87f1df739f::t_55c83c70684549 32,213,729-730
+packages/app/tests/sdk-queue-recovery.test.js
+  s_ce9e87f1df739f::t_55c83c70684549 4,10,24,29,31
+  s_ce9e87f1df739f::t_b85c6a74ca413e 15-22,25-28,32-33,37,49,51,56,67
+packages/app/lib/workspace-queue-store.js
+  s_ce9e87f1df739f::t_55c83c70684549 1-110
+packages/app/server/lib/pty-chat-queue.js
+  s_ce9e87f1df739f::t_4ac1525e1dd72d 37,55,82-107,147-148,164-168,269,271-280,295,297,323-330,338,340,404-406,413-416,449-458,466,483-491,493-499,505-507,530-536,543,548,552-554,558,638-643
+.changeset/recover-pty-busy-queue.md
+  s_ce9e87f1df739f::t_16cd60d9fcdf5c 1-5
+apps/web/src/components/chat/ChatView.jsx
+  s_ce9e87f1df739f::t_4fbb173f40c661 3044
+packages/app/cli.js
+  s_ce9e87f1df739f::t_a9b7a3387581f1 52,586
+packages/app/tests/pty-chat-queue.test.js
+  s_ce9e87f1df739f::t_4a95bccfa0539b 905-956
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "34c06af01850a312813f7f254552fd2256d282b2",
+  "prompts": {},
+  "sessions": {
+    "s_ce9e87f1df739f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26bcf-a38e-7072-80a3-b85e54949344",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_2bdecf6dd8e228": 5,
+    "t_4ac1525e1dd72d": 5,
+    "t_55c83c70684549": 5,
+    "t_b85c6a74ca413e": 5
+  }
+}

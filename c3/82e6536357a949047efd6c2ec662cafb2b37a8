@@ -1,0 +1,41 @@
+apps/web/src/components/chat/ChatView.jsx
+  s_facc16f9512091::t_69643d80eaa03b 1216-1217,5016,5019-5021
+  s_facc16f9512091::t_197b4b65de12a7 5168
+  s_facc16f9512091::t_79dceabbada94f 5022-5023
+apps/web/src/img/chatgpt-loading.svg
+  s_facc16f9512091::t_c9eb1c384d508d 32,37,42
+  s_facc16f9512091::t_7486dee815244b 2-27,43-54
+  s_facc16f9512091::t_03068229b21dc0 1,28-31,33-36,38-41
+.changeset/chatgpt-loading.md
+  s_facc16f9512091::t_69643d80eaa03b 5
+  s_facc16f9512091::t_c36e2c829e741a 2-4
+apps/web/tests/model-logo-theme.test.js
+  s_facc16f9512091::t_5c427b83342f31 36,43-51
+  s_facc16f9512091::t_69643d80eaa03b 37-41
+  s_facc16f9512091::t_65db118f4a4690 26-35,42,52-53
+apps/web/src/components/chat/ChatView.module.css
+  s_facc16f9512091::t_69643d80eaa03b 497
+  s_facc16f9512091::t_3060fef142797f 500-501
+  s_facc16f9512091::t_88f1dcd2c099ce 498-499
+  s_facc16f9512091::t_9ca7bf1d449fe2 502
+apps/web/src/components/common/Loading.jsx
+  s_facc16f9512091::t_e1c6067dd86ec7 8-9
+apps/web/src/utils/helpers.js
+  s_facc16f9512091::t_3a348b7b381b34 13,86,91
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "c382e6536357a949047efd6c2ec662cafb2b37a8",
+  "prompts": {},
+  "sessions": {
+    "s_facc16f9512091": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a62a-3ebe-7fd0-b315-391476d44463",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  }
+}

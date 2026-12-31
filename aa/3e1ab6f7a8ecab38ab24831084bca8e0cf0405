@@ -1,0 +1,29 @@
+apps/web/src/components/dashboard/AppHeader.jsx
+  s_df21502f540e37::t_8dd7ee4678c0c8 304-310,337-338,359-361,853,1371
+apps/electron/electron/tab-bar.html
+  s_df21502f540e37::t_480b84664a960b 22,24,36,47-55,57,61,226-340,365,391,403,408-409,417,422-427,441-444,463,490,493,523,529,591,597,645-649
+apps/electron/tests/tab-bar.test.js
+  s_df21502f540e37::t_480b84664a960b 1-100
+apps/electron/electron/main.js
+  s_df21502f540e37::t_480b84664a960b 225,284-285,490,507-518,557,815,840-842,844-847,978,1226,1276,1286,1378,1406-1411,1419
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "aa3e1ab6f7a8ecab38ab24831084bca8e0cf0405",
+  "prompts": {},
+  "sessions": {
+    "s_df21502f540e37": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a1ee-124b-7bb0-8bb3-0b5b92df0075",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_480b84664a960b": 1,
+    "t_8dd7ee4678c0c8": 1
+  }
+}

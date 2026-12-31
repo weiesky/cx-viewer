@@ -1,0 +1,53 @@
+packages/app/lib/pty-workspace-runtime.js
+  s_1f125d15f4c8ae::t_cba2c1b08ecad8 98
+apps/web/tests/sdk-workspace-tabs.test.js
+  s_1f125d15f4c8ae::t_45b5acdcad4507 60,1271-1305
+  s_1f125d15f4c8ae::t_84b7c889c7e208 1263
+  s_1f125d15f4c8ae::t_a70184fa0cfb9e 1258-1262,1264-1270
+  s_1f125d15f4c8ae::t_b06df30efbe941 1306
+packages/app/tests/appserver-bridge-isolation.test.js
+  s_1f125d15f4c8ae::t_e59dd9f98c27d8 25-27,36,40-41,61,66
+apps/web/src/components/viewers/ImageViewer.jsx
+  s_1f125d15f4c8ae::t_191e852400e6c5 25,28,36,59-60,62-82,84-96,293,295,302
+  s_1f125d15f4c8ae::t_fd877068feddda 18-24,26-27,136
+packages/app/lib/file-browser-access.js
+  s_1f125d15f4c8ae::t_c4f77391303e83 7-8,57,66-69
+  s_1f125d15f4c8ae::t_1088025b6d9a77 3-6,33-56,58-65,70-86
+packages/core/src/userImageRefs.js
+  s_1f125d15f4c8ae::t_f999410cd13169 21-22
+  s_1f125d15f4c8ae::t_dfb0d71ef5270b 15-20,23-39
+.changeset/chat-temp-image-preview.md
+  s_1f125d15f4c8ae::t_64fc7b8b796833 1-5
+packages/app/lib/appserver-bridge.js
+  s_1f125d15f4c8ae::t_bd82f1184ed3bb 2,2550-2554,2882,2905
+packages/app/lib/sdk-manager.js
+  s_1f125d15f4c8ae::t_211a82bf26d850 26,164-167,1488-1498,1709
+apps/web/src/components/chat/ChatView.jsx
+  s_1f125d15f4c8ae::t_0ba0ad4ac1beae 5172-5176,5178-5179,5199,5202
+packages/app/lib/file-api.js
+  s_1f125d15f4c8ae::t_b976aa0ba6c791 100,142
+  s_1f125d15f4c8ae::t_1088025b6d9a77 77
+packages/app/tests/chat-image-preview.test.js
+  s_1f125d15f4c8ae::t_8f8505e6fa87a8 64,79-89
+  s_1f125d15f4c8ae::t_01ef3c6866fb8b 1-63,65-78,90
+packages/app/server.js
+  s_1f125d15f4c8ae::t_f5f374f2af54d4 129,4758-4761,4771-4780
+  s_1f125d15f4c8ae::t_1088025b6d9a77 45
+  s_1f125d15f4c8ae::t_0ab511cdf33b60 4762-4770
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "bacba66e523359263da7138d30a26ae71f94ec26",
+  "prompts": {},
+  "sessions": {
+    "s_1f125d15f4c8ae": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b0b1-206d-7c52-bef1-3e192a78c086",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  }
+}

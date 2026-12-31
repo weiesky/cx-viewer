@@ -1,0 +1,60 @@
+packages/app/lib/target-files-fs.js
+  s_f5d644bb60a8eb::t_cc3c61fcedb3b6 33,69,262,281,288
+apps/web/src/components/files/FileBrowserModal.jsx
+  s_f5d644bb60a8eb::t_14cf454661bd52 125,131,427,453-454,503,506,518-519,545,571
+  s_f5d644bb60a8eb::t_4b90bf35c0ee43 481-498
+packages/app/tests/file-move.test.js
+  s_f5d644bb60a8eb::t_fdfde47d16ddfa 91-103,105-111
+  s_f5d644bb60a8eb::t_6348c0d58f5119 104
+apps/web/src/components/chat/ChatView.jsx
+  s_f5d644bb60a8eb::t_14cf454661bd52 4424-4437
+apps/web/src/components/files/FileExplorer.jsx
+  s_f5d644bb60a8eb::t_f0e2a33b6dd05b 58,60,74
+  s_f5d644bb60a8eb::t_054777ddc6e05f 55-57,59,61,64-73,75-76,89,347,354,356,358,360-362,366-368,391
+.changeset/file-delete-refresh.md
+  s_f5d644bb60a8eb::t_14cf454661bd52 1-5
+apps/web/src/i18n.js
+  s_f5d644bb60a8eb::t_e1aa5cbe57bacd 8437-8456
+packages/app/server.js
+  s_f5d644bb60a8eb::t_cc3c61fcedb3b6 3842,3893,3898
+apps/web/tests/sdk-workspace-tabs.test.js
+  s_f5d644bb60a8eb::t_6348c0d58f5119 41,2379-2399,2402-2417,2437-2452
+  s_f5d644bb60a8eb::t_de08d8aab0a64a 2400-2401,2418-2436
+  s_f5d644bb60a8eb::t_1b6bab1ad40cab 2453
+apps/web/src/components/files/fileContextMenuActions.jsx
+  s_f5d644bb60a8eb::t_25462dd56343e2 52,54,292-299,301,303-308,310-311,313-320
+  s_f5d644bb60a8eb::t_f0e2a33b6dd05b 300,302,312
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "49a5e6237788c4a72513c5cb16394b61c37f4f5a",
+  "prompts": {},
+  "sessions": {
+    "s_f5d644bb60a8eb": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c067-16b2-7171-99d1-37ac50bbf620",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiesky.wangc <weiesky.wangc@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_04553f3cd3f721": 3,
+    "t_054777ddc6e05f": 2,
+    "t_14cf454661bd52": 2,
+    "t_1e177b4cfbeac9": 3,
+    "t_25462dd56343e2": 2,
+    "t_4b90bf35c0ee43": 2,
+    "t_6348c0d58f5119": 2,
+    "t_6540bec4a2ac4b": 4,
+    "t_b3b58285be8eb8": 3,
+    "t_bd24c9f72c1d71": 3,
+    "t_cc3c61fcedb3b6": 2,
+    "t_de08d8aab0a64a": 2,
+    "t_e1aa5cbe57bacd": 2,
+    "t_f0e2a33b6dd05b": 2,
+    "t_fdfde47d16ddfa": 2
+  }
+}
